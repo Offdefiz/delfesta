@@ -201,6 +201,35 @@
   .mission-cover .lock{font-size:40px}
   .mission-text{font-size:20px;font-weight:700;line-height:1.4}
 
+  /* ---------- lista oficial de convidados ---------- */
+  .house-title{display:flex;align-items:center;gap:10px;margin:22px 0 8px;
+    font-family:var(--font-display);font-size:21px;color:var(--pine)}
+  body[data-device="tv"] .house-title{color:#fdf6ec;font-size:26px}
+  .house-title .count{font-family:var(--font);font-size:13px;font-weight:800;color:var(--muted);
+    background:var(--paper2);border-radius:999px;padding:3px 10px}
+  body[data-device="tv"] .house-title .count{background:rgba(253,246,236,.14);color:#d8c9ae}
+  .guest-grid{display:grid;grid-template-columns:1fr;gap:8px}
+  body[data-device="tv"] .guest-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+  .guest{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0;
+    background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:16px;
+    padding:14px 16px;min-height:64px;font-size:18px}
+  body[data-device="tv"] .guest{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2);font-size:21px}
+  .guest .who{flex:1;min-width:0}
+  .guest .who b{display:block}
+  .guest .who small{display:block;font-weight:600;color:var(--muted);font-size:14px}
+  body[data-device="tv"] .guest .who small{color:#d8c9ae}
+  .guest .st{flex:none;font-size:13px;font-weight:800;border-radius:999px;padding:5px 11px;
+    background:var(--paper2);color:var(--muted)}
+  .guest.taken{opacity:.75}
+  .guest.taken .st{background:#e2f2e7;color:#17452f}
+  .guest.sel{outline:3px solid var(--terra);border-color:transparent;opacity:1}
+  .house-bar{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:17px}
+  .house-bar .hn{flex:none;width:86px;font-weight:800}
+  .house-bar .bar{flex:1}
+  .house-bar .hc{flex:none;font-weight:800;min-width:52px;text-align:right}
+  body[data-device="tv"] .house-bar{font-size:24px}
+  body[data-device="tv"] .house-bar .hn{width:120px}
+
   /* ---------- telão ---------- */
   #telao h1{font-size:clamp(34px,5vw,64px);text-align:center;margin:6px 0 16px}
   body[data-device="tv"] #telao .telao-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:22px;align-items:start}
@@ -297,21 +326,34 @@
     <div class="card hero">
       <div class="kicker">Bem-vindo à festa</div>
       <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa 🎉</h1>
-      <label for="joinName">Seu nome (como aparece no placar)</label>
-      <input id="joinName" placeholder="Ex.: Tia Marta" autocomplete="name">
       <label for="joinCode">Código da festa (o anfitrião mostra)</label>
       <input id="joinCode" inputmode="numeric" placeholder="6 dígitos" autocomplete="one-time-code"
-             style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800">
-      <label for="joinType">Você é</label>
-      <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
-      <button type="button" class="secondary" style="width:100%" onclick="document.getElementById('personalBox').classList.toggle('hidden')">Já entrei antes / fui pré-cadastrado</button>
-      <div id="personalBox" class="hidden">
-        <label for="joinPersonal">Código pessoal de 4 dígitos</label>
-        <input id="joinPersonal" inputmode="numeric" placeholder="Seu código pessoal"
-               onkeydown="if(event.key==='Enter')joinParty()">
+             style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
+             onkeydown="if(event.key==='Enter')loadRoster()">
+      <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic">👥</span><span>Ver a lista e escolher meu nome</span></button>
+      <div id="rosterBox" class="hidden">
+        <label for="guestSearch">Quem é você? Toque no seu nome</label>
+        <input id="guestSearch" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()">
+        <div id="rosterList"></div>
+        <div id="selectedBox" class="hidden">
+          <div id="selectedInfo" class="okmsg"></div>
+          <div id="personalBox" class="hidden">
+            <label for="joinPersonal">Código pessoal de 4 dígitos</label>
+            <input id="joinPersonal" inputmode="numeric" placeholder="Seu código pessoal"
+                   onkeydown="if(event.key==='Enter')joinParty()">
+          </div>
+          <button class="big" onclick="joinParty()"><span class="ic">🎉</span><span id="joinBtnLabel">Entrar</span></button>
+        </div>
       </div>
-      <button class="big" onclick="joinParty()"><span class="ic">🎉</span><span>Entrar</span></button>
-      <p class="muted">Ninguém precisa de cadastro antes: nome + código da festa e você já está dentro.</p>
+      <button type="button" class="secondary" style="width:100%" onclick="document.getElementById('freeNameBox').classList.toggle('hidden')">Meu nome não está na lista</button>
+      <div id="freeNameBox" class="hidden">
+        <label for="joinName">Seu nome (como aparece no placar)</label>
+        <input id="joinName" placeholder="Ex.: Tia Marta" autocomplete="name">
+        <label for="joinType">Você é</label>
+        <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
+        <button class="big" onclick="joinFreeName()"><span class="ic">🎉</span><span>Entrar com esse nome</span></button>
+      </div>
+      <p class="muted">A lista oficial já tem todo mundo, casa por casa: é só tocar no seu nome. Sem criar conta, sem baixar nada.</p>
     </div>
   </section>
 
@@ -370,13 +412,78 @@ async function hostLogin(){
     hostToken=r.token; localStorage.setItem('delfesta_host',hostToken); show('host');
   }catch(e){ msg(e.message,'err'); }
 }
-async function joinParty(){
+/* ---------- entrada pela lista oficial ---------- */
+let rosterGuests=[], selectedGuest=null;
+async function loadRoster(){
   try{
-    const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value,personalCode:$('joinPersonal').value});
+    const r=await post('/api/roster',{partyCode:$('joinCode').value});
+    rosterGuests=r.guests; selectedGuest=null;
+    $('rosterBox').classList.remove('hidden');
+    $('selectedBox').classList.add('hidden');
+    renderRoster();
+    $('guestSearch').focus({preventScroll:true});
+  }catch(e){ msg(e.message,'err'); }
+}
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function renderRoster(){
+  const q=norm(($('guestSearch')||{}).value||'');
+  let html='';
+  for(let h=1;h<=7;h++){
+    const guests=rosterGuests.filter(g=>g.house===h&&(!q||norm(g.name+' '+(g.note||'')).includes(q)));
+    if(!guests.length) continue;
+    const present=rosterGuests.filter(g=>g.house===h&&g.present).length;
+    const total=rosterGuests.filter(g=>g.house===h).length;
+    html+=`<div class="house-title">🏠 Casa ${h} <span class="count">${present}/${total} já entraram</span></div><div class="guest-grid">`;
+    html+=guests.map(g=>g.noApp
+      ?`<div class="guest taken" aria-disabled="true">
+        <span class="who"><b>${esc(g.name)} 👶</b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
+        <span class="st">com a família</span></div>`
+      :`<button type="button" class="guest ${g.present?'taken':''} ${selectedGuest&&selectedGuest.id===g.id?'sel':''}" onclick="selectGuest('${g.id}')">
+        <span class="who"><b>${esc(g.name)}${g.type==='crianca'?' 🧸':''}</b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
+        <span class="st">${g.present?'🟢 já entrou':'tocar p/ entrar'}</span></button>`).join('');
+    html+='</div>';
+  }
+  $('rosterList').innerHTML=html||'<p class="muted">Nenhum nome com essa busca. Confira a grafia ou use “Meu nome não está na lista”.</p>';
+}
+function selectGuest(id){
+  selectedGuest=rosterGuests.find(g=>g.id===id)||null;
+  renderRoster();
+  if(!selectedGuest) return;
+  $('selectedBox').classList.remove('hidden');
+  $('personalBox').classList.toggle('hidden',!selectedGuest.present);
+  $('selectedInfo').className=selectedGuest.present?'warn':'okmsg';
+  $('selectedInfo').innerHTML=selectedGuest.present
+    ?`⚠️ <b>${esc(selectedGuest.name)}</b> (Casa ${selectedGuest.house}) já entrou na festa. Se é você voltando, informe seu código pessoal. Se não é você, toque no seu nome de verdade.`
+    :`Você é <b>${esc(selectedGuest.name)}</b>${selectedGuest.note?' ('+esc(selectedGuest.note)+')':''}, da Casa ${selectedGuest.house}. Toque em Entrar!`;
+  $('joinBtnLabel').textContent='Entrar como '+selectedGuest.name;
+  $('selectedBox').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function joinParty(){
+  if(!selectedGuest){ msg('Toque no seu nome na lista primeiro.','warn'); return; }
+  try{
+    const r=await post('/api/join',{partyCode:$('joinCode').value,rosterId:selectedGuest.id,personalCode:$('joinPersonal').value});
     partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
     msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
     show('participant');
-  }catch(e){ if(/código pessoal/i.test(e.message)) $('personalBox').classList.remove('hidden'); msg(e.message,'err'); }
+  }catch(e){
+    if(/código pessoal/i.test(e.message)) $('personalBox').classList.remove('hidden');
+    msg(e.message,'err'); loadRosterQuiet();
+  }
+}
+async function loadRosterQuiet(){
+  try{ const r=await post('/api/roster',{partyCode:$('joinCode').value});
+    rosterGuests=r.guests;
+    if(selectedGuest) selectedGuest=rosterGuests.find(g=>g.id===selectedGuest.id)||selectedGuest;
+    renderRoster();
+  }catch(e){}
+}
+async function joinFreeName(){
+  try{
+    const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value,personalCode:($('joinPersonal')||{}).value||''});
+    partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
+    msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
+    show('participant');
+  }catch(e){ msg(e.message,'err'); }
 }
 async function hostAction(action,payload={}){
   try{ const r=await post('/api/host/action',{action,...payload},hostToken); clearInputsOnce=true;
@@ -454,13 +561,37 @@ Time Azul</textarea>
     <button onclick="hostAction('addPoints',{teamId:document.getElementById('ptsTeam').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">Lançar</button>
   </div>
 
-  <div class="card"><h2>Pessoas (${S.people.length})</h2>
-    ${S.people.map(p=>`<div class="team"><div><b>${esc(p.name)}</b> ${p.type==='crianca'?'🧸':''} ${p.present?'🟢':'⚪'}
-      <div class="muted">código pessoal: ${esc(p.personalCode||'')} · ${p.teamId?esc((S.teams.find(t=>t.id===p.teamId)||{}).name||''):'sem time'}</div></div>
-      <div><select onchange="hostAction('assignTeam',{personId:'${p.id}',teamId:this.value})">
-        <option value="">sem time</option>${S.teams.map(t=>`<option value="${t.id}" ${p.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
-      <button class="danger" onclick="if(confirm('Remover esta pessoa da festa?'))hostAction('removePerson',{personId:'${p.id}'})">✕</button></div></div>`).join('')||'<p class="muted">Ninguém ainda. Não precisa pré-cadastrar todo mundo: convidados entram pelo código da festa.</p>'}
-    <h3>Pré-cadastrar (opcional)</h3>
+  <div class="card"><h2>Pessoas — lista oficial (${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram)</h2>
+    <p class="muted">Quem já entrou 🟢 e quem falta ⚪, casa por casa. Marque <b>criança</b> aqui (alimenta o pool da bugiganga, as missões e o sorteio). Se alguém pegou o nome errado, <b>libere o nome</b> e a pessoa certa entra de novo.</p>
+    ${[1,2,3,4,5,6,7].map(h=>{
+      const guests=(S.roster||[]).filter(g=>g.house===h);
+      if(!guests.length) return '';
+      return `<div class="house-title">🏠 Casa ${h} <span class="count">${guests.filter(g=>g.present).length}/${guests.length}</span></div>`+
+      guests.map(g=>{
+        const p=S.people.find(x=>x.id===g.personId);
+        return `<div class="team"><div><b>${esc(g.name)}</b>${g.note?` <span class="muted">(${esc(g.note)})</span>`:''} ${g.type==='crianca'?'🧸':''} ${g.present?'🟢 entrou':'⚪ falta entrar'}
+          <div class="muted">${p?`código pessoal: ${esc(p.personalCode||'')} · ${p.teamId?esc((S.teams.find(t=>t.id===p.teamId)||{}).name||''):'sem time'}`:'ainda não entrou no app'}</div></div>
+          <div>
+            <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
+              <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
+              <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança 🧸</option></select>
+            ${p?`<select aria-label="Time de ${esc(g.name)}" onchange="hostAction('assignTeam',{personId:'${p.id}',teamId:this.value})">
+              <option value="">sem time</option>${S.teams.map(t=>`<option value="${t.id}" ${p.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+            <button class="secondary" onclick="if(confirm('Liberar o nome ${esc(g.name)}? A entrada atual é apagada e a pessoa entra de novo com código novo.'))hostAction('releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
+            <button class="secondary" onclick="renameGuest('${g.id}','${esc(g.name)}')">✏️ Nome</button>
+          </div></div>`;
+      }).join('');
+    }).join('')}
+    ${S.people.filter(p=>!p.rosterId).length?`<div class="house-title">➕ Fora da lista</div>`+
+      S.people.filter(p=>!p.rosterId).map(p=>`<div class="team"><div><b>${esc(p.name)}</b> ${p.type==='crianca'?'🧸':''} ${p.present?'🟢':'⚪'}
+        <div class="muted">código pessoal: ${esc(p.personalCode||'')} · ${p.teamId?esc((S.teams.find(t=>t.id===p.teamId)||{}).name||''):'sem time'}</div></div>
+        <div><select onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
+          <option value="adulto" ${p.type!=='crianca'?'selected':''}>Adulto</option>
+          <option value="crianca" ${p.type==='crianca'?'selected':''}>Criança 🧸</option></select>
+        <select onchange="hostAction('assignTeam',{personId:'${p.id}',teamId:this.value})">
+          <option value="">sem time</option>${S.teams.map(t=>`<option value="${t.id}" ${p.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+        <button class="danger" onclick="if(confirm('Remover esta pessoa da festa?'))hostAction('removePerson',{personId:'${p.id}'})">✕</button></div></div>`).join(''):''}
+    <h3>Pré-cadastrar fora da lista (opcional)</h3>
     <div class="row"><input id="newName" placeholder="Nome">
     <select id="newType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select></div>
     <button onclick="hostAction('addPerson',{name:document.getElementById('newName').value,type:document.getElementById('newType').value})">Adicionar</button>
@@ -529,6 +660,18 @@ Time Azul</textarea>
     <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
   </div>`;
 }
+function renameGuest(rosterId,current){
+  const name=prompt('Nome de exibição deste convidado:',current);
+  if(name&&name.trim()&&name.trim()!==current) hostAction('setGuestName',{rosterId,name:name.trim()});
+}
+function housesHtml(){
+  if(!S.houses||!S.houses.length) return '';
+  const total=S.houses.reduce((a,h)=>a+h.total,0), present=S.houses.reduce((a,h)=>a+h.present,0);
+  return `<p class="muted"><b>${present} de ${total}</b> convidados já entraram no app.</p>`+
+    S.houses.map(h=>`<div class="house-bar"><span class="hn">🏠 Casa ${h.house}</span>
+      <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
+      <span class="hc">${h.present}/${h.total}</span></div>`).join('');
+}
 function createRound(){
   const correct=parseInt(document.getElementById('roundCorrect').value,10);
   hostAction('createRound',{
@@ -548,6 +691,7 @@ function renderParticipant(){
   const noTeams=!S.teams.length||!S.me.teamId;
   $('participant').innerHTML=`
   <div class="card"><h2>Olá, ${esc(S.me.name)}! 🎉</h2>
+    ${S.me.house?`<p><span class="pill">🏠 Casa ${S.me.house}</span>${S.me.note?`<span class="pill">${esc(S.me.note)}</span>`:''}${S.me.type==='crianca'?'<span class="pill">🧸 criança</span>':''}</p>`:''}
     ${localStorage.getItem('delfesta_personal')?`<p class="muted">Seu código pessoal: <b>${esc(localStorage.getItem('delfesta_personal'))}</b> (para voltar se trocar de celular)</p>`:''}
     <p>${myTeam?`Seu time: <b style="color:${myTeam.color}">${esc(myTeam.name)}</b> — ${myTeam.points} ponto(s)`:'Você ainda não tem time. O anfitrião sorteia já já.'}</p>
     ${S.me.mission?(missionRevealed||S.me.mission.done
@@ -744,6 +888,7 @@ function renderTelao(){
     <div class="telao-grid">
       <div>
         <div class="card"><h2>🏆 Placar</h2>${teamsHtml(true)}</div>
+        <div class="card"><h2>🏠 Quem já chegou</h2>${housesHtml()}</div>
         ${pollsHtml(false)}
         ${S.bugiganga.gifts.length?`<div class="card"><h2>🎁 Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`:''}
         ${S.impostor&&S.impostor.revealed?`<div class="card" style="text-align:center;font-size:32px">🕵️ O impostor era <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b>!</div>`:''}

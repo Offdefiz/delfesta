@@ -14,7 +14,12 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.j
 function emptyState() {
   return {
     party: null, // { name, code, phase, pinSalt, pinHash, createdAt }
-    people: [], // { id, name, type, teamId, personalCode, preRegistered, present, missionId, missionDone, isImpostor }
+    people: [], // { id, name, type, teamId, personalCode, preRegistered, present, missionId, missionDone, isImpostor, rosterId, house, note, role }
+    // Lista oficial de convidados: a definição (nomes/casas) vive no código
+    // (ROSTER); aqui ficam só os ajustes do anfitrião, persistidos, para
+    // ele editar sem código: names/types/houses/notes por convidado,
+    // added = convidados novos, removed = ids retirados da lista.
+    roster: { types: {}, names: {}, houses: {}, notes: {}, added: [], removed: [] },
     teams: [], // { id, name, color, points }
     scoreEntries: [],
     pendingPoints: [], // pontos de jogo sem time: NÃO descartados, aguardam o anfitrião
@@ -132,6 +137,97 @@ const SECRET_RE = /miss[aã]o secreta/i;
 const personById = (pid) => state.people.find((p) => p.id === pid);
 const teamById = (tid) => state.teams.find((t) => t.id === tid);
 
+// ---------- lista oficial de convidados (Natal 2026) ----------
+// 7 casas, 24 pessoas. Convidado NÃO é participante: só vira participante
+// ao tocar no próprio nome na entrada (assim pré-cadastrar não trava jogo
+// nenhum). Crianças: Melissa, Mariana e Matheus. Dom é quase um bebê:
+// está na lista para o anfitrião e para os pools de criança, mas não entra
+// pelo app (Bianca e Max fazem por ele). Daniel/Leticia são anfitrião e
+// cohost, e também aparecem na Casa 1 para identificação.
+const ROSTER = [
+  { id: 'c1-sonia', name: 'Sonia', house: 1 },
+  { id: 'c1-alexander', name: 'Alexander', house: 1 },
+  { id: 'c1-daniel', name: 'Daniel', house: 1, note: 'anfitrião', role: 'anfitriao' },
+  { id: 'c1-leticia', name: 'Leticia', house: 1, note: 'cohost', role: 'cohost' },
+  { id: 'c1-ladson', name: 'Ladson', house: 1 },
+  { id: 'c2-sandra', name: 'Sandra', house: 2 },
+  { id: 'c2-izas', name: 'Izas', house: 2, note: 'marido da Sandra' },
+  { id: 'c3-sabrina', name: 'Sabrina', house: 3 },
+  { id: 'c3-lucas', name: 'Lucas', house: 3 },
+  { id: 'c4-lena', name: 'Lena', house: 4, note: 'Gislene' },
+  { id: 'c4-sidney', name: 'Sidney', house: 4, note: 'tio Sid' },
+  { id: 'c4-maria-luiza', name: 'Maria Luiza', house: 4 },
+  // Nome ainda não informado: provisório, editável pelo anfitrião na lista.
+  { id: 'c4-namorado-maria-luiza', name: 'Namorado da Maria Luiza', house: 4, note: 'namorado da Maria Luiza' },
+  { id: 'c4-mariana', name: 'Mariana', house: 4, type: 'crianca' },
+  { id: 'c4-matheus', name: 'Matheus', house: 4, type: 'crianca' },
+  { id: 'c5-bianca', name: 'Bianca', house: 5 },
+  { id: 'c5-max', name: 'Max', house: 5 },
+  { id: 'c5-dom', name: 'Dom', house: 5, type: 'crianca', noApp: true, note: 'quase um bebê — participa com a Bianca e o Max' },
+  { id: 'c6-ester', name: 'Ester', house: 6 },
+  { id: 'c6-sidclei', name: 'Sidclei', house: 6, note: 'tio Clei' },
+  { id: 'c6-beatriz', name: 'Beatriz', house: 6, note: 'tia Bia' },
+  { id: 'c6-melissa', name: 'Melissa', house: 6, type: 'crianca' },
+  { id: 'c7-geovana', name: 'Geovana', house: 7 },
+  { id: 'c7-natan', name: 'Natan', house: 7, note: 'marido da Geovana' },
+];
+function ensureRoster() {
+  if (!state.roster || typeof state.roster !== 'object') state.roster = {};
+  const r = state.roster;
+  for (const k of ['types', 'names', 'houses', 'notes']) if (!r[k] || typeof r[k] !== 'object') r[k] = {};
+  if (!Array.isArray(r.added)) r.added = [];
+  if (!Array.isArray(r.removed)) r.removed = [];
+  return r;
+}
+// Lista efetiva = ROSTER + ajustes do anfitrião, com quem já entrou.
+function rosterGuests() {
+  const r = ensureRoster();
+  const base = [...ROSTER, ...r.added].filter((g) => !r.removed.includes(g.id));
+  return base.map((g) => {
+    const person = state.people.find((p) => p.rosterId === g.id);
+    const claimed = !!(person && person.rosterClaimed);
+    return {
+      id: g.id,
+      name: r.names[g.id] || g.name,
+      house: r.houses[g.id] || g.house || 1,
+      type: r.types[g.id] || g.type || 'adulto',
+      note: r.notes[g.id] !== undefined ? r.notes[g.id] : (g.note || ''),
+      role: g.role || null,
+      noApp: !!g.noApp,
+      claimed,
+      ...(claimed ? { personId: person.id } : {}),
+    };
+  }).sort((a, b) => a.house - b.house);
+}
+const guestById = (gid) => rosterGuests().find((g) => g.id === gid);
+
+const rosterEntry = (rid) => guestById(rid) || null;
+const guestName = (g) => g.name; // já vem com ajuste do anfitrião (rosterGuests)
+const guestType = (g) => (g.type === 'crianca' ? 'crianca' : 'adulto');
+const personByRoster = (rid) => state.people.find((p) => p.rosterId === rid) || null;
+// Visão da lista: quem já entrou, quem falta, agrupado por casa.
+function rosterView() {
+  return rosterGuests().map((g) => {
+    const person = personByRoster(g.id);
+    return {
+      ...g,
+      note: g.note || null,
+      type: person ? person.type : g.type,
+      present: !!(person && person.present),
+      claimed: !!person,
+      personId: person ? person.id : null,
+    };
+  });
+}
+function housesView() {
+  const houses = [];
+  for (let h = 1; h <= 7; h++) {
+    const guests = rosterView().filter((g) => g.house === h);
+    houses.push({ house: h, total: guests.length, present: guests.filter((g) => g.present).length });
+  }
+  return houses;
+}
+
 const MISSION_POOL = [
   { text: 'Faça alguém dizer a palavra "abacaxi" sem você dizer antes.', audience: 'todos' },
   { text: 'Troque dois objetos de lugar na mesa sem ninguém perceber.', audience: 'todos' },
@@ -190,8 +286,13 @@ function publicState(role, personId) {
     party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, teamId: p.teamId, present: p.present,
+      rosterId: p.rosterId || null, house: p.house || null, note: p.note || null, role: p.role || null,
       ...(role === 'host' ? { personalCode: p.personalCode, preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
     })),
+    // Telão/participante: só a contagem de presentes por casa (sem lista
+    // de quem falta, sem nada privado). Anfitrião recebe a lista inteira.
+    houses: housesView(),
+    ...(role === 'host' ? { roster: rosterView() } : {}),
     teams: s.teams,
     // Motivo de missão secreta nunca sai para telão/participante (inclusive
     // registros antigos já persistidos): vira texto neutro, contagem intacta.
@@ -248,6 +349,7 @@ function publicState(role, personId) {
     const mission = s.missions.find((m) => m.personId === me.id);
     out.me = {
       id: me.id, name: me.name, type: me.type, teamId: me.teamId,
+      rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
       mission: mission ? { text: mission.text, done: mission.done } : null,
     };
   }
@@ -463,26 +565,66 @@ app.post('/api/host/login', (req, res) => {
   res.json({ token: makeToken({ role: 'host' }), partyCode: state.party.code });
 });
 
-app.post('/api/join', (req, res) => {
+// Lista oficial para a tela de entrada: exige o código da festa (a lista
+// de nomes da família não fica pública para a internet inteira). Devolve
+// nome/casa/apelido e quem já entrou — nunca código pessoal de ninguém.
+app.post('/api/roster', (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
-  const { partyCode, name, type, personalCode } = req.body || {};
+  const { partyCode } = req.body || {};
   if (String(partyCode || '').trim() !== state.party.code) {
     return res.status(401).json({ error: 'Código da festa incorreto.' });
   }
+  res.json({ guests: rosterView(), houses: housesView() });
+});
+
+app.post('/api/join', (req, res) => {
+  if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
+  const { partyCode, name, type, personalCode, rosterId } = req.body || {};
+  if (String(partyCode || '').trim() !== state.party.code) {
+    return res.status(401).json({ error: 'Código da festa incorreto.' });
+  }
+  // Caminho principal: escolher o próprio nome na lista oficial. Nome
+  // digitado que bate com um convidado da lista cai no mesmo caminho,
+  // para não duplicar a pessoa fora da lista.
+  let guest = rosterId ? rosterEntry(String(rosterId)) : null;
+  if (rosterId && !guest) return res.status(400).json({ error: 'Convidado não encontrado na lista.' });
   const cleanName = String(name || '').trim().slice(0, 40);
-  if (!cleanName) return res.status(400).json({ error: 'Informe seu nome.' });
-  let person = state.people.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+  if (!guest && cleanName) {
+    guest = rosterGuests().find((g) => g.name.toLowerCase() === cleanName.toLowerCase()) || null;
+  }
+  if (!guest && !cleanName) return res.status(400).json({ error: 'Escolha seu nome na lista (ou informe seu nome).' });
+  if (guest && guest.noApp) {
+    return res.status(400).json({ error: `${guest.name} participa com a Bianca e o Max — não precisa entrar pelo app. 👶` });
+  }
+
+  let person = guest
+    ? personByRoster(guest.id)
+    : state.people.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
   if (person) {
-    // Pré-cadastrado (ou quem já entrou) só volta com o código pessoal:
-    // ninguém entra com o nome de outro para espiar a missão alheia.
+    // Nome já entrou: aviso + código pessoal. Ninguém pega o nome de
+    // outro sem o código (missão secreta é privada); se a pessoa errou
+    // de nome, volta e escolhe o dela; se travou, o anfitrião libera.
     if (person.personalCode && String(personalCode || '') !== person.personalCode) {
-      return res.status(401).json({ error: `"${person.name}" já está na festa. Informe o código pessoal de 4 dígitos (o anfitrião pode ver na aba Pessoas).`, needsPersonalCode: true });
+      return res.status(401).json({
+        error: `"${person.name}" já entrou na festa. Se é você voltando, informe seu código pessoal de 4 dígitos. Se não é você, volte e escolha o seu nome. Travou? O anfitrião libera o nome no painel.`,
+        needsPersonalCode: true, taken: true,
+      });
     }
+  } else if (guest) {
+    person = {
+      id: id(), name: guestName(guest), type: guestType(guest),
+      teamId: null, personalCode: digits(4), preRegistered: true, present: true,
+      missionId: null, missionDone: false, isImpostor: false,
+      rosterId: guest.id, house: guest.house, note: guest.note || null, role: guest.role || null, rosterClaimed: true,
+    };
+    state.people.push(person);
+    feed(`${person.name} (Casa ${guest.house}) entrou na festa 🎉`);
   } else {
     person = {
       id: id(), name: cleanName, type: type === 'crianca' ? 'crianca' : 'adulto',
       teamId: null, personalCode: digits(4), preRegistered: false, present: true,
       missionId: null, missionDone: false, isImpostor: false,
+      rosterId: null, house: null, note: null, role: null,
     };
     state.people.push(person);
     feed(`${person.name} entrou na festa 🎉`);
@@ -516,13 +658,64 @@ app.post('/api/host/action', (req, res) => {
       const name = String(p.name || '').trim().slice(0, 40);
       if (!name) return fail('Informe o nome.');
       if (state.people.some((x) => x.name.toLowerCase() === name.toLowerCase())) return fail('Já existe alguém com esse nome.');
+      // Nome que é da lista oficial entra vinculado à casa dela.
+      const guest = rosterGuests().find((g) => g.name.toLowerCase() === name.toLowerCase()) || null;
       const person = {
-        id: id(), name, type: p.type === 'crianca' ? 'crianca' : 'adulto', teamId: null,
+        id: id(), name: guest ? guestName(guest) : name,
+        type: guest ? guestType(guest) : (p.type === 'crianca' ? 'crianca' : 'adulto'), teamId: null,
         personalCode: digits(4), preRegistered: true, present: false,
         missionId: null, missionDone: false, isImpostor: false,
+        rosterId: guest ? guest.id : null, house: guest ? guest.house : null,
+        note: guest ? (guest.note || null) : null, role: guest ? (guest.role || null) : null, rosterClaimed: false,
       };
       state.people.push(person);
       return done({ person: { id: person.id, personalCode: person.personalCode } });
+    }
+    case 'setGuestType': {
+      // Adulto/criança editável pelo anfitrião (Daniel ainda vai dizer
+      // quem são as crianças). Vale antes ou depois de a pessoa entrar e
+      // alimenta pool da bugiganga, missões e sorteio de times.
+      const guest = rosterEntry(String(p.rosterId || ''));
+      const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
+      if (!guest && !person) return fail('Convidado não encontrado.');
+      const type = p.type === 'crianca' ? 'crianca' : 'adulto';
+      if (guest) ensureRoster().types[guest.id] = type;
+      if (person) {
+        person.type = type;
+        // Presente já cadastrado muda de pool junto.
+        for (const gift of state.bugiganga.gifts) {
+          if (gift.broughtBy === person.id) gift.pool = type === 'crianca' ? 'criancas' : 'adultos';
+        }
+      }
+      return done({ type });
+    }
+    case 'setGuestName': {
+      // Corrige o nome de exibição de um convidado da lista (ex.: quando
+      // souberem o nome do namorado da Maria Luiza), sem novo deploy.
+      const guest = rosterEntry(String(p.rosterId || ''));
+      if (!guest) return fail('Convidado não encontrado.');
+      const name = String(p.name || '').trim().slice(0, 40);
+      if (!name) return fail('Informe o nome.');
+      ensureRoster().names[guest.id] = name;
+      const person = personByRoster(guest.id);
+      if (person) person.name = name;
+      return done({ name });
+    }
+    case 'releaseGuest': {
+      // Libera um nome da lista: apaga a entrada atual (pessoa + missão)
+      // para o convidado certo entrar de novo com código pessoal novo.
+      const guest = rosterEntry(String(p.rosterId || ''));
+      const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
+      if (!person) return fail('Esse nome ainda não entrou — nada para liberar.');
+      state.people = state.people.filter((x) => x.id !== person.id);
+      state.missions = state.missions.filter((m) => m.personId !== person.id);
+      if (state.push) {
+        for (const sub of state.push.subscriptions || []) {
+          if (sub.personId === person.id) sub.personId = null;
+        }
+      }
+      feed(`${person.name} saiu da lista de presentes (nome liberado pelo anfitrião).`, 'host');
+      return done({ released: person.name });
     }
     case 'removePerson': {
       state.people = state.people.filter((x) => x.id !== p.personId);
@@ -734,8 +927,10 @@ app.post('/api/host/action', (req, res) => {
     case 'resetParty': {
       const party = state.party;
       const push = state.push; // inscrições e chaves VAPID sobrevivem à nova festa
+      const roster = ensureRoster(); // marcações adulto/criança e nomes corrigidos também
       state = emptyState();
       state.push = push;
+      state.roster = roster;
       state.party = { ...party, code: digits(6), phase: 'preparacao' };
       feed('Nova festa, novo código. Bora! 🎉');
       return done({ partyCode: state.party.code });

@@ -16,7 +16,7 @@ Três modos, um só estado compartilhado:
 | **Participante** | Cada convidado, no celular | Ver a própria missão secreta, votar, jogar os jogos de celular |
 | **Telão** | A TV da sala | Placar ao vivo, contagens, resultados e premiação para todo mundo ver |
 
-A entrada é simples: o anfitrião cria a festa e ganha um **código da festa**; os convidados entram com o código e o nome. Quem foi pré-cadastrado entra com um **código pessoal de 4 dígitos**, para ninguém entrar com o nome de outro e espiar a missão alheia.
+A entrada é simples: o anfitrião cria a festa e ganha um **código da festa**; com o código, o convidado vê a **lista oficial** (24 pessoas, agrupadas nas Casas 1–7, com apelidos como tio Sid e tia Bia) e toca no próprio nome — busca rápida incluída. Daniel é o anfitrião e Leticia a cohost, identificados na Casa 1. Nome que já entrou pede o **código pessoal de 4 dígitos**, para ninguém pegar o nome de outro e espiar a missão alheia; se alguém travou, o anfitrião **libera o nome** no painel e a pessoa certa entra de novo. Quem não está na lista entra pelo caminho discreto “Meu nome não está na lista”. O painel do anfitrião mostra, casa por casa, quem já entrou e quem falta, e permite marcar **adulto/criança** por convidado (isso alimenta o pool da bugiganga, as missões e o sorteio de times) e corrigir o nome de exibição. O telão mostra só a contagem de presentes por casa.
 
 ## Duas experiências: celular e computador/TV
 

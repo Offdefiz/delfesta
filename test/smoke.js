@@ -218,6 +218,104 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('GET', '/api/state', null, host);
     check('push: contagem cai após limpeza (1)', r.data.pushSubscribers === 1);
 
+    // lista oficial de convidados (24 pessoas, 7 casas)
+    r = await req('POST', '/api/roster', { partyCode: '000000' });
+    check('lista oficial exige código da festa', r.status === 401);
+    r = await req('POST', '/api/roster', { partyCode: code });
+    const guests = r.data.guests || [];
+    check('lista oficial tem 24 convidados em 7 casas',
+      guests.length === 24 && new Set(guests.map((g) => g.house)).size === 7,
+      'n=' + guests.length);
+    const byHouse = (h) => guests.filter((g) => g.house === h).map((g) => g.name);
+    check('casas com a grafia do Daniel',
+      byHouse(1).join(',') === 'Sonia,Alexander,Daniel,Leticia,Ladson' &&
+      byHouse(2).join(',') === 'Sandra,Izas' &&
+      byHouse(3).join(',') === 'Sabrina,Lucas' &&
+      byHouse(4).join(',') === 'Lena,Sidney,Maria Luiza,Namorado da Maria Luiza,Mariana,Matheus' &&
+      byHouse(5).join(',') === 'Bianca,Max,Dom' &&
+      byHouse(6).join(',') === 'Ester,Sidclei,Beatriz,Melissa' &&
+      byHouse(7).join(',') === 'Geovana,Natan');
+    check('apelidos/identificadores na lista',
+      guests.find((g) => g.id === 'c4-lena').note === 'Gislene' &&
+      guests.find((g) => g.id === 'c4-sidney').note === 'tio Sid' &&
+      guests.find((g) => g.id === 'c6-sidclei').note === 'tio Clei' &&
+      guests.find((g) => g.id === 'c6-beatriz').note === 'tia Bia' &&
+      guests.find((g) => g.id === 'c2-izas').note === 'marido da Sandra' &&
+      guests.find((g) => g.id === 'c7-natan').note === 'marido da Geovana');
+    check('Daniel anfitrião e Leticia cohost identificados',
+      guests.find((g) => g.id === 'c1-daniel').role === 'anfitriao' &&
+      guests.find((g) => g.id === 'c1-leticia').role === 'cohost');
+    check('crianças identificadas: Mariana, Matheus, Melissa e Dom',
+      guests.filter((g) => g.type === 'crianca').map((g) => g.name).sort().join(',') === 'Dom,Mariana,Matheus,Melissa');
+    check('Dom é bebê sem app (participa com Bianca e Max)',
+      guests.find((g) => g.id === 'c5-dom').noApp === true);
+    check('lista não expõe código pessoal', !JSON.stringify(r.data).includes('personalCode'));
+
+    // entrar escolhendo o nome na lista
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia' });
+    check('entrar pela lista (Leticia, Casa 1, cohost)', r.status === 200 && /^\d{4}$/.test(r.data.personalCode));
+    const leticia = r.data.token, leticiaCode = r.data.personalCode;
+    const leticiaState = (await req('GET', '/api/state', null, leticia)).data;
+    check('participante da lista sabe casa/papel',
+      leticiaState.me.house === 1 && leticiaState.me.role === 'cohost' && leticiaState.me.rosterId === 'c1-leticia');
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia' });
+    check('nome já entrou: aviso + exige código pessoal (não pega nome alheio)',
+      r.status === 401 && r.data.taken === true && r.data.needsPersonalCode === true);
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia', personalCode: leticiaCode });
+    check('voltar com código pessoal funciona', r.status === 200);
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'nao-existe' });
+    check('rosterId inválido recusado', r.status === 400);
+    // nome digitado que é da lista cai no vínculo da lista (sem duplicar)
+    r = await req('POST', '/api/join', { partyCode: code, name: 'geovana' });
+    check('nome digitado da lista vincula à casa', r.status === 200);
+    const geovanaState = (await req('GET', '/api/state', null, r.data.token)).data;
+    check('vínculo digitado: Geovana Casa 7', geovanaState.me.rosterId === 'c7-geovana' && geovanaState.me.house === 7);
+
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c5-dom' });
+    check('Dom (bebê) não entra pelo app', r.status === 400 && /Bianca e o Max/.test(r.data.error || ''));
+
+    // anfitrião: presença por casa, marcação criança, liberar nome
+    const hostRoster = (await req('GET', '/api/state', null, host)).data;
+    check('anfitrião vê lista completa com presença',
+      hostRoster.roster.length === 24 &&
+      hostRoster.roster.find((g) => g.id === 'c1-leticia').present === true &&
+      hostRoster.roster.find((g) => g.id === 'c1-sonia').present === false);
+    check('contagem por casa (Casa 1: 1/5, Casa 7: 1/2)',
+      hostRoster.houses.find((h) => h.house === 1).present === 1 &&
+      hostRoster.houses.find((h) => h.house === 7).present === 1 &&
+      hostRoster.houses.reduce((a, h) => a + h.total, 0) === 24);
+    const telaoHouses = (await req('GET', '/api/state')).data;
+    check('telão vê só contagem por casa, sem lista de quem falta',
+      Array.isArray(telaoHouses.houses) && telaoHouses.roster === undefined);
+    r = await req('POST', '/api/host/action', { action: 'setGuestType', rosterId: 'c1-ladson', type: 'crianca' }, ana);
+    check('participante NÃO marca criança', r.status === 401);
+    r = await req('POST', '/api/host/action', { action: 'setGuestType', rosterId: 'c1-ladson', type: 'crianca' }, host);
+    check('anfitrião marca criança antes de entrar', r.status === 200 && r.data.type === 'crianca');
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-ladson' });
+    const domState = (await req('GET', '/api/state', null, r.data.token)).data;
+    check('criança marcada entra como criança', domState.me.type === 'crianca' && domState.me.house === 1);
+    // pool da bugiganga segue a marcação
+    const domPerson = (await req('GET', '/api/state', null, host)).data.people.find((p) => p.rosterId === 'c1-ladson');
+    await req('POST', '/api/host/action', { action: 'bugigangaAddGift', broughtBy: domPerson.id, description: 'Carrinho' }, host);
+    let giftsNow = (await req('GET', '/api/state', null, host)).data.bugiganga.gifts;
+    check('presente de criança vai pro pool das crianças',
+      giftsNow.find((g) => g.broughtBy === domPerson.id).pool === 'criancas');
+    await req('POST', '/api/host/action', { action: 'setGuestType', rosterId: 'c1-ladson', type: 'adulto' }, host);
+    giftsNow = (await req('GET', '/api/state', null, host)).data.bugiganga.gifts;
+    check('desmarcar criança move o presente de pool',
+      giftsNow.find((g) => g.broughtBy === domPerson.id).pool === 'adultos');
+    await req('POST', '/api/host/action', { action: 'setGuestType', rosterId: 'c1-ladson', type: 'crianca' }, host);
+    // corrigir nome de exibição (namorado da Maria Luiza)
+    r = await req('POST', '/api/host/action', { action: 'setGuestName', rosterId: 'c4-namorado-maria-luiza', name: 'Namorado da Maria Luiza' }, host);
+    check('anfitrião corrige nome de exibição', r.status === 200);
+    // liberar nome: entrada some, pessoa certa entra de novo com código novo
+    r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-leticia' }, host);
+    check('anfitrião libera nome já entrou', r.status === 200 && r.data.released === 'Leticia');
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia' });
+    check('após liberar, entra de novo sem código antigo', r.status === 200 && r.data.personalCode !== leticiaCode);
+    r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-sonia' }, host);
+    check('liberar nome que não entrou é recusado', r.status === 400);
+
     // persistência em arquivo JSON
     await sleep(400);
     check('estado persistido em arquivo JSON', fs.existsSync(dataFile) && JSON.parse(fs.readFileSync(dataFile, 'utf8')).party.name === 'Natal Teste');
@@ -227,6 +325,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('frontend servido', home.includes('Delfesta') && home.includes('Quem sou eu'));
     check('frontend detecta celular x computador/TV', home.includes('detectDevice') && home.includes('data-device') && home.includes('deviceBadge'));
     check('frontend tem abas de celular e QR de entrada na TV', home.includes('tabbar') && home.includes('joinQr'));
+    check('frontend tem entrada pela lista oficial agrupada por casa',
+      home.includes('loadRoster') && home.includes('guestSearch') &&
+      home.includes('Casa ') && home.includes('Meu nome não está na lista') &&
+      home.includes('já entrou'));
+    check('frontend do anfitrião tem presença por casa, criança e liberar nome',
+      home.includes('lista oficial') && home.includes('setGuestType') &&
+      home.includes('releaseGuest') && home.includes('Quem já chegou'));
     check('frontend tem logotipo e tipografia de identidade',
       home.includes('wordmark') && home.includes('/icon.svg') && home.includes('font-display'));
 
