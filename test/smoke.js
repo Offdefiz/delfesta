@@ -316,6 +316,42 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-sonia' }, host);
     check('liberar nome que não entrou é recusado', r.status === 400);
 
+    // lista editável pelo anfitrião: adicionar e remover convidado
+    r = await req('POST', '/api/host/action', { action: 'addGuest', name: 'Tia Extra', house: 8, type: 'adulto', note: 'veio de última hora' }, host);
+    check('anfitrião adiciona convidado à lista (Casa 8)', r.status === 200 && r.data.guest.house === 8);
+    const extraId = r.data.guest.id;
+    r = await req('POST', '/api/roster', { partyCode: code });
+    check('convidado novo aparece na entrada', r.data.guests.some((g) => g.id === extraId && g.house === 8));
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: extraId });
+    check('convidado novo entra tocando no nome', r.status === 200);
+    r = await req('POST', '/api/host/action', { action: 'addGuest', name: 'Tia Extra', house: 8 }, host);
+    check('convidado duplicado recusado', r.status === 400);
+    r = await req('POST', '/api/host/action', { action: 'removeGuest', rosterId: extraId }, host);
+    check('anfitrião remove convidado da lista', r.status === 200);
+    r = await req('POST', '/api/roster', { partyCode: code });
+    check('removido some da entrada (24 de novo)', r.data.guests.length === 24);
+
+    // Dom nas brincadeiras só se o anfitrião incluir (pool criança, sem "entrar")
+    r = await req('POST', '/api/host/action', { action: 'includeGuestInGames', rosterId: 'c5-dom' }, host);
+    check('anfitrião inclui Dom nas brincadeiras', r.status === 200 && r.data.inGames === true);
+    const domHost = (await req('GET', '/api/state', null, host)).data;
+    const domGuest = domHost.roster.find((g) => g.id === 'c5-dom');
+    check('Dom incluído não conta como entrou no app', domGuest.inGames === true && domGuest.present === false);
+    await req('POST', '/api/host/action', { action: 'bugigangaStart' }, host);
+    const bugOrder = (await req('GET', '/api/state', null, host)).data.bugiganga.order;
+    const domPersonId = domHost.people.find((x) => x.rosterId === 'c5-dom').id;
+    check('Dom entra na ordem do pool das crianças', bugOrder.criancas.includes(domPersonId));
+
+    // sorteio de times só com quem entrou (convidado que falta não trava nem entra)
+    await req('POST', '/api/host/action', { action: 'addPerson', name: 'Pre Cadastrado', type: 'adulto' }, host);
+    r = await req('POST', '/api/host/action', { action: 'drawTeams' }, host);
+    const afterDraw = (await req('GET', '/api/state', null, host)).data.people;
+    check('sorteio só com presentes (pré-cadastrado fica sem time)',
+      r.status === 200 &&
+      afterDraw.filter((x) => x.present).every((x) => x.teamId) &&
+      afterDraw.find((x) => x.name === 'Pre Cadastrado').teamId === null &&
+      afterDraw.find((x) => x.rosterId === 'c5-dom').teamId === null);
+
     // persistência em arquivo JSON
     await sleep(400);
     check('estado persistido em arquivo JSON', fs.existsSync(dataFile) && JSON.parse(fs.readFileSync(dataFile, 'utf8')).party.name === 'Natal Teste');

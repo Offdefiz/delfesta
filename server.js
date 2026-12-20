@@ -214,6 +214,7 @@ function rosterView() {
       note: g.note || null,
       type: person ? person.type : g.type,
       present: !!(person && person.present),
+      inGames: !!(person && person.inGames),
       claimed: !!person,
       personId: person ? person.id : null,
     };
@@ -221,7 +222,8 @@ function rosterView() {
 }
 function housesView() {
   const houses = [];
-  for (let h = 1; h <= 7; h++) {
+  const maxHouse = Math.max(7, ...rosterGuests().map((g) => g.house || 1));
+  for (let h = 1; h <= maxHouse; h++) {
     const guests = rosterView().filter((g) => g.house === h);
     houses.push({ house: h, total: guests.length, present: guests.filter((g) => g.present).length });
   }
@@ -701,6 +703,56 @@ app.post('/api/host/action', (req, res) => {
       if (person) person.name = name;
       return done({ name });
     }
+    case 'addGuest': {
+      // Daniel ainda vai conferir se falta alguém: anfitrião adiciona
+      // convidado à lista oficial sem precisar de código/deploy.
+      const name = String(p.name || '').trim().slice(0, 40);
+      if (!name) return fail('Informe o nome do convidado.');
+      if (rosterGuests().some((g) => g.name.toLowerCase() === name.toLowerCase())) {
+        return fail('Já existe um convidado com esse nome na lista.');
+      }
+      const house = Math.min(99, Math.max(1, Math.trunc(Number(p.house) || 1)));
+      const guest = {
+        id: 'extra-' + id(), name, house,
+        type: p.type === 'crianca' ? 'crianca' : 'adulto',
+        note: String(p.note || '').trim().slice(0, 60),
+        noApp: !!p.noApp,
+      };
+      ensureRoster().added.push(guest);
+      return done({ guest });
+    }
+    case 'removeGuest': {
+      const guest = rosterEntry(String(p.rosterId || ''));
+      if (!guest) return fail('Convidado não encontrado.');
+      const r = ensureRoster();
+      r.added = r.added.filter((g) => g.id !== guest.id);
+      if (!r.removed.includes(guest.id)) r.removed.push(guest.id);
+      // Quem já tinha entrado continua na festa como participante comum.
+      const person = personByRoster(guest.id);
+      if (person) { person.rosterId = null; person.rosterClaimed = false; }
+      return done({ removed: guest.name });
+    }
+    case 'includeGuestInGames': {
+      // Dom (bebê sem app) só entra nas brincadeiras se o anfitrião
+      // incluir manualmente: vira pessoa do pool de criança da
+      // bugiganga, sem present (não conta como "entrou", sem missão).
+      const guest = rosterEntry(String(p.rosterId || ''));
+      if (!guest) return fail('Convidado não encontrado.');
+      let person = personByRoster(guest.id);
+      if (!person) {
+        person = {
+          id: id(), name: guest.name, type: guest.type, teamId: null,
+          personalCode: digits(4), preRegistered: true, present: false,
+          missionId: null, missionDone: false, isImpostor: false,
+          rosterId: guest.id, house: guest.house, note: guest.note || null,
+          role: guest.role || null, rosterClaimed: false, inGames: true,
+        };
+        state.people.push(person);
+      } else {
+        person.inGames = p.include !== false;
+      }
+      return done({ inGames: !!person.inGames, personId: person.id });
+    }
     case 'releaseGuest': {
       // Libera um nome da lista: apaga a entrada atual (pessoa + missão)
       // para o convidado certo entrar de novo com código pessoal novo.
@@ -732,8 +784,11 @@ app.post('/api/host/action', (req, res) => {
     case 'drawTeams': {
       if (!state.teams.length) return fail('Crie os times primeiro.');
       // Mistura adultos e crianças: embaralha cada grupo e distribui em rodízio.
-      const adults = shuffle(state.people.filter((x) => x.type === 'adulto'));
-      const kids = shuffle(state.people.filter((x) => x.type === 'crianca'));
+      // Só quem entrou de verdade: convidado da lista que ainda não
+      // tocou no nome não é participante e não entra no sorteio.
+      const adults = shuffle(state.people.filter((x) => x.present && x.type === 'adulto'));
+      const kids = shuffle(state.people.filter((x) => x.present && x.type === 'crianca'));
+      if (!adults.length && !kids.length) return fail('Ninguém entrou ainda. Convidados precisam tocar no nome na entrada primeiro.');
       [...adults, ...kids].forEach((person, i) => { person.teamId = state.teams[i % state.teams.length].id; });
       feed('Times sorteados! 🎲');
       return done();
@@ -889,7 +944,7 @@ app.post('/api/host/action', (req, res) => {
       const b = state.bugiganga;
       for (const pool of ['adultos', 'criancas']) {
         const type = pool === 'adultos' ? 'adulto' : 'crianca';
-        b.order[pool] = shuffle(state.people.filter((x) => x.present && x.type === type).map((x) => x.id));
+        b.order[pool] = shuffle(state.people.filter((x) => (x.present || x.inGames) && x.type === type).map((x) => x.id));
         b.turn[pool] = 0;
       }
       b.started = true;

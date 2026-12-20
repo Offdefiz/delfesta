@@ -428,7 +428,8 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 function renderRoster(){
   const q=norm(($('guestSearch')||{}).value||'');
   let html='';
-  for(let h=1;h<=7;h++){
+  const maxHouse=Math.max(7,...rosterGuests.map(g=>g.house||1));
+  for(let h=1;h<=maxHouse;h++){
     const guests=rosterGuests.filter(g=>g.house===h&&(!q||norm(g.name+' '+(g.note||'')).includes(q)));
     if(!guests.length) continue;
     const present=rosterGuests.filter(g=>g.house===h&&g.present).length;
@@ -563,13 +564,13 @@ Time Azul</textarea>
 
   <div class="card"><h2>Pessoas — lista oficial (${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram)</h2>
     <p class="muted">Quem já entrou 🟢 e quem falta ⚪, casa por casa. Marque <b>criança</b> aqui (alimenta o pool da bugiganga, as missões e o sorteio). Se alguém pegou o nome errado, <b>libere o nome</b> e a pessoa certa entra de novo.</p>
-    ${[1,2,3,4,5,6,7].map(h=>{
+    ${[...new Set((S.roster||[]).map(g=>g.house))].sort((a,b)=>a-b).map(h=>{
       const guests=(S.roster||[]).filter(g=>g.house===h);
       if(!guests.length) return '';
       return `<div class="house-title">🏠 Casa ${h} <span class="count">${guests.filter(g=>g.present).length}/${guests.length}</span></div>`+
       guests.map(g=>{
         const p=S.people.find(x=>x.id===g.personId);
-        return `<div class="team"><div><b>${esc(g.name)}</b>${g.note?` <span class="muted">(${esc(g.note)})</span>`:''} ${g.type==='crianca'?'🧸':''} ${g.present?'🟢 entrou':'⚪ falta entrar'}
+        return `<div class="team"><div><b>${esc(g.name)}</b>${g.note?` <span class="muted">(${esc(g.note)})</span>`:''} ${g.type==='crianca'?'🧸':''} ${g.noApp?(g.inGames?'👶 nas brincadeiras (com os pais)':'👶 com a família, sem app'):g.present?'🟢 entrou':'⚪ falta entrar'}
           <div class="muted">${p?`código pessoal: ${esc(p.personalCode||'')} · ${p.teamId?esc((S.teams.find(t=>t.id===p.teamId)||{}).name||''):'sem time'}`:'ainda não entrou no app'}</div></div>
           <div>
             <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
@@ -579,6 +580,8 @@ Time Azul</textarea>
               <option value="">sem time</option>${S.teams.map(t=>`<option value="${t.id}" ${p.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
             <button class="secondary" onclick="if(confirm('Liberar o nome ${esc(g.name)}? A entrada atual é apagada e a pessoa entra de novo com código novo.'))hostAction('releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
             <button class="secondary" onclick="renameGuest('${g.id}','${esc(g.name)}')">✏️ Nome</button>
+            ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':'🧸 Incluir nas brincadeiras'}</button>`:''}
+            <button class="danger" onclick="if(confirm('Remover ${esc(g.name)} da lista oficial?'))hostAction('removeGuest',{rosterId:'${g.id}'})">Remover da lista</button>
           </div></div>`;
       }).join('');
     }).join('')}
@@ -591,6 +594,13 @@ Time Azul</textarea>
         <select onchange="hostAction('assignTeam',{personId:'${p.id}',teamId:this.value})">
           <option value="">sem time</option>${S.teams.map(t=>`<option value="${t.id}" ${p.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
         <button class="danger" onclick="if(confirm('Remover esta pessoa da festa?'))hostAction('removePerson',{personId:'${p.id}'})">✕</button></div></div>`).join(''):''}
+    <h3>Adicionar convidado à lista oficial</h3>
+    <p class="muted">Faltou alguém? Adicione aqui: a pessoa já aparece na entrada, na casa certa, para tocar no nome.</p>
+    <div class="row"><input id="newGuestName" placeholder="Nome do convidado">
+    <input id="newGuestHouse" type="number" min="1" max="99" value="1" aria-label="Casa"></div>
+    <div class="row"><select id="newGuestType"><option value="adulto">Adulto</option><option value="crianca">Criança 🧸</option></select>
+    <input id="newGuestNote" placeholder="Identificador (ex.: marido da... / tia...)"></div>
+    <button onclick="hostAction('addGuest',{name:document.getElementById('newGuestName').value,house:document.getElementById('newGuestHouse').value,type:document.getElementById('newGuestType').value,note:document.getElementById('newGuestNote').value})">➕ Adicionar à lista</button>
     <h3>Pré-cadastrar fora da lista (opcional)</h3>
     <div class="row"><input id="newName" placeholder="Nome">
     <select id="newType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select></div>
