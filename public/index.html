@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delfesta — festa da família</title>
-<meta name="description" content="Delfesta: o app da festa da família Delfino. Anfitrião, participantes e telão, com times, missões secretas, votações e jogos de celular.">
+<meta name="description" content="Delfesta: a festa da família Delfino conduzida pelo celular — entrar pelo nome, missão secreta, quiz, votação, bugiganga e telão com o placar das casas.">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#17453a">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -24,8 +24,11 @@
     --paper:#faf3e7; --paper2:#f3e7d3; --ink:#2e2118; --muted:#7a6753;
     --pine:#17453a; --pine2:#1f5c4d; --terra:#c8553d; --terra2:#a83f2a;
     --berry:#7c2d3e; --mustard:#d9a441; --card:#fffaf1; --line:#e7d8bf;
-    --ok:#2e7d5b; --bad:#b3372f; --radius:20px;
+    --ok:#2e7d5b; --bad:#b3372f; --radius:20px; --radius-s:14px;
+    --sp-1:6px; --sp-2:10px; --sp-3:14px; --sp-4:20px; --sp-5:28px;
+    --ease:cubic-bezier(.22,.8,.32,1); --t-fast:180ms; --t-med:240ms;
     --shadow:0 10px 28px rgba(62,39,20,.14);
+    --shadow-s:0 3px 10px rgba(62,39,20,.12);
     --font:ui-rounded,"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
     /* Tipografia de identidade: serifada de convite impresso à mão,
        só nos títulos e na marca; o corpo continua redondo e legível. */
@@ -33,24 +36,18 @@
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
-  body{margin:0;font-family:var(--font);background:
-      radial-gradient(1100px 520px at 85% -10%,#f7e3c2 0,transparent 60%),
-      radial-gradient(900px 480px at -10% 0,#e9f0e2 0,transparent 55%),
-      var(--paper);
-    color:var(--ink);min-height:100vh}
-  body[data-device="tv"]{background:
-      radial-gradient(1400px 700px at 85% -10%,#28594a 0,transparent 60%),
-      radial-gradient(1100px 600px at -10% 110%,#5c2733 0,transparent 55%),
-      #10231e;color:#fdf6ec}
+  body{margin:0;font-family:var(--font);background:var(--paper);
+    color:var(--ink);min-height:100vh;font-variant-numeric:tabular-nums}
+  body[data-device="tv"]{background:#10231e;color:#fdf6ec}
   button{font-family:inherit}
   button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
     outline:3px solid var(--mustard);outline-offset:2px}
 
   /* ---------- topo ---------- */
   header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
-    padding:12px 18px;background:rgba(250,243,231,.92);backdrop-filter:blur(8px);
+    padding:12px 18px;background:var(--paper);
     border-bottom:2px dashed var(--line)}
-  body[data-device="tv"] header{background:rgba(16,35,30,.92);border-bottom-color:rgba(253,246,236,.18)}
+  body[data-device="tv"] header{background:#10231e;border-bottom-color:rgba(253,246,236,.18)}
   .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);
     font-weight:700;font-size:27px;letter-spacing:-.5px;color:var(--pine);white-space:nowrap}
   body[data-device="tv"] .brand{color:#fdf6ec;font-size:34px}
@@ -135,7 +132,7 @@
   .moment-big{font-size:24px;line-height:1.35}
   .hidden{display:none!important}
   .bar{height:16px;background:var(--paper2);border-radius:9px;overflow:hidden}
-  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--mustard),var(--terra));transition:width .5s ease}
+  .bar i{display:block;height:100%;background:var(--terra);transition:width .5s var(--ease)}
   .option{width:100%;text-align:left;background:var(--paper);color:var(--ink);border:2px solid var(--line)}
   body[data-device="tv"] .option{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2)}
   .option.sel{outline:3px solid var(--terra);border-color:transparent}
@@ -227,7 +224,68 @@
   .winner .name{font-size:clamp(36px,6vw,58px);font-weight:900}
   .winner .score{font-size:clamp(20px,3vw,30px);color:var(--muted)}
   body[data-device="tv"] .winner .score{color:#d8c9ae}
-  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  /* ---------- refinamento: sistema, movimento, estados ---------- */
+  .card{animation:cardIn var(--t-med) var(--ease) both}
+  @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes popIn{0%{opacity:0;transform:scale(.96)}60%{transform:scale(1.015)}100%{opacity:1;transform:scale(1)}}
+  @keyframes scoreFlash{0%{background:#fdf0d5}100%{background:transparent}}
+  @keyframes stitchPulse{0%,100%{opacity:1}50%{opacity:.45}}
+  .team.flash{animation:scoreFlash 1.6s var(--ease)}
+  .team .pts{font-variant-numeric:tabular-nums;letter-spacing:-1px}
+  .code,.hc,.count{font-variant-numeric:tabular-nums}
+  button{transition:transform var(--t-fast) var(--ease),filter var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease)}
+  button[aria-busy="true"]{opacity:.65;pointer-events:none}
+  .option.sel::after{content:" ✓ registrado";font-weight:900;color:var(--ok)}
+  body[data-device="tv"] .option.sel::after{color:#9fe3bd}
+  .mission-reveal{animation:popIn 420ms var(--ease) both;border:2px dashed var(--mustard)}
+  .status-strip{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+  .status-strip .pill{background:var(--paper);border:1px solid var(--line);font-weight:800}
+  .conn-banner{display:none;position:sticky;top:74px;z-index:16}
+  .conn-banner.on{display:block}
+  .tv-state{display:inline-block;font-weight:900;letter-spacing:2px;text-transform:uppercase;
+    font-size:14px;color:var(--mustard);border:2px dashed rgba(217,164,65,.55);
+    border-radius:999px;padding:6px 16px;margin-bottom:10px}
+  body[data-device="tv"] .tv-state{font-size:19px}
+  .winner{animation:popIn 600ms var(--ease) both}
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+  .confetti i{position:absolute;top:-14px;width:10px;height:16px;border-radius:2px;
+    animation:fall 2.8s ease-in forwards}
+  @keyframes fall{to{transform:translateY(108vh) rotate(640deg);opacity:.15}}
+  details.settings>summary{min-height:52px;display:flex;align-items:center}
+  .settings h3{border-top:2px dashed var(--line);padding-top:16px}
+  .history-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  @media (max-width:480px){
+    header{flex-wrap:wrap;padding:10px 12px;gap:8px}
+    .brand{font-size:23px}.brand .mark{width:36px;height:36px}
+    #partyName{order:3;flex-basis:100%}
+    main{padding:12px 12px 90px}
+    .card{padding:16px;border-radius:18px}
+    .host-actions{grid-template-columns:1fr 1fr;gap:10px}
+    .host-actions button{min-height:88px;font-size:18px;padding:12px}
+    .code{font-size:38px;letter-spacing:5px}
+    .team{padding:12px}.team .pts{font-size:28px}
+    .guest{font-size:17px;padding:13px 14px}
+    .hero{padding:20px 16px}
+  }
+  @media (max-width:340px){
+    .host-actions{grid-template-columns:1fr}
+    .device-badge small{display:none}
+    .big{font-size:17px;padding:15px}
+  }
+  @media (min-width:768px) and (max-width:1024px){
+    body[data-device="tv"] main{padding:20px 22px 50px}
+    body[data-device="tv"] #telao .team .pts{font-size:52px}
+    body[data-device="tv"] .home-grid{grid-template-columns:1fr}
+  }
+  @media (min-width:1600px){
+    body[data-device="tv"] #telao .team .pts{font-size:84px}
+    body[data-device="tv"] #telao h1{font-size:72px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+    .confetti{display:none!important}
+  }
 </style>
 </head>
 <body>
@@ -238,6 +296,7 @@
   <button class="home-btn" onclick="goHome()">Início</button>
 </header>
 <main>
+  <div id="connBanner" class="conn-banner warn" role="status">📡 Sem conexão com o servidor — mostrando a última tela conhecida e tentando de novo automaticamente.</div>
   <div id="msg" aria-live="polite"></div>
 
   <!-- HOME -->
@@ -359,33 +418,85 @@ let S=null, gameState={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
-function show(v){ view=v; ['home','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); refresh(); }
+function show(v){ view=v; ['home','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); refresh(true); }
 function goHome(){ show('home'); }
 async function api(path,opts={},token){
-  const r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...opts});
+  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),12000);
+  let r;
+  try{
+    r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},signal:ctrl.signal,...opts});
+  }finally{ clearTimeout(timer); }
   const data=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(data.error||('Erro '+r.status));
   return data;
 }
 const post=(path,body,token)=>api(path,{method:'POST',body:JSON.stringify(body)},token);
 
-async function refresh(){
+let lastStateJson='', pollDelay=2500, pollTimer=null, refreshing=false;
+async function refresh(force){
+  if(refreshing) return; refreshing=true;
   try{
     const token = view==='host'?hostToken : view==='participant'?partToken : '';
-    S=await api('/api/state',{},token||undefined);
-    if(window.__offline){ window.__offline=false; msg('✅ Conexão de volta!'); }
+    const fresh=await api('/api/state',{},token||undefined);
+    pollDelay=2500;
+    if(window.__offline){ window.__offline=false; $('connBanner').classList.remove('on'); msg('✅ Conexão de volta — tela atualizada!'); }
+    const json=JSON.stringify(fresh);
+    const changed=force||json!==lastStateJson;
+    const prevHouses=S&&S.houses?Object.fromEntries(S.houses.map(h=>[h.house,h.points])):{};
+    S=fresh; lastStateJson=json;
     $('partyName').textContent=S.party?S.party.name:'';
-    if(view==='host') preserveRender(renderHost);
-    if(view==='participant') preserveRender(renderParticipant);
-    if(view==='telao') renderTelao();
+    if(changed){
+      if(view==='host') preserveRender(renderHost);
+      if(view==='participant') preserveRender(renderParticipant);
+      if(view==='telao') renderTelao();
+      flashChangedHouses(prevHouses);
+      maybeConfetti();
+    }
     if(view==='hostAuth'){
       const st=await api('/api/status');
       $('setupBox').classList.toggle('hidden',st.partyExists);
       $('loginBox').classList.toggle('hidden',!st.partyExists);
     }
-  }catch(e){ if(!window.__offline){ window.__offline=true; msg('📡 Sem conexão com o servidor — tentando de novo automaticamente.','warn'); } }
+  }catch(e){
+    pollDelay=Math.min(pollDelay*1.6,15000);
+    if(!window.__offline){ window.__offline=true; $('connBanner').classList.add('on'); }
+  }finally{
+    refreshing=false;
+    clearTimeout(pollTimer); pollTimer=setTimeout(()=>refresh(),pollDelay);
+  }
 }
-setInterval(refresh,2500);
+function flashChangedHouses(prev){
+  if(!S||!S.houses) return;
+  for(const h of S.houses){
+    if(prev[h.house]!==undefined&&prev[h.house]!==h.points){
+      document.querySelectorAll(`[data-house="${h.house}"]`).forEach(el=>el.classList.add('flash'));
+    }
+  }
+}
+let confettiFor='';
+function maybeConfetti(){
+  if(view!=='telao'||!S||!S.party) return;
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const key=S.party.phase==='premiacao'?'premiacao'
+    :(S.moment&&(S.moment.kind==='poll'||S.moment.kind==='quiz')?S.moment.kind+':'+S.moment.id+':'+((S.polls[0]||S.rounds[0]||{}).status||''):'');
+  const celebrate=S.party.phase==='premiacao'||/:(revealed|closed)$/.test(key);
+  if(!celebrate||confettiFor===key) return;
+  confettiFor=key;
+  const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
+  const colors=['#c8553d','#d9a441','#1f5c4d','#7c2d3e','#faf3e7'];
+  for(let i=0;i<70;i++){
+    const piece=document.createElement('i');
+    piece.style.left=(Math.random()*100)+'vw';
+    piece.style.background=colors[i%colors.length];
+    piece.style.animationDelay=(Math.random()*0.7)+'s';
+    piece.style.transform='rotate('+(Math.random()*360)+'deg)';
+    box.appendChild(piece);
+  }
+  document.body.appendChild(box); setTimeout(()=>box.remove(),4200);
+}
+window.addEventListener('online',()=>refresh(true));
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(true); });
+/* polling com backoff: agendado dentro de refresh() */
 
 /* ---------- autenticação ---------- */
 async function hostSetup(){
@@ -475,16 +586,46 @@ async function joinFreeName(){
     show('participant');
   }catch(e){ msg(e.message,'err'); }
 }
-async function hostAction(action,payload={}){
-  try{ const r=await post('/api/host/action',{action,...payload},hostToken); clearInputsOnce=true;
-    if(r.warning) msg(r.warning,'warn'); else msg('Feito!'); refresh(); return r;
-  }catch(e){ msg(e.message,'err'); }
+const opId=()=> (crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));
+let actionBusy=false;
+const HOST_FEEDBACK={
+  createRound:'🧠 Quiz aberto no celular de todo mundo!', closeRound:'🧠 Quiz fechado e pontos lançados pra casa de quem acertou.',
+  createPoll:'👉 Votação aberta! Resultado só quando você revelar.',
+  closePoll:'👉 Votação encerrada e resultado no telão.',
+  addPoints:'⭐ Ponto registrado no placar.', distributeMissions:'🕶️ Missões distribuídas em silêncio.',
+  markMissionDone:'✅ Missão confirmada e ponto lançado pra casa.',
+  bugigangaStart:'🎁 Bugiganga começou — ordem sorteada!', bugigangaAddGift:'🎁 Presente cadastrado.',
+  bugigangaPick:'🎁 Presente aberto!', bugigangaSteal:'🎁 Roubo registrado!',
+  clearMoment:'Momento encerrado — celular volta pra missão secreta.',
+  releaseGuest:'Nome liberado: a pessoa certa já pode entrar de novo.',
+  addGuest:'➕ Convidado adicionado à lista oficial.', removeGuest:'Convidado removido da lista.',
+  setGuestName:'✏️ Nome corrigido.', setGuestType:'Marcação adulto/criança salva.',
+  applyPendingPoints:'⭐ Ponto pendente aplicado à casa.',
+};
+async function guardedAction(fn){
+  if(actionBusy) return; actionBusy=true;
+  const btn=document.activeElement;
+  if(btn&&btn.tagName==='BUTTON') btn.setAttribute('aria-busy','true');
+  try{ return await fn(); }
+  finally{ actionBusy=false; if(btn&&btn.removeAttribute) btn.removeAttribute('aria-busy'); }
 }
+async function hostAction(action,payload={}){
+  return guardedAction(async()=>{
+    try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); clearInputsOnce=true;
+      if(r.warning) msg(r.warning,'warn'); else msg(HOST_FEEDBACK[action]||'Salvo! ✅');
+      await refresh(true); return r;
+    }catch(e){ msg(e.message,'err'); }
+  });
+}
+const PART_FEEDBACK={vote:'👉 Voto registrado! Pode trocar até fechar.',answerRound:'🧠 Resposta registrada! Boa sorte.'};
 async function partAction(action,payload={}){
-  try{ const r=await post('/api/participant/action',{action,...payload},partToken); clearInputsOnce=true;
-    if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message); else msg('Feito!');
-    refresh(); return r;
-  }catch(e){ msg(e.message,'err'); }
+  return guardedAction(async()=>{
+    try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); clearInputsOnce=true;
+      if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message);
+      else msg(PART_FEEDBACK[action]||'Registrado! ✅');
+      await refresh(true); return r;
+    }catch(e){ msg(e.message,'err'); }
+  });
 }
 
 /* ---------- peças comuns ---------- */
@@ -492,7 +633,7 @@ function housesScoreHtml(big=false){
   const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
   if(!houses.length) return '<p class="muted">Casas ainda não carregadas.</p>';
   const colors=['#b3392e','#1f5c46','#b7791f','#5b4a8a','#2e6f8e','#8a4a6b','#4a7a2e'];
-  return houses.map(h=>`<div class="team" style="border-left:8px solid ${colors[(h.house-1)%colors.length]}">
+  return houses.map(h=>`<div class="team" data-house="${h.house}" style="border-left:8px solid ${colors[(h.house-1)%colors.length]}">
     <div><b>🏠 Casa ${h.house}</b><div class="muted">${big?esc((h.members||[]).join(', ')):`${h.present}/${h.total} já entraram`}</div></div>
     <div class="pts">${h.points}</div></div>`).join('');
 }
@@ -507,7 +648,7 @@ function momentHtml(interactive){
       <p class="muted">${poll.status==='open'?'Toque em um nome para votar':poll.status==='revealed'?'Resultado':'Votação fechada'} · ${poll.totalVotes} voto(s)</p>
       ${poll.options.map((o,i)=> interactive&&poll.status==='open'
         ?`<button class="option ${poll.myVote===o.id?'sel':''}" onclick="partAction('vote',{pollId:'${poll.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
-        :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${winner!==null&&poll.counts[i]===winner&&winner>0?' 🏆':''} — ${poll.counts[i]}<div class="bar"><i style="width:${poll.counts[i]/max*100}%"></i></div></div>`).join('')}
+        :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${winner!==null&&poll.counts[i]===winner&&winner>0?' 🏆':''} — ${poll.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${poll.counts[i]}" aria-valuemin="0" aria-valuemax="${poll.totalVotes||1}"><i style="width:${poll.counts[i]/max*100}%"></i></div></div>`).join('')}
     </div>`;
   }
   if(m.kind==='quiz'){
@@ -518,7 +659,7 @@ function momentHtml(interactive){
       <p class="muted">${r.status==='open'?'Toque na sua resposta':r.status==='closed'?'Resultado':'Quiz'} · ${r.totalAnswers} resposta(s)${r.status==='open'?'':' · vale '+r.points+' ponto(s) por acerto, pra sua casa'}</p>
       ${r.options.map((o,i)=> interactive&&r.status==='open'
         ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
-        :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${r.correctOption===o.id?' ✅':''} — ${r.counts[i]}<div class="bar"><i style="width:${r.counts[i]/max*100}%"></i></div></div>`).join('')}
+        :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${r.correctOption===o.id?' ✅':''} — ${r.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${r.counts[i]}" aria-valuemin="0" aria-valuemax="${r.totalAnswers||1}"><i style="width:${r.counts[i]/max*100}%"></i></div></div>`).join('')}
     </div>`;
   }
   if(m.kind==='bugiganga'&&S.bugiganga&&(S.bugiganga.started||S.bugiganga.gifts.length)){
@@ -551,6 +692,12 @@ function renderHost(){
   const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
   $('host').innerHTML=`
   <div class="card"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
+    <div class="status-strip">
+      <span class="pill">👥 ${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram</span>
+      <span class="pill">${S.moment?'▶️ momento aberto':'🕶️ sem momento aberto'}</span>
+      <span class="pill">🔔 ${S.pushSubscribers||0} com notificação</span>
+      ${(S.pendingPoints||[]).length?`<span class="pill">⚠️ ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
+    </div>
     <p class="muted">Mostre esse código para os convidados entrarem pelo celular e tocarem no próprio nome.</p>
     <h3>🏆 Placar das casas</h3>${housesScoreHtml()}
   </div>
@@ -653,6 +800,8 @@ function renderHost(){
     <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! 👉)" maxlength="240"></textarea>
     <button onclick="sendBroadcast()">📣 Enviar aviso para todos</button>
     ${pushCardInner()}
+    <h3>🧾 Histórico de pontos</h3>
+    ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span>🏠 Casa ${e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
     <h3>Festa</h3>
     <div class="row">
       <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
@@ -691,7 +840,7 @@ function renderParticipant(){
   const myHouse=(S.houses||[]).find(h=>h.house===S.me.house);
   const moment=momentHtml(true);
   const missionCard=S.me.mission?(missionRevealed||S.me.mission.done
-      ?`<div class="card"><div class="warn">🕶️ <b>Sua missão secreta</b> (só você vê):
+      ?`<div class="card"><div class="warn mission-reveal">🕶️ <b>Sua missão secreta</b> (só você vê):
           <div class="mission-text">${esc(S.me.mission.text)}</div>
           ${S.me.mission.done?'✅ Cumprida!':'<button onclick="partAction(\'missionDone\')">Cumpri! Avisar o anfitrião</button>'}
           <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div></div>`
@@ -714,7 +863,16 @@ function renderParticipant(){
 function renderTelao(){
   const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
   const winner=houses.length&&houses[0].points>0?houses[0]:null;
+  const presentTotal=(S.houses||[]).reduce((a,h)=>a+h.present,0);
+  const tvState=!S.party?'Aguardando o anfitrião criar a festa'
+    :S.party.phase==='premiacao'?'🏆 Premiação'
+    :S.moment&&S.moment.kind==='quiz'?(((S.rounds[0]||{}).status==='open')?'🧠 Quiz aberto — respondam no celular':'🧠 Resultado do quiz')
+    :S.moment&&S.moment.kind==='poll'?(((S.polls[0]||{}).status==='open')?'👉 Votação aberta — votem no celular':'👉 Resultado da votação')
+    :S.moment&&S.moment.kind==='bugiganga'?'🎁 Amigo da Bugiganga'
+    :presentTotal===0?'Esperando a família chegar — entrem pelo celular'
+    :'🏆 Placar ao vivo';
   $('telao').innerHTML=`
+    <div style="text-align:center"><span class="tv-state">${tvState}</span></div>
     <h1>🎉 ${esc(S.party?S.party.name:'Delfesta')}</h1>
     ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy">🏆</div>
       <div class="name">🏠 Casa ${winner.house}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}

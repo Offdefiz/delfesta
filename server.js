@@ -33,6 +33,8 @@ function emptyState() {
     // (só a contagem, e só para o anfitrião). Persiste junto do estado
     // (Supabase), então a chave não troca a cada restart/deploy.
     push: { vapid: null, subscriptions: [] }, // subs: { endpoint, keys, personId, role, at }
+    stateVersion: 0, // sobe a cada mutação persistida (cliente evita redesenhar à toa)
+    processedOps: {}, // opId -> resultado (idempotência de reenvio/duplo toque)
   };
 }
 let state = emptyState();
@@ -73,25 +75,34 @@ if (process.env.DATABASE_URL) {
     max: 5,
   });
 }
-let saveTimer = null;
+// Persistência serializada: cada gravação entra numa fila com o retrato
+// do estado daquele instante; uma gravação antiga nunca sobrescreve uma
+// nova, e quem chama pode aguardar a confirmação antes de responder
+// sucesso ao cliente. Arquivo local é escrito de forma atômica
+// (temporário + rename): queda no meio não corrompe o estado.
+let saveQueue = Promise.resolve();
+let persistenceBlocked = false; // carga do banco falhou: não sobrescrever às cegas
 function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      if (pgPool) {
-        await pgPool.query(
-          `INSERT INTO delfesta_state (id, state) VALUES (1, $1)
-           ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state`,
-          [JSON.stringify(state)]
-        );
-      } else {
-        fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-        fs.writeFileSync(DATA_FILE, JSON.stringify(state));
-      }
-    } catch (e) {
-      console.error('Erro ao persistir estado:', e.message);
+  state.stateVersion = (Number(state.stateVersion) || 0) + 1;
+  const snapshot = JSON.stringify(state);
+  const run = async () => {
+    if (persistenceBlocked) throw new Error('Persistência bloqueada: a carga inicial do banco falhou.');
+    if (pgPool) {
+      await pgPool.query(
+        `INSERT INTO delfesta_state (id, state, updated_at) VALUES (1, $1, now())
+         ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+        [snapshot]
+      );
+    } else {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      const tmp = DATA_FILE + '.tmp';
+      fs.writeFileSync(tmp, snapshot);
+      fs.renameSync(tmp, DATA_FILE);
     }
-  }, 150);
+  };
+  saveQueue = saveQueue.then(run, run);
+  saveQueue.catch((e) => console.error('Erro ao persistir estado:', e.message));
+  return saveQueue;
 }
 // Migração tolerante: estado antigo (times sorteados, impostor, jogos
 // livres) entra sem quebrar. O que foi cortado some da experiência e do
@@ -103,6 +114,10 @@ function normalizeState() {
     if (!Array.isArray(state[k])) state[k] = [];
   }
   if (!state.housePoints || typeof state.housePoints !== 'object') state.housePoints = {};
+  if (!state.processedOps || typeof state.processedOps !== 'object') state.processedOps = {};
+  state.stateVersion = Number(state.stateVersion) || 0;
+  // Rodada/missão já encerrada em estado antigo já pontuou: nunca de novo.
+  for (const r of state.rounds) if (r.status === 'closed' && r.scored === undefined) r.scored = true;
   if (!Object.keys(state.housePoints).length && state.scoreEntries.length) {
     for (const e of state.scoreEntries) {
       const person = e.personId && state.people.find((x) => x.id === e.personId);
@@ -140,7 +155,11 @@ async function load() {
       console.log('Estado carregado de', DATA_FILE);
     }
   } catch (e) {
-    console.error('Erro ao carregar estado (começando vazio):', e.message);
+    // Começar vazio em memória é ok para não derrubar o app, mas gravar
+    // por cima destruiria a festa salva: bloqueia a persistência até
+    // reiniciar com o banco acessível.
+    persistenceBlocked = true;
+    console.error('Erro ao carregar estado (persistência bloqueada para não sobrescrever):', e.message);
   }
   normalizeState();
 }
@@ -331,6 +350,7 @@ function publicState(role, personId) {
   const s = state;
   const me = personId ? personById(personId) : null;
   const out = {
+    version: Number(s.stateVersion) || 0,
     party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, present: p.present,
@@ -390,6 +410,15 @@ function publicState(role, personId) {
 
 // ---------- app ----------
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'same-origin');
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/sw.js') {
+    res.set('Cache-Control', 'no-cache');
+  }
+  next();
+});
 app.use(express.json({ limit: '256kb' }));
 // Ícones PNG embutidos (ver icons.js): servidos antes do estático para a
 // produção funcionar mesmo sem os arquivos .png no repositório.
@@ -425,7 +454,7 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   }]);
 });
 
-app.get('/healthz', (req, res) => res.json({ ok: true }));
+app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceBlocked ? 'blocked' : (pgPool ? 'postgres' : 'file'), version: Number(state.stateVersion) || 0 }));
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 
 function auth(req) {
@@ -622,22 +651,41 @@ app.post('/api/host/login', (req, res) => {
   res.json({ token: makeToken({ role: 'host' }), partyCode: state.party.code });
 });
 
+// Trava simples contra força bruta no código da festa/pessoal.
+const joinAttempts = new Map();
+function joinRateLimited(req) {
+  const ip = req.ip || 'local';
+  const now = Date.now();
+  const list = (joinAttempts.get(ip) || []).filter((ts) => now - ts < 60_000);
+  joinAttempts.set(ip, list);
+  return list.length >= 30;
+}
+function noteJoinFailure(req) {
+  const ip = req.ip || 'local';
+  const list = joinAttempts.get(ip) || [];
+  list.push(Date.now());
+  joinAttempts.set(ip, list);
+}
 // Lista oficial para a tela de entrada: exige o código da festa (a lista
 // de nomes da família não fica pública para a internet inteira). Devolve
 // nome/casa/apelido e quem já entrou — nunca código pessoal de ninguém.
 app.post('/api/roster', (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
+  if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
   const { partyCode } = req.body || {};
   if (String(partyCode || '').trim() !== state.party.code) {
+    noteJoinFailure(req);
     return res.status(401).json({ error: 'Código da festa incorreto.' });
   }
   res.json({ guests: rosterView(), houses: housesView() });
 });
 
-app.post('/api/join', (req, res) => {
+app.post('/api/join', async (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
+  if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
   const { partyCode, name, type, personalCode, rosterId } = req.body || {};
   if (String(partyCode || '').trim() !== state.party.code) {
+    noteJoinFailure(req);
     return res.status(401).json({ error: 'Código da festa incorreto.' });
   }
   // Caminho principal: escolher o próprio nome na lista oficial. Nome
@@ -662,6 +710,7 @@ app.post('/api/join', (req, res) => {
     // outro sem o código (missão secreta é privada); se a pessoa errou
     // de nome, volta e escolhe o dela; se travou, o anfitrião libera.
     if (person.personalCode && String(personalCode || '') !== person.personalCode) {
+      noteJoinFailure(req);
       return res.status(401).json({
         error: `"${person.name}" já entrou na festa. Se é você voltando, informe seu código pessoal de 4 dígitos. Se não é você, volte e escolha o seu nome. Travou? O anfitrião libera o nome no painel.`,
         needsPersonalCode: true, taken: true,
@@ -687,7 +736,7 @@ app.post('/api/join', (req, res) => {
     feed(`${person.name} entrou na festa 🎉`);
   }
   person.present = true;
-  save();
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar sua entrada agora. Tente de novo em instantes.' }); }
   res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id, personalCode: person.personalCode });
 });
 
@@ -698,10 +747,26 @@ app.get('/api/state', (req, res) => {
 });
 
 // ---------- ações do anfitrião ----------
-app.post('/api/host/action', (req, res) => {
+function replayOp(opId) {
+  if (!opId || typeof opId !== 'string' || opId.length > 80) return null;
+  return state.processedOps[opId] || null;
+}
+function rememberOp(opId, result) {
+  if (!opId || typeof opId !== 'string' || opId.length > 80) return;
+  state.processedOps[opId] = result;
+  const keys = Object.keys(state.processedOps);
+  if (keys.length > 300) for (const k of keys.slice(0, keys.length - 300)) delete state.processedOps[k];
+}
+app.post('/api/host/action', async (req, res) => {
   if (!requireHost(req, res)) return;
-  const { action, ...p } = req.body || {};
-  const done = (extra = {}) => { save(); res.json({ ok: true, ...extra }); };
+  const { action, opId, ...p } = req.body || {};
+  const replay = replayOp(opId);
+  if (replay) return res.json({ ok: true, ...replay, replayed: true });
+  const done = async (extra = {}) => {
+    rememberOp(opId, extra);
+    try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora. Confira a conexão e tente de novo — nada foi confirmado.' }); }
+    res.json({ ok: true, ...extra });
+  };
   const fail = (msg) => res.status(400).json({ error: msg });
 
   switch (action) {
@@ -731,7 +796,7 @@ app.post('/api/host/action', (req, res) => {
     case 'setGuestType': {
       // Adulto/criança editável pelo anfitrião (Daniel ainda vai dizer
       // quem são as crianças). Vale antes ou depois de a pessoa entrar e
-      // alimenta pool da bugiganga, missões e sorteio de times.
+      // alimenta pool da bugiganga e missões.
       const guest = rosterEntry(String(p.rosterId || ''));
       const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
       if (!guest && !person) return fail('Convidado não encontrado.');
@@ -887,6 +952,7 @@ app.post('/api/host/action', (req, res) => {
     case 'markMissionDone': {
       const mission = state.missions.find((m) => m.id === p.missionId);
       if (!mission) return fail('Missão não encontrada.');
+      if (mission.done) return done({ already: true }); // duplo toque não pontua de novo
       mission.done = true;
       const person = personById(mission.personId);
       if (person) {
@@ -937,7 +1003,7 @@ app.post('/api/host/action', (req, res) => {
         id: id(), type: 'quiz', title: String(p.title || 'Quiz da Família').slice(0, 80),
         question: String(p.question).slice(0, 200),
         options: options.map((label) => ({ id: id(), label })),
-        correctOption: null, status: 'open', answers: {}, points: Math.trunc(Number(p.points ?? 10)),
+        correctOption: null, status: 'open', answers: {}, scored: false, points: Math.min(1000, Math.max(0, Math.trunc(Number(p.points ?? 10)) || 0)),
       };
       if (p.correctIndex != null && round.options[p.correctIndex]) {
         round.correctOption = round.options[p.correctIndex].id;
@@ -950,9 +1016,14 @@ app.post('/api/host/action', (req, res) => {
     case 'closeRound': {
       const round = state.rounds.find((x) => x.id === p.roundId);
       if (!round) return fail('Rodada não encontrada.');
+      if (round.status === 'closed' && round.scored) {
+        state.moment = { kind: 'quiz', id: round.id };
+        return done({ results: [], already: true }); // fechar de novo não pontua de novo
+      }
       round.status = 'closed';
       const results = [];
-      if (round.type === 'quiz' && round.correctOption) {
+      if (round.type === 'quiz' && round.correctOption && !round.scored) {
+        round.scored = true;
         for (const [personId, optionId] of Object.entries(round.answers)) {
           if (optionId === round.correctOption) {
             const person = personById(personId);
@@ -1037,12 +1108,18 @@ app.post('/api/host/action', (req, res) => {
 });
 
 // ---------- ações do participante ----------
-app.post('/api/participant/action', (req, res) => {
+app.post('/api/participant/action', async (req, res) => {
   const a = requireParticipant(req, res);
   if (!a) return;
   const me = personById(a.personId);
-  const { action, ...p } = req.body || {};
-  const done = (extra = {}) => { save(); res.json({ ok: true, ...extra }); };
+  const { action, opId, ...p } = req.body || {};
+  const replay = replayOp(opId ? me.id + ':' + opId : null);
+  if (replay) return res.json({ ok: true, ...replay, replayed: true });
+  const done = async (extra = {}) => {
+    rememberOp(opId ? me.id + ':' + opId : null, extra);
+    try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora. Confira a conexão e tente de novo — nada foi confirmado.' }); }
+    res.json({ ok: true, ...extra });
+  };
   const fail = (msg) => res.status(400).json({ error: msg });
 
   switch (action) {
@@ -1063,6 +1140,9 @@ app.post('/api/participant/action', (req, res) => {
     case 'missionDone': {
       const mission = state.missions.find((m) => m.personId === me.id);
       if (!mission) return fail('Você não tem missão (ainda).');
+      if (mission.done) return done({ message: 'Missão já confirmada pelo anfitrião. ✅', already: true });
+      if (mission.claimed) return done({ message: 'Já avisado! O anfitrião confirma e lança os pontos.', already: true });
+      mission.claimed = true;
       // Só o anfitrião vê: ninguém mais pode saber que missão secreta existe.
       feed(`🕶️ ${me.name} diz que cumpriu a missão secreta. Anfitrião, confirma aí!`, 'host');
       return done({ message: 'Avisado! O anfitrião confirma e lança os pontos.' });

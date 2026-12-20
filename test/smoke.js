@@ -418,6 +418,80 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       // GitHub; enquanto ela não é concedida, o arquivo vive só no local.
       console.log('  ⚠️  workflow keep-alive ainda não está no repositório (permissão Workflows pendente)');
     }
+
+    // ---------- refinamento: idempotência, concorrência, layout ----------
+    // duplo toque/reenvio com mesmo opId não pontua duas vezes
+    const casa3Before = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 3).points;
+    r = await req('POST', '/api/host/action', { action: 'addPoints', house: 3, value: 7, reason: 'Teste idempotência', opId: 'op-teste-1' }, host);
+    const rReplay = await req('POST', '/api/host/action', { action: 'addPoints', house: 3, value: 7, reason: 'Teste idempotência', opId: 'op-teste-1' }, host);
+    const casa3After = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 3).points;
+    check('idempotência: mesmo opId não pontua duas vezes',
+      casa3After === casa3Before + 7 && rReplay.data.replayed === true, `${casa3Before} -> ${casa3After}`);
+    // fechar quiz/missão duas vezes não pontua de novo
+    const casa2Q = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 2).points;
+    r = await req('POST', '/api/host/action', { action: 'closeRound', roundId }, host);
+    const casa2Q2 = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 2).points;
+    check('idempotência: fechar quiz já fechado não pontua de novo',
+      r.data.already === true && casa2Q2 === casa2Q, `${casa2Q} -> ${casa2Q2}`);
+    r = await req('POST', '/api/host/action', { action: 'markMissionDone', missionId: anaMission.id, points: 10 }, host);
+    const casa2M = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 2).points;
+    check('idempotência: missão já cumprida não pontua de novo',
+      r.data.already === true && casa2M === casa2Q2, `${casa2Q2} -> ${casa2M}`);
+    // aviso de missão repetido não duplica no feed do anfitrião
+    await req('POST', '/api/participant/action', { action: 'missionDone' }, ana);
+    const hostFeed2 = (await req('GET', '/api/state', null, host)).data.feed;
+    check('aviso de missão cumprida aparece uma vez só',
+      hostFeed2.filter((f) => /Ana diz que cumpriu/.test(f.text)).length === 1);
+    // concorrência: 10 lançamentos simultâneos somam todos
+    const casa4Before = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 4).points;
+    await Promise.all(Array.from({ length: 10 }, (_, i) =>
+      req('POST', '/api/host/action', { action: 'addPoints', house: 4, value: 1, reason: 'Concorrência', opId: 'op-conc-' + i }, host)));
+    const casa4After = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 4).points;
+    check('concorrência: 10 pontos simultâneos somam 10', casa4After === casa4Before + 10,
+      `${casa4Before} -> ${casa4After}`);
+    // sucesso só após persistir: arquivo já reflete a última ação, sem esperar
+    const persisted = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    check('persistência confirmada antes da resposta (arquivo atualizado)',
+      persisted.housePoints['4'] === casa4After && persisted.stateVersion > 0);
+    check('estado expõe versão para o cliente não redesenhar à toa',
+      typeof (await req('GET', '/api/state')).data.version === 'number');
+    // APK continua servido e assetlinks íntegro
+    const apkRes = await fetch(BASE + '/delfesta.apk');
+    const apkBuf = Buffer.from(await apkRes.arrayBuffer());
+    check('APK servido (assinado, abre o site em tela cheia)',
+      apkRes.ok && apkBuf.length > 10000 &&
+      (apkRes.headers.get('content-type') || '').includes('android.package-archive'));
+    const links = await (await fetch(BASE + '/.well-known/assetlinks.json')).json();
+    check('assetlinks do APK íntegro', links[0].target.package_name === 'com.delfesta.app');
+    check('botão Baixar APK no frontend (só Android)', home.includes('Baixar APK (Android)') && home.includes('showApk'));
+    // design system / movimento / responsivo / conexão
+    check('design system: tokens oficiais, sem gradiente decorativo',
+      home.includes('--paper:#faf3e7') && home.includes('--pine:#17453a') &&
+      home.includes('--terra:#c8553d') && !home.includes('linear-gradient') &&
+      !home.includes('radial-gradient') && !home.includes('backdrop-filter'));
+    check('microinterações e reduced-motion',
+      home.includes('cardIn') && home.includes('mission-reveal') &&
+      home.includes('prefers-reduced-motion') && home.includes('confetti') &&
+      home.includes('flashChangedHouses'));
+    check('responsivo 320–1920 e números tabulares',
+      home.includes('max-width:340px') && home.includes('max-width:480px') &&
+      home.includes('min-width:1600px') && home.includes('tabular-nums'));
+    check('conexão: banner, backoff e reconexão imediata',
+      home.includes('connBanner') && home.includes('pollDelay') &&
+      home.includes("addEventListener('online'") && home.includes('visibilitychange'));
+    check('feedback específico e trava de duplo toque',
+      home.includes('HOST_FEEDBACK') && home.includes('Voto registrado') &&
+      home.includes('guardedAction') && home.includes('opId'));
+    check('telão com estados distintos e histórico do anfitrião',
+      home.includes('tv-state') && home.includes('Resultado do quiz') &&
+      home.includes('Histórico de pontos') && home.includes('status-strip'));
+    // documentação sem resíduo do produto antigo
+    const docsText = ['README.md', 'docs/arquitetura.md', 'docs/modelo-de-dados.md', 'docs/roteiro-natal-2026.md']
+      .map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+    check('docs: 24 convidados, Leticia cohost, sem central de jogos/sorteio',
+      docsText.includes('24') && !docsText.includes('23 pessoas') &&
+      !docsText.includes('Daniel + Ceci') && !docsText.includes('central de jogos de celular') &&
+      !docsText.includes('sorteia times'));
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}
