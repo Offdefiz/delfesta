@@ -20,7 +20,7 @@ Princípios de desenho:
 
 1. **O anfitrião é a fonte da verdade operacional.** Só ele (autenticado por PIN) cadastra pessoas, sorteia times, lança pontos e abre/fecha dinâmicas.
 2. **Participante vê só o que é dele.** Missão secreta e código pessoal nunca aparecem para outros convidados nem no telão.
-3. **Telão é somente leitura.** Qualquer pessoa pode abrir o modo Telão na TV sem credencial; ele nunca expõe segredo (missões, impostor, votos individuais).
+3. **Telão é somente leitura.** Qualquer pessoa pode abrir o modo Telão na TV sem credencial; ele nunca expõe segredo (missões, votos individuais).
 4. **Estado salvo no servidor.** Fechar o navegador, trocar de celular ou reiniciar a TV não perde a festa.
 
 ## Papéis e autenticação
@@ -47,13 +47,13 @@ A comunicação cliente→servidor se resume a cinco ações:
 |---|---|---|
 | `getstate` | Todos os modos | Lê o estado atual da festa (filtrado por papel: participante não recebe missões alheias; telão não recebe segredos) |
 | `hostlogin` | Anfitrião | Valida o PIN (ou define o PIN no primeiro uso) e abre a sessão de comando |
-| `hostaction` | Anfitrião autenticado | Todas as operações de comando: cadastrar/remover pessoas, sortear times, lançar/retirar pontos, distribuir missões, abrir/fechar votações, revelar impostor, controlar jogos e premiação |
+| `hostaction` | Anfitrião autenticado | Todas as operações de comando: abrir quiz/votação, controlar a bugiganga, dar ponto às casas, distribuir missões, editar a lista e mandar avisos |
 | `join` | Participante | Entra na festa com código da festa + nome, ou com código pessoal se pré-cadastrado |
 | `participantaction` | Participante | Votar, responder quiz, jogar os jogos de celular e demais interações do convidado |
 
 Notas de desenho:
 
-- `hostaction` e `participantaction` são **ações nomeadas com payload**, não endpoints por recurso — o servidor valida papel e estado antes de aplicar (ex.: voto só conta com votação aberta; ponto de jogo só entra com times sorteados).
+- `hostaction` e `participantaction` são **ações nomeadas com payload**, não endpoints por recurso — o servidor valida papel e estado antes de aplicar (ex.: voto só conta com votação aberta; ponto de pessoa soma para a casa dela; sem casa, fica pendente visível).
 - `getstate` é a única leitura; os clientes atualizam por polling curto, suficiente para uma festa em rede local ou nuvem.
 - Nenhuma ação de participante pode alterar placar diretamente: pontos de jogos de celular são calculados/validados no servidor.
 
@@ -64,13 +64,13 @@ Notas de desenho:
 2. Cadastra as pessoas (ou só o núcleo, deixando o resto entrar pelo código da festa).
 3. Testa o Telão na TV e um participante no celular.
 
-> ⚠️ Não pré-cadastrar todo mundo antes do teste: na auditoria de 19/12, pré-cadastrar os 23 travou o fechamento do Emoji Filme. Cadastre o núcleo, teste, depois complete.
+> Convidado da lista só vira participante ao tocar no próprio nome; quem falta não trava nada.
 
 ### Durante a festa
 1. Convidados entram pelo código da festa (projetado/anunciado pelo anfitrião).
 2. Anfitrião sorteia os times **antes** dos jogos de celular valerem ponto.
 3. Missões secretas são distribuídas em silêncio — ninguém sabe que todos têm uma.
-4. Dinâmicas conduzidas (quiz, mímica, karaokê, votações) alternam com jogos livres de celular.
+4. Um momento por vez (quiz, votação ou bugiganga); sem momento aberto, o celular mostra só a missão secreta.
 5. Amigo da Bugiganga pós-ceia; premiação final no telão.
 
 ## Armadilhas conhecidas (auditoria de 19/12/2026)
@@ -79,9 +79,9 @@ Três problemas reais encontrados em teste, a corrigir em qualquer reconstruçã
 
 1. **PIN abaixo da dobra e sem rede de segurança.** A tela inicial põe Participante antes do Anfitrião e o campo de PIN fica abaixo da dobra no celular. O PIN não tem confirmação nem recuperação: o primeiro digitado vira o oficial — errar na criação tranca o anfitrião para fora.
    - *Correção sugerida:* confirmação dupla do PIN na criação, recuperação pelo código da festa + pergunta, e Anfitrião em destaque na tela inicial.
-2. **Pontos de jogo descartados em silêncio.** Sem times sorteados, jogo de celular mostra "+X pontos" mas descarta o ponto, com placar em 0 — o convidado acha que pontuou.
+2. **Ponto descartado em silêncio.** Sem casa definida, o ponto fica pendente e visível para o anfitrião aplicar depois.
    - *Correção sugerida:* bloquear jogos que valem ponto até haver times, ou avisar explicitamente "sem times, sem ponto" antes de jogar.
-3. **Pré-cadastro total trava jogo.** Pré-cadastrar os 23 convidados antes do teste travou o fechamento do Emoji Filme.
+3. **Pré-cadastro não trava**: lista oficial é só referência; participante é quem tocou no nome.
    - *Correção sugerida:* jogos devem fechar com quem está presente/ativo, não com o cadastro inteiro.
 
 ## Implementação standalone (este repositório)

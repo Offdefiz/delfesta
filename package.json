@@ -1,7 +1,7 @@
 {
   "name": "delfesta",
   "version": "1.0.0",
-  "description": "Delfesta — app de festa da família: anfitrião, participantes e telão, com times, missões secretas, impostor, votações e jogos de celular.",
+  "description": "Delfesta simples — entrar pelo nome, momento atual (missão secreta, quiz, votação, bugiganga) e telão com placar das casas.",
   "private": true,
   "engines": {
     "node": ">=20"

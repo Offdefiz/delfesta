@@ -20,12 +20,11 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | `id` | string | |
 | `nome` | string | Como aparece no placar e no telão |
 | `tipo` | enum | `adulto` · `crianca` (crianças têm pool separado na Bugiganga e missões adequadas) |
-| `time_id` | string? | Nulo até o sorteio de times |
+| `casa` | número | Casa 1–7 da lista oficial — as casas são os times |
 | `codigo_pessoal` | string? | 4 dígitos, gerado para pré-cadastrados; exigido no `join` |
 | `pre_cadastrado` | boolean | Se true, `join` só com código pessoal |
 | `presente` | boolean | Entrou na festa / está ativo (jogos fecham com presentes, não com o cadastro) |
 | `missao_id` | string? | Missão secreta atribuída — **nunca** exposta a outros nem ao telão |
-| `eh_impostor` | boolean | **Segredo absoluto** até a revelação pelo anfitrião |
 
 ## Time (team)
 
@@ -41,13 +40,13 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` | string | |
-| `time_id` / `pessoa_id` | string | Destino do ponto |
+| `casa` / `pessoa_id` | número/string | Destino do ponto (casa; pessoa quando individual) |
 | `valor` | inteiro | Pode ser negativo (prenda) |
-| `motivo` | string | Ex.: "Quiz — rodada 3", "Emoji Filme" |
-| `origem` | enum | `anfitriao` · `jogo_celular` |
+| `motivo` | string | Ex.: "Quiz da Família", "Mímica ao vivo" (missão secreta é mascarado fora do anfitrião) |
+| `origem` | enum | `anfitriao` |
 | `criado_em` | timestamp | Histórico auditável do placar |
 
-> Regra aprendida na auditoria: lançamento de `jogo_celular` sem times sorteados **não** pode ser descartado em silêncio — ou o jogo bloqueia antes, ou o ponto fica pendente e visível.
+> Ponto de pessoa sem casa definida não é descartado: fica pendente e visível até o anfitrião atribuir uma casa e aplicar.
 
 ## Missão secreta (mission)
 
@@ -73,7 +72,6 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` | string | |
-| `jogo` | enum | `quem_sou_eu` · `tabu` · `mais_provavel` · `duas_verdades` · `emoji_filme` · `bingo` · `reacao` · `caca_foto` |
 | `estado` | enum | `aguardando` · `jogando` · `encerrado` |
 | `participantes` | lista de pessoa_id | Só presentes ativos |
 | `resultado` | objeto | Pontos por time/pessoa, validados no servidor antes de virar `score_entry` |
@@ -94,6 +92,5 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | Placar e times | ✅ | ✅ | ✅ |
 | Própria missão | ✅ | ✅ (só a sua) | ❌ |
 | Missão alheia | ✅ | ❌ | ❌ |
-| Quem é o impostor | ✅ | ❌ | ❌ até revelar |
 | Votos individuais | ✅ | ❌ | ❌ |
 | Código pessoal alheio | ✅ | ❌ | ❌ |

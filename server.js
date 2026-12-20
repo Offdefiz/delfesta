@@ -14,20 +14,19 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.j
 function emptyState() {
   return {
     party: null, // { name, code, phase, pinSalt, pinHash, createdAt }
-    people: [], // { id, name, type, teamId, personalCode, preRegistered, present, missionId, missionDone, isImpostor, rosterId, house, note, role }
+    people: [], // { id, name, type, personalCode, present, missionId, rosterId, house, note, role }
     // Lista oficial de convidados: a definição (nomes/casas) vive no código
     // (ROSTER); aqui ficam só os ajustes do anfitrião, persistidos, para
     // ele editar sem código: names/types/houses/notes por convidado,
     // added = convidados novos, removed = ids retirados da lista.
     roster: { types: {}, names: {}, houses: {}, notes: {}, added: [], removed: [] },
-    teams: [], // { id, name, color, points }
+    housePoints: {}, // { '1': 0, ... } — as CASAS são os times
     scoreEntries: [],
-    pendingPoints: [], // pontos de jogo sem time: NÃO descartados, aguardam o anfitrião
+    pendingPoints: [], // ponto de quem não tem casa: NÃO descartado, aguarda o anfitrião
+    moment: null, // { kind: 'quiz'|'poll'|'bugiganga', id } — um momento por vez
     missions: [], // { id, text, audience, personId, done }
-    polls: [], // { id, question, options:[{id,label}], status, votes:{personId:optionId} }
-    rounds: [], // quiz/mímica/karaokê conduzidos pelo anfitrião
-    impostor: null, // { word, impostorId, revealed, votes:{personId:targetId} }
-    truths: [], // duas verdades e uma mentira
+    polls: [], // Quem é mais provável? { id, question, options:[{id,label,personId,house}], status, votes }
+    rounds: [], // só quiz
     bugiganga: { gifts: [], order: { adultos: [], criancas: [] }, turn: { adultos: 0, criancas: 0 }, started: false },
     feed: [], // eventos públicos para o telão
     // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
@@ -94,6 +93,39 @@ function save() {
     }
   }, 150);
 }
+// Migração tolerante: estado antigo (times sorteados, impostor, jogos
+// livres) entra sem quebrar. O que foi cortado some da experiência e do
+// estado; pontos antigos com pessoa identificada migram para a casa dela.
+function normalizeState() {
+  const base = emptyState();
+  for (const k of Object.keys(base)) if (state[k] === undefined) state[k] = base[k];
+  for (const k of ['people','scoreEntries','pendingPoints','missions','polls','rounds','feed']) {
+    if (!Array.isArray(state[k])) state[k] = [];
+  }
+  if (!state.housePoints || typeof state.housePoints !== 'object') state.housePoints = {};
+  if (!Object.keys(state.housePoints).length && state.scoreEntries.length) {
+    for (const e of state.scoreEntries) {
+      const person = e.personId && state.people.find((x) => x.id === e.personId);
+      const house = e.house || (person && person.house);
+      if (house) state.housePoints[house] = (state.housePoints[house] || 0) + (Number(e.value) || 0);
+    }
+  }
+  for (const person of state.people) { delete person.teamId; delete person.isImpostor; }
+  delete state.teams; delete state.impostor; delete state.truths;
+  state.rounds = state.rounds.filter((r) => r.type === 'quiz');
+  // Um momento por vez: se o estado antigo tinha vários abertos, fica o mais recente.
+  const openRound = state.rounds.find((r) => r.status === 'open');
+  const openPoll = state.polls.find((x) => x.status === 'open');
+  if (!state.moment) {
+    if (openRound) state.moment = { kind: 'quiz', id: openRound.id };
+    else if (openPoll) state.moment = { kind: 'poll', id: openPoll.id };
+    else if (state.bugiganga && state.bugiganga.started) state.moment = { kind: 'bugiganga', id: null };
+  }
+  if (state.moment) {
+    for (const r of state.rounds) if (r.status === 'open' && !(state.moment.kind === 'quiz' && state.moment.id === r.id)) r.status = 'closed';
+    for (const x of state.polls) if (x.status === 'open' && !(state.moment.kind === 'poll' && state.moment.id === x.id)) x.status = 'closed';
+  }
+}
 async function load() {
   try {
     if (pgPool) {
@@ -110,6 +142,7 @@ async function load() {
   } catch (e) {
     console.error('Erro ao carregar estado (começando vazio):', e.message);
   }
+  normalizeState();
 }
 
 // ---------- utilidades ----------
@@ -135,7 +168,6 @@ function feed(text, audience = 'public') {
 }
 const SECRET_RE = /miss[aã]o secreta/i;
 const personById = (pid) => state.people.find((p) => p.id === pid);
-const teamById = (tid) => state.teams.find((t) => t.id === tid);
 
 // ---------- lista oficial de convidados (Natal 2026) ----------
 // 7 casas, 24 pessoas. Convidado NÃO é participante: só vira participante
@@ -222,12 +254,25 @@ function rosterView() {
 }
 function housesView() {
   const houses = [];
-  const maxHouse = Math.max(7, ...rosterGuests().map((g) => g.house || 1));
+  const guests = rosterGuests();
+  const maxHouse = Math.max(7, ...guests.map((g) => g.house || 1),
+    ...Object.keys(state.housePoints || {}).map(Number));
   for (let h = 1; h <= maxHouse; h++) {
-    const guests = rosterView().filter((g) => g.house === h);
-    houses.push({ house: h, total: guests.length, present: guests.filter((g) => g.present).length });
+    const inHouse = rosterView().filter((g) => g.house === h);
+    houses.push({
+      house: h, total: inHouse.length,
+      present: inHouse.filter((g) => g.present).length,
+      points: Number((state.housePoints || {})[h] || 0),
+      members: inHouse.map((g) => g.name),
+    });
   }
   return houses;
+}
+function houseOf(person) {
+  if (!person) return null;
+  if (person.house) return Number(person.house);
+  const guest = person.rosterId && guestById(person.rosterId);
+  return guest ? Number(guest.house) : null;
 }
 
 const MISSION_POOL = [
@@ -249,35 +294,36 @@ const MISSION_POOL = [
   { text: 'Esconda um guardanapo dobrado no bolso de alguém sem ser pego.', audience: 'todos' },
 ];
 
-const GAME_CAPS = {
-  quem_sou_eu: 20, tabu: 20, mais_provavel: 5, duas_verdades: 10,
-  emoji_filme: 20, bingo: 30, reacao: 10, caca_foto: 30,
-};
-const GAME_NAMES = {
-  quem_sou_eu: 'Quem sou eu?', tabu: 'Tabu da Família', mais_provavel: 'Quem é mais provável?',
-  duas_verdades: 'Duas verdades e uma mentira', emoji_filme: 'Emoji Filme',
-  bingo: 'Bingo da Família', reacao: 'Reação Relâmpago', caca_foto: 'Caça-Foto',
-};
-
 function awardPoints(person, points, reason, origin, opts = {}) {
-  // Correção da armadilha nº 2: sem time, o ponto NÃO some em silêncio.
-  if (!person.teamId || !teamById(person.teamId)) {
+  const house = houseOf(person);
+  if (!house) {
     const pending = { id: id(), personId: person.id, personName: person.name, points, reason, origin, at: Date.now() };
     state.pendingPoints.push(pending);
-    return { pending: true, warning: `Sem times sorteados: ${points} ponto(s) de ${person.name} ficaram PENDENTES para o anfitrião aplicar depois. Nada foi descartado.` };
+    return { pending: true, warning: `${person.name} não tem casa definida: ${points} ponto(s) ficaram PENDENTES para o anfitrião atribuir uma casa e aplicar. Nada foi descartado.` };
   }
-  const team = teamById(person.teamId);
-  team.points += points;
-  state.scoreEntries.unshift({ id: id(), teamId: team.id, personId: person.id, value: points, reason, origin, at: Date.now() });
+  return awardHousePoints(house, points, reason, origin, { ...opts, person });
+}
+function awardHousePoints(house, points, reason, origin, opts = {}) {
+  house = Number(house);
+  if (!state.housePoints) state.housePoints = {};
+  state.housePoints[house] = Number(state.housePoints[house] || 0) + points;
+  const person = opts.person || null;
+  state.scoreEntries.unshift({
+    id: id(), house, personId: person ? person.id : null,
+    value: points, reason, origin, at: Date.now(),
+  });
+  const who = person ? `${person.name} fez` : 'Casa ' + house + ':';
   if (opts.secret) {
-    // Missão secreta: motivo completo só para o anfitrião; no telão e para
-    // participantes entra só a contagem, com texto neutro.
-    feed(`${person.name} fez ${points} ponto(s) para ${team.name} — ${reason}`, 'host');
-    feed(`${person.name} fez ${points} ponto(s) para ${team.name} — conquista da festa 🎉`);
+    feed(`${who} ${points} ponto(s) para a Casa ${house} — ${reason}`, 'host');
+    feed(`${who} ${points} ponto(s) para a Casa ${house} — conquista da festa 🎉`);
   } else {
-    feed(`${person.name} fez ${points} ponto(s) para ${team.name} — ${reason}`);
+    feed(`${who} ${points} ponto(s) para a Casa ${house} — ${reason}`);
   }
-  return { pending: false, team: team.name };
+  return { pending: false, house, points: state.housePoints[house] };
+}
+function closeOpenMoment(exceptKind, exceptId) {
+  for (const r of state.rounds) if (r.status === 'open' && !(exceptKind === 'quiz' && exceptId === r.id)) r.status = 'closed';
+  for (const x of state.polls) if (x.status === 'open' && !(exceptKind === 'poll' && exceptId === x.id)) x.status = 'closed';
 }
 
 // ---------- visibilidade por papel ----------
@@ -287,7 +333,7 @@ function publicState(role, personId) {
   const out = {
     party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
-      id: p.id, name: p.name, type: p.type, teamId: p.teamId, present: p.present,
+      id: p.id, name: p.name, type: p.type, present: p.present,
       rosterId: p.rosterId || null, house: p.house || null, note: p.note || null, role: p.role || null,
       ...(role === 'host' ? { personalCode: p.personalCode, preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
     })),
@@ -295,7 +341,7 @@ function publicState(role, personId) {
     // de quem falta, sem nada privado). Anfitrião recebe a lista inteira.
     houses: housesView(),
     ...(role === 'host' ? { roster: rosterView() } : {}),
-    teams: s.teams,
+    moment: s.moment || null,
     // Motivo de missão secreta nunca sai para telão/participante (inclusive
     // registros antigos já persistidos): vira texto neutro, contagem intacta.
     scoreEntries: s.scoreEntries.slice(0, 30).map((e) =>
@@ -303,14 +349,14 @@ function publicState(role, personId) {
     // Feed: evento 'host' e qualquer texto legado de missão secreta só
     // aparecem para o anfitrião autenticado.
     feed: s.feed.filter((f) => role === 'host' || (f.audience !== 'host' && !SECRET_RE.test(f.text || ''))),
-    polls: s.polls.map((poll) => ({
+    polls: (role === 'host' ? s.polls.slice(0, 5) : s.polls.filter((x) => s.moment && s.moment.kind === 'poll' && s.moment.id === x.id)).map((poll) => ({
       id: poll.id, question: poll.question, options: poll.options, status: poll.status,
       counts: poll.options.map((o) => Object.values(poll.votes).filter((v) => v === o.id).length),
       totalVotes: Object.keys(poll.votes).length,
       myVote: me ? poll.votes[me.id] || null : null,
       ...(role === 'host' ? { votes: poll.votes } : {}),
     })),
-    rounds: s.rounds.map((r) => ({
+    rounds: (role === 'host' ? s.rounds.slice(0, 5) : s.rounds.filter((x) => s.moment && s.moment.kind === 'quiz' && s.moment.id === x.id)).map((r) => ({
       id: r.id, type: r.type, title: r.title, question: r.question, options: r.options,
       status: r.status, totalAnswers: Object.keys(r.answers).length,
       myAnswer: me ? r.answers[me.id] || null : null,
@@ -325,22 +371,6 @@ function publicState(role, personId) {
       })),
       order: s.bugiganga.order, turn: s.bugiganga.turn,
     },
-    impostor: s.impostor
-      ? {
-          active: true, revealed: s.impostor.revealed,
-          impostorId: s.impostor.revealed || role === 'host' ? s.impostor.impostorId : undefined,
-          // palavra secreta: todos veem, menos o impostor; telão nunca vê antes da revelação
-          word: role === 'host' || s.impostor.revealed || (me && me.id !== s.impostor.impostorId) ? s.impostor.word : undefined,
-          iAmImpostor: me ? me.id === s.impostor.impostorId && !s.impostor.revealed : undefined,
-          totalVotes: Object.keys(s.impostor.votes).length,
-          myVote: me ? s.impostor.votes[me.id] || null : null,
-        }
-      : null,
-    truths: s.truths.map((t) => ({
-      id: t.id, personId: t.personId, personName: t.personName, statements: t.statements,
-      revealed: t.revealed, lieIndex: t.revealed || role === 'host' || (me && me.id === t.personId) ? t.lieIndex : undefined,
-      totalVotes: Object.keys(t.votes).length, myVote: me ? t.votes[me.id] || null : null,
-    })),
   };
   if (role === 'host') {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
@@ -350,7 +380,7 @@ function publicState(role, personId) {
   if (me) {
     const mission = s.missions.find((m) => m.personId === me.id);
     out.me = {
-      id: me.id, name: me.name, type: me.type, teamId: me.teamId,
+      id: me.id, name: me.name, type: me.type,
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
       mission: mission ? { text: mission.text, done: mission.done } : null,
     };
@@ -615,8 +645,8 @@ app.post('/api/join', (req, res) => {
   } else if (guest) {
     person = {
       id: id(), name: guestName(guest), type: guestType(guest),
-      teamId: null, personalCode: digits(4), preRegistered: true, present: true,
-      missionId: null, missionDone: false, isImpostor: false,
+      personalCode: digits(4), preRegistered: true, present: true,
+      missionId: null, missionDone: false,
       rosterId: guest.id, house: guest.house, note: guest.note || null, role: guest.role || null, rosterClaimed: true,
     };
     state.people.push(person);
@@ -624,8 +654,8 @@ app.post('/api/join', (req, res) => {
   } else {
     person = {
       id: id(), name: cleanName, type: type === 'crianca' ? 'crianca' : 'adulto',
-      teamId: null, personalCode: digits(4), preRegistered: false, present: true,
-      missionId: null, missionDone: false, isImpostor: false,
+      personalCode: digits(4), preRegistered: false, present: true,
+      missionId: null, missionDone: false,
       rosterId: null, house: null, note: null, role: null,
     };
     state.people.push(person);
@@ -664,9 +694,9 @@ app.post('/api/host/action', (req, res) => {
       const guest = rosterGuests().find((g) => g.name.toLowerCase() === name.toLowerCase()) || null;
       const person = {
         id: id(), name: guest ? guestName(guest) : name,
-        type: guest ? guestType(guest) : (p.type === 'crianca' ? 'crianca' : 'adulto'), teamId: null,
+        type: guest ? guestType(guest) : (p.type === 'crianca' ? 'crianca' : 'adulto'),
         personalCode: digits(4), preRegistered: true, present: false,
-        missionId: null, missionDone: false, isImpostor: false,
+        missionId: null, missionDone: false,
         rosterId: guest ? guest.id : null, house: guest ? guest.house : null,
         note: guest ? (guest.note || null) : null, role: guest ? (guest.role || null) : null, rosterClaimed: false,
       };
@@ -741,9 +771,9 @@ app.post('/api/host/action', (req, res) => {
       let person = personByRoster(guest.id);
       if (!person) {
         person = {
-          id: id(), name: guest.name, type: guest.type, teamId: null,
+          id: id(), name: guest.name, type: guest.type,
           personalCode: digits(4), preRegistered: true, present: false,
-          missionId: null, missionDone: false, isImpostor: false,
+          missionId: null, missionDone: false,
           rosterId: guest.id, house: guest.house, note: guest.note || null,
           role: guest.role || null, rosterClaimed: false, inGames: true,
         };
@@ -774,45 +804,34 @@ app.post('/api/host/action', (req, res) => {
       state.missions = state.missions.filter((m) => m.personId !== p.personId);
       return done();
     }
-    case 'createTeams': {
-      const names = (Array.isArray(p.names) && p.names.length ? p.names : ['Time Vermelho', 'Time Azul'])
-        .map((n) => String(n).slice(0, 30)).slice(0, 8);
-      const colors = ['#e63946', '#457b9d', '#2a9d8f', '#e9c46a', '#9b5de5', '#f15bb5', '#00bbf9', '#fb8500'];
-      state.teams = names.map((name, i) => ({ id: id(), name, color: colors[i % colors.length], points: 0 }));
-      return done();
-    }
-    case 'drawTeams': {
-      if (!state.teams.length) return fail('Crie os times primeiro.');
-      // Mistura adultos e crianças: embaralha cada grupo e distribui em rodízio.
-      // Só quem entrou de verdade: convidado da lista que ainda não
-      // tocou no nome não é participante e não entra no sorteio.
-      const adults = shuffle(state.people.filter((x) => x.present && x.type === 'adulto'));
-      const kids = shuffle(state.people.filter((x) => x.present && x.type === 'crianca'));
-      if (!adults.length && !kids.length) return fail('Ninguém entrou ainda. Convidados precisam tocar no nome na entrada primeiro.');
-      [...adults, ...kids].forEach((person, i) => { person.teamId = state.teams[i % state.teams.length].id; });
-      feed('Times sorteados! 🎲');
-      return done();
-    }
-    case 'assignTeam': {
-      const person = personById(p.personId);
-      if (!person) return fail('Pessoa não encontrada.');
-      person.teamId = p.teamId && teamById(p.teamId) ? p.teamId : null;
-      return done();
+    case 'setGuestHouse': {
+      const guest = p.rosterId ? rosterEntry(String(p.rosterId)) : null;
+      const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
+      if (!guest && !person) return fail('Pessoa não encontrada.');
+      const house = Math.min(99, Math.max(1, Math.trunc(Number(p.house) || 0)));
+      if (!house) return fail('Informe a casa.');
+      if (guest) ensureRoster().houses[guest.id] = house;
+      if (person) person.house = house;
+      return done({ house });
     }
     case 'addPoints': {
-      const team = teamById(p.teamId);
       const value = Math.trunc(Number(p.value) || 0);
-      if (!team || !value) return fail('Informe time e valor (pode ser negativo).');
-      team.points += value;
-      state.scoreEntries.unshift({ id: id(), teamId: team.id, personId: p.personId || null, value, reason: String(p.reason || 'Lançamento do anfitrião').slice(0, 80), origin: 'anfitriao', at: Date.now() });
-      feed(`${team.name} ${value > 0 ? '+' : ''}${value} ponto(s) — ${p.reason || 'anfitrião'}`);
-      return done();
+      if (!value) return fail('Informe o valor (pode ser negativo).');
+      const reason = String(p.reason || 'Lançamento do anfitrião').slice(0, 80);
+      if (p.personId) {
+        const person = personById(p.personId);
+        if (!person) return fail('Pessoa não encontrada.');
+        return done(awardPoints(person, value, reason, 'anfitriao'));
+      }
+      const house = Math.trunc(Number(p.house) || 0);
+      if (!house) return fail('Escolha uma casa ou uma pessoa.');
+      return done(awardHousePoints(house, value, reason, 'anfitriao'));
     }
     case 'applyPendingPoints': {
       const pending = state.pendingPoints.find((x) => x.id === p.pendingId);
       if (!pending) return fail('Ponto pendente não encontrado.');
       const person = personById(pending.personId);
-      if (!person || !person.teamId) return fail('A pessoa ainda não tem time. Sorteie/atribua os times antes de aplicar.');
+      if (!person || !houseOf(person)) return fail('A pessoa ainda não tem casa. Atribua uma casa antes de aplicar.');
       state.pendingPoints = state.pendingPoints.filter((x) => x.id !== pending.id);
       const r = awardPoints(person, pending.points, pending.reason, pending.origin, { secret: SECRET_RE.test(pending.reason || '') });
       return done(r);
@@ -853,34 +872,54 @@ app.post('/api/host/action', (req, res) => {
       return done();
     }
     case 'createPoll': {
-      const options = (Array.isArray(p.options) ? p.options : []).map((o) => String(o).slice(0, 60)).filter(Boolean);
-      if (!p.question || options.length < 2) return fail('Votação precisa de pergunta e pelo menos 2 opções.');
-      const poll = { id: id(), question: String(p.question).slice(0, 120), options: options.map((label) => ({ id: id(), label })), status: 'open', votes: {} };
+      const question = String(p.question || '').trim().slice(0, 120);
+      if (!question) return fail('Escreva a pergunta: quem é mais provável de...?');
+      let options;
+      if (Array.isArray(p.options) && p.options.length >= 2) {
+        options = p.options.map((o) => ({ id: id(), label: String(o).slice(0, 60) })).filter((o) => o.label);
+      } else {
+        const present = state.people.filter((x) => x.present);
+        const pool = present.length >= 2 ? present
+          : rosterGuests().filter((g) => !g.noApp);
+        options = pool.map((x) => ({
+          id: id(),
+          label: x.house ? `${x.name} (Casa ${x.house})` : x.name,
+          personId: x.rosterId ? (personByRoster(x.rosterId) || {}).id || null : x.id,
+          house: x.house || null,
+        }));
+      }
+      if (options.length < 2) return fail('Precisa de pelo menos 2 pessoas na festa para votar.');
+      closeOpenMoment();
+      const poll = { id: id(), question, options, status: 'open', votes: {} };
       state.polls.unshift(poll);
-      feed(`🗳️ Votação aberta: ${poll.question}`);
+      state.moment = { kind: 'poll', id: poll.id };
+      feed(`👉 Quem é mais provável? ${question}`);
       return done({ pollId: poll.id });
     }
     case 'closePoll': {
       const poll = state.polls.find((x) => x.id === p.pollId);
       if (!poll) return fail('Votação não encontrada.');
       poll.status = p.reveal ? 'revealed' : 'closed';
-      if (p.reveal) feed(`🗳️ Resultado revelado: ${poll.question}`);
+      state.moment = { kind: 'poll', id: poll.id }; // resultado fica no telão até o próximo momento
+      if (p.reveal) feed(`👉 Resultado: ${poll.question}`);
       return done();
     }
     case 'createRound': {
-      if (!['quiz', 'mimica', 'karaoke'].includes(p.type)) return fail('Tipo de rodada inválido.');
       const options = (Array.isArray(p.options) ? p.options : []).map((o) => String(o).slice(0, 60)).filter(Boolean);
+      if (!String(p.question || '').trim() || options.length < 2) return fail('Quiz precisa de pergunta e pelo menos 2 opções.');
+      closeOpenMoment();
       const round = {
-        id: id(), type: p.type, title: String(p.title || p.type).slice(0, 80),
-        question: String(p.question || '').slice(0, 200),
+        id: id(), type: 'quiz', title: String(p.title || 'Quiz da Família').slice(0, 80),
+        question: String(p.question).slice(0, 200),
         options: options.map((label) => ({ id: id(), label })),
         correctOption: null, status: 'open', answers: {}, points: Math.trunc(Number(p.points ?? 10)),
       };
-      if (p.type === 'quiz' && p.correctIndex != null && round.options[p.correctIndex]) {
+      if (p.correctIndex != null && round.options[p.correctIndex]) {
         round.correctOption = round.options[p.correctIndex].id;
       }
       state.rounds.unshift(round);
-      feed(`🎤 Rodada aberta: ${round.title}`);
+      state.moment = { kind: 'quiz', id: round.id };
+      feed(`🧠 Quiz aberto: ${round.question}`);
       return done({ roundId: round.id });
     }
     case 'closeRound': {
@@ -892,42 +931,12 @@ app.post('/api/host/action', (req, res) => {
         for (const [personId, optionId] of Object.entries(round.answers)) {
           if (optionId === round.correctOption) {
             const person = personById(personId);
-            if (person) results.push({ person: person.name, ...awardPoints(person, round.points, `Quiz — ${round.title}`, 'anfitriao') });
+            if (person) results.push({ person: person.name, ...awardPoints(person, round.points, `Quiz da Família`, 'anfitriao') });
           }
         }
       }
-      feed(`🎤 Rodada encerrada: ${round.title}`);
-      return done({ results });
-    }
-    case 'startImpostor': {
-      const word = String(p.word || '').trim().slice(0, 60);
-      if (!word) return fail('Informe a palavra secreta.');
-      const candidates = state.people.filter((x) => x.present && x.type === 'adulto');
-      const impostorPerson = p.impostorId ? personById(p.impostorId) : shuffle(candidates)[0];
-      if (!impostorPerson) return fail('Nenhum adulto presente para ser o impostor.');
-      state.people.forEach((x) => { x.isImpostor = x.id === impostorPerson.id; });
-      state.impostor = { word, impostorId: impostorPerson.id, revealed: false, votes: {} };
-      feed('🕵️ O impostor está entre nós... votem pelo celular!');
-      return done({ impostorName: impostorPerson.name });
-    }
-    case 'revealImpostor': {
-      if (!state.impostor) return fail('Nenhum impostor ativo.');
-      state.impostor.revealed = true;
-      const imp = personById(state.impostor.impostorId);
-      feed(`🕵️ O impostor era ${imp ? imp.name : '?'}! A palavra era "${state.impostor.word}".`);
-      return done();
-    }
-    case 'revealTruth': {
-      const truth = state.truths.find((t) => t.id === p.truthId);
-      if (!truth) return fail('Não encontrado.');
-      truth.revealed = true;
-      const results = [];
-      for (const [personId, choice] of Object.entries(truth.votes)) {
-        if (Number(choice) === truth.lieIndex) {
-          const person = personById(personId);
-          if (person) results.push(awardPoints(person, 5, 'Acertou a mentira', 'jogo_celular'));
-        }
-      }
+      state.moment = { kind: 'quiz', id: round.id };
+      feed(`🧠 Quiz encerrado: ${round.title}`);
       return done({ results });
     }
     case 'bugigangaAddGift': {
@@ -948,6 +957,8 @@ app.post('/api/host/action', (req, res) => {
         b.turn[pool] = 0;
       }
       b.started = true;
+      closeOpenMoment();
+      state.moment = { kind: 'bugiganga', id: null };
       feed('🎁 Amigo da Bugiganga começou! Teto de R$ 20, máximo de 2 roubos por presente.');
       return done();
     }
@@ -977,6 +988,11 @@ app.post('/api/host/action', (req, res) => {
     case 'bugigangaNextTurn': {
       const pool = p.pool === 'criancas' ? 'criancas' : 'adultos';
       state.bugiganga.turn[pool] = Math.min(state.bugiganga.turn[pool] + 1, state.bugiganga.order[pool].length);
+      return done();
+    }
+    case 'clearMoment': {
+      closeOpenMoment();
+      state.moment = null;
       return done();
     }
     case 'resetParty': {
@@ -1018,38 +1034,6 @@ app.post('/api/participant/action', (req, res) => {
       if (!round.options.some((o) => o.id === p.optionId)) return fail('Opção inválida.');
       round.answers[me.id] = p.optionId;
       return done();
-    }
-    case 'voteImpostor': {
-      if (!state.impostor || state.impostor.revealed) return fail('Sem votação de impostor aberta.');
-      if (!personById(p.targetId)) return fail('Pessoa inválida.');
-      state.impostor.votes[me.id] = p.targetId;
-      return done();
-    }
-    case 'createTruth': {
-      const statements = (Array.isArray(p.statements) ? p.statements : []).map((s) => String(s).slice(0, 120)).filter(Boolean);
-      if (statements.length !== 3 || ![0, 1, 2].includes(Number(p.lieIndex))) {
-        return fail('Informe 3 fatos e marque qual é a mentira.');
-      }
-      const truth = { id: id(), personId: me.id, personName: me.name, statements, lieIndex: Number(p.lieIndex), revealed: false, votes: {} };
-      state.truths.unshift(truth);
-      feed(`🤥 ${me.name} lançou duas verdades e uma mentira. Votem!`);
-      return done({ truthId: truth.id });
-    }
-    case 'voteTruth': {
-      const truth = state.truths.find((t) => t.id === p.truthId);
-      if (!truth || truth.revealed) return fail('Já revelado ou inexistente.');
-      if (truth.personId === me.id) return fail('Você não vota na sua própria mentira.');
-      truth.votes[me.id] = Number(p.choice);
-      return done();
-    }
-    case 'gameResult': {
-      const game = String(p.game || '');
-      if (!(game in GAME_CAPS)) return fail('Jogo desconhecido.');
-      const points = Math.max(0, Math.min(GAME_CAPS[game], Math.trunc(Number(p.points) || 0)));
-      if (!points) return done({ points: 0, message: 'Sem pontos dessa vez — joga de novo!' });
-      const detail = String(p.detail || '').slice(0, 80);
-      const r = awardPoints(me, points, `${GAME_NAMES[game]}${detail ? ' — ' + detail : ''}`, 'jogo_celular');
-      return done({ points, ...r });
     }
     case 'missionDone': {
       const mission = state.missions.find((m) => m.personId === me.id);

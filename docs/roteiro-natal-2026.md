@@ -14,8 +14,7 @@
 ## Antes da festa (checklist do anfitrião)
 
 - [ ] Abrir o modo Anfitrião e criar o PIN (o primeiro PIN digitado vira o oficial).
-- [ ] Cadastrar só o núcleo (anfitrião, cohost, parceira) e fazer o **teste de 10 minutos**: PIN → cadastrar núcleo → sortear times → participante entra com código pessoal → Quem sou eu? → Telão na TV.
-- [ ] **Não pré-cadastrar os 23** antes do teste (trava o Emoji Filme).
+- [ ] Teste de 10 minutos: PIN → código da festa → tocar no nome → missão coberta → abrir quiz de teste → telão na TV.
 - [ ] Confirmar idade das 5 crianças, horário da ceia, Papai Noel/oração/troca de presentes.
 - [ ] Impressora para os cartões (se for usar) e compra dos materiais dentro dos R$ 50.
 - [ ] Enviar à família a mensagem da bugiganga (cada adulto traz 1 presente "bosta" embrulhado, teto de R$ 20; crianças em pool separado).
@@ -24,12 +23,12 @@
 ## Estrutura da noite
 
 1. **Chegada e aquecimento** — convidados entram no app pelo código da festa; missões secretas são distribuídas em silêncio, sem ninguém saber que todos têm uma.
-2. **Sorteio de times** — times mistos (adultos + crianças), nomes e cores no telão. A partir daqui, jogo de celular vale ponto.
-3. **Primeiro bloco de dinâmicas** — quiz, mímica relâmpago, Qual é a música; jogos de celular livres entre uma dinâmica e outra.
-4. **Ceia** — pausa oficial; missões secretas e impostor (experimental) seguem correndo em segundo plano.
+2. **Casas são os times** — placar das Casas 1–7 no telão desde o início, sem sorteio.
+3. **Primeiro bloco** — quiz da família e quem é mais provável, um momento por vez; mímica e música ao vivo, ponto manual pra casa.
+4. **Ceia** — pausa oficial; missões secretas seguem correndo em segundo plano.
 5. **Amigo da Bugiganga (pós-ceia)** — a atração principal: presente roubado no máximo 2 vezes, venda de 20 segundos no microfone, votação da mais inútil e da mais disputada. Crianças em pool separado.
 6. **Karaokê e votações** — microfones abertos, público vota pelo celular.
-7. **Revelações e premiação** — missões cumpridas, impostor revelado (se a dinâmica estiver valendo), time campeão no telão.
+7. **Revelações e premiação** — missões cumpridas e casa campeã no telão.
 
 ## O que foi cortado (e por quê)
 

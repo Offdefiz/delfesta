@@ -2,7 +2,7 @@
 
 **A festa da família, conduzida pelo celular.**
 
-Delfesta é o app que transforma uma festa de família em campeonato: o anfitrião comanda do celular, cada convidado joga do próprio aparelho e a TV vira o telão oficial da noite — placar, votações, missões secretas e premiação em tempo real.
+Delfesta simples: o app faz só três coisas — **entrar** tocando no próprio nome, mostrar o **momento atual** (missão secreta, quiz, votação ou bugiganga) e o **telão** com o placar das casas. As casas da família são os times; nada de sorteio, central de jogos ou menu.
 
 O nome vem da família que o estreou: **Del**fino + **festa**. Nasceu para o Natal de 2026 (23 pessoas, área gourmet, um telão e zero planilha de papel), mas foi desenhado para qualquer festa: aniversário, Réveillon, churrasco de domingo.
 
@@ -12,17 +12,17 @@ Três modos, um só estado compartilhado:
 
 | Modo | Quem usa | Para quê |
 |---|---|---|
-| **Anfitrião** | Quem conduz a festa (com PIN) | Cadastrar pessoas, sortear times, lançar pontos, abrir votações, revelar o impostor |
-| **Participante** | Cada convidado, no celular | Ver a própria missão secreta, votar, jogar os jogos de celular |
-| **Telão** | A TV da sala | Placar ao vivo, contagens, resultados e premiação para todo mundo ver |
+| **Anfitrião** | Quem conduz a festa (com PIN) | 4 botões: abrir quiz, abrir votação, bugiganga e dar ponto (configurações recolhidas) |
+| **Participante** | Cada convidado, no celular | Uma tela só: a missão secreta, ou o quiz/votação que o anfitrião abriu |
+| **Telão** | A TV da sala | Placar das casas, QR de entrada e o momento atual/resultado |
 
-A entrada é simples: o anfitrião cria a festa e ganha um **código da festa**; com o código, o convidado vê a **lista oficial** (24 pessoas, agrupadas nas Casas 1–7, com apelidos como tio Sid e tia Bia) e toca no próprio nome — busca rápida incluída. Daniel é o anfitrião e Leticia a cohost, identificados na Casa 1. Nome que já entrou pede o **código pessoal de 4 dígitos**, para ninguém pegar o nome de outro e espiar a missão alheia; se alguém travou, o anfitrião **libera o nome** no painel e a pessoa certa entra de novo. Quem não está na lista entra pelo caminho discreto “Meu nome não está na lista”. O painel do anfitrião mostra, casa por casa, quem já entrou e quem falta, e permite marcar **adulto/criança** por convidado (isso alimenta o pool da bugiganga, as missões e o sorteio de times), corrigir o nome de exibição (o namorado da Maria Luiza entra como nome provisório até informarem o nome dele), **adicionar/remover convidado** da lista e liberar nome escolhido errado — tudo sem código. As crianças já vêm marcadas (Mariana, Matheus e Melissa); o Dom, quase um bebê, aparece na lista como "com a família, sem app" e só entra nas brincadeiras (pool das crianças) se o anfitrião incluir manualmente — Bianca e Max fazem por ele. Convidado que ainda não tocou no nome não é participante: não entra em sorteio, missão nem jogo. O telão mostra só a contagem de presentes por casa.
+A entrada é simples: o anfitrião cria a festa e ganha um **código da festa**; com o código, o convidado vê a **lista oficial** (24 pessoas, agrupadas nas Casas 1–7, com apelidos como tio Sid e tia Bia) e toca no próprio nome — busca rápida incluída. Daniel é o anfitrião e Leticia a cohost, identificados na Casa 1. Nome que já entrou pede o **código pessoal de 4 dígitos**, para ninguém pegar o nome de outro e espiar a missão alheia; se alguém travou, o anfitrião **libera o nome** no painel e a pessoa certa entra de novo. Quem não está na lista entra pelo caminho discreto “Meu nome não está na lista”. O painel do anfitrião mostra, casa por casa, quem já entrou e quem falta, e permite marcar **adulto/criança** por convidado (isso alimenta o pool da bugiganga e as missões), corrigir o nome de exibição (o namorado da Maria Luiza entra como nome provisório até informarem o nome dele), **adicionar/remover convidado** da lista e liberar nome escolhido errado — tudo sem código. As crianças já vêm marcadas (Mariana, Matheus e Melissa); o Dom, quase um bebê, aparece na lista como "com a família, sem app" e só entra nas brincadeiras (pool das crianças) se o anfitrião incluir manualmente — Bianca e Max fazem por ele. Convidado que ainda não tocou no nome não é participante: não recebe missão nem vota. O telão mostra o placar das casas, a contagem de presentes por casa e o momento atual — nunca missão secreta.
 
 ## Duas experiências: celular e computador/TV
 
 O Delfesta identifica como foi aberto — pela largura da tela, pelo tipo de ponteiro (toque ou mouse), pela orientação e pelo aparelho — e muda o visual e o fluxo conforme o caso. O selo no topo ("📱 Celular" ou "📺 Computador/TV") mostra o modo atual e permite trocar na mão se a detecção errar; a escolha fica salva no aparelho.
 
-- **No celular**, a experiência é do participante: entrar na festa é a ação principal, botões grandes de toque e navegação por abas embaixo (Início, Jogar, Placar, Presentes) — uma coisa de cada vez, sem rolagem infinita. A missão secreta nasce coberta e só aparece quando a pessoa toca em revelar. O anfitrião também conduz pelo celular, com abas próprias (Festa, Pessoas, Jogos, Presentes, Mais).
+- **No celular**, uma tela só: entrar tocando no nome e depois só o momento atual — missão secreta coberta (revelar/esconder) ou o quiz/votação aberto. Sem abas, sem central de jogos. O anfitrião conduz com 4 botões grandes; presença, edição da lista, missões e avisos ficam em Configurações recolhidas.
 - **No computador/TV**, a experiência é do telão: tema escuro de alto contraste, placar gigante legível do sofá, QR code e endereço de entrada em destaque para a família entrar pelo celular, painel do anfitrião em grade ampla e atalhos de teclado (1/2/3 na entrada, F para tela cheia no telão).
 
 ## Marca e instalação no celular
@@ -41,15 +41,14 @@ Depois de instalar/entrar, a pessoa toca em **“Ativar notificações”** e re
 
 Na festa de 25/12/2026, o workflow `.github/workflows/keep-alive-natal.yml` pinga o `/healthz` a cada 10 minutos só das 16h às 03h (São Paulo), para o Render gratuito não dormir no meio da festa — fora dessa janela, nenhum ping.
 
-## O que tem dentro
+## O que tem dentro (4 brincadeiras, e só)
 
-- **Times e placar** — sorteio de times misturando adultos e crianças, pontos ao longo da noite, premiação final no telão.
-- **Missões secretas** — cada convidado recebe uma missão sutil e concreta no celular, sem saber que todo mundo tem uma.
-- **Impostor da noite** — palavra secreta para todos, menos um; votação pelo celular tenta desmascará-lo.
-- **Votações** — perguntas e categorias votadas pelo celular, resultado revelado no telão.
-- **Quiz, mímica e karaokê** — dinâmicas conduzidas pelo anfitrião com apoio do app.
-- **Amigo da Bugiganga** — a troca de presentes "bosta" (teto de R$ 20), com roubos limitados e votação da bugiganga mais inútil e da mais disputada.
-- **8 jogos de celular** integrados ao placar e ao telão: Quem sou eu? (celular na testa), Tabu da Família, Quem é mais provável?, Duas verdades e uma mentira, Emoji Filme, Bingo da Família, Reação Relâmpago e Caça-Foto.
+- **Missões secretas** — cada convidado recebe uma missão sutil e concreta no celular, sem saber que todo mundo tem uma. Aviso de cumprimento só o anfitrião vê; no telão o motivo é mascarado.
+- **Quiz da Família** — o anfitrião lança a pergunta, todo mundo responde no celular e o acerto soma ponto pra casa da pessoa.
+- **Quem é mais provável?** — votação rápida nos nomes de quem entrou, resultado no telão.
+- **Amigo da Bugiganga** — o app controla ordem e roubos (máx. 2 por presente, crianças em pool separado); o resto é microfone e bagunça ao vivo.
+
+As **casas são os times**: ponto de pessoa soma pra casa dela, e o anfitrião também dá ponto direto a uma casa (mímica, karaokê e prendas acontecem ao vivo, sem função no app). Um momento por vez: abrir quiz fecha a votação e vice-versa.
 
 ## Rodar localmente (notebook da festa ou desenvolvimento)
 
