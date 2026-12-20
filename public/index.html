@@ -5,76 +5,235 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delfesta 🎉</title>
 <style>
-  :root{--bg:#1d1029;--card:#2b1a3e;--card2:#37234f;--text:#fdf6ec;--muted:#cbb8e6;--accent:#ffb703;--accent2:#fb8500;--ok:#2a9d8f;--bad:#e63946}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);position:sticky;top:0;z-index:5}
-  header b{font-size:22px} main{max-width:860px;margin:0 auto;padding:16px}
-  .card{background:var(--card);border-radius:14px;padding:16px;margin:12px 0}
-  h2{margin:4px 0 10px} h3{margin:14px 0 8px;color:var(--accent)}
-  button{background:var(--accent);color:#241300;border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:16px;cursor:pointer;margin:4px 4px 4px 0}
-  button.secondary{background:var(--card2);color:var(--text)} button.danger{background:var(--bad);color:#fff}
+  /* ============ Delfesta — identidade ============
+     Festa da família: papel creme, verde-pinheiro, terracota e
+     vinho de festa. Aconchego feito à mão, sem dourado estourado.
+     Dois corpos, uma alma: celular (claro, toque) e TV (escuro,
+     leitura de longe). Quem decide é body[data-device]. */
+  :root{
+    --paper:#faf3e7; --paper2:#f3e7d3; --ink:#2e2118; --muted:#7a6753;
+    --pine:#17453a; --pine2:#1f5c4d; --terra:#c8553d; --terra2:#a83f2a;
+    --berry:#7c2d3e; --mustard:#d9a441; --card:#fffaf1; --line:#e7d8bf;
+    --ok:#2e7d5b; --bad:#b3372f; --radius:20px;
+    --shadow:0 10px 28px rgba(62,39,20,.14);
+    --font:ui-rounded,"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:var(--font);background:
+      radial-gradient(1100px 520px at 85% -10%,#f7e3c2 0,transparent 60%),
+      radial-gradient(900px 480px at -10% 0,#e9f0e2 0,transparent 55%),
+      var(--paper);
+    color:var(--ink);min-height:100vh}
+  body[data-device="tv"]{background:
+      radial-gradient(1400px 700px at 85% -10%,#28594a 0,transparent 60%),
+      radial-gradient(1100px 600px at -10% 110%,#5c2733 0,transparent 55%),
+      #10231e;color:#fdf6ec}
+  button{font-family:inherit}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+    outline:3px solid var(--mustard);outline-offset:2px}
+
+  /* ---------- topo ---------- */
+  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
+    padding:12px 18px;background:rgba(250,243,231,.92);backdrop-filter:blur(8px);
+    border-bottom:2px dashed var(--line)}
+  body[data-device="tv"] header{background:rgba(16,35,30,.92);border-bottom-color:rgba(253,246,236,.18)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:24px;letter-spacing:-.5px;color:var(--pine)}
+  body[data-device="tv"] .brand{color:#fdf6ec;font-size:30px}
+  .brand .mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(145deg,var(--terra),var(--berry));color:#fff;font-size:20px;
+    box-shadow:0 6px 16px rgba(168,63,42,.35)}
+  body[data-device="tv"] .brand .mark{width:48px;height:48px;font-size:26px}
+  #partyName{color:var(--muted);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body[data-device="tv"] #partyName{color:#d8c9ae;font-size:20px}
+  .device-badge{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--line);
+    background:var(--card);color:var(--pine);border-radius:999px;padding:8px 14px;
+    font-weight:800;font-size:14px;cursor:pointer;min-height:44px}
+  .device-badge small{font-weight:600;color:var(--muted)}
+  body[data-device="tv"] .device-badge{background:rgba(253,246,236,.1);border-color:rgba(253,246,236,.3);color:#fdf6ec;font-size:17px;padding:10px 18px}
+  body[data-device="tv"] .device-badge small{color:#d8c9ae}
+  .home-btn{border:0;background:transparent;color:var(--pine);font-weight:800;font-size:16px;
+    cursor:pointer;padding:10px 8px;min-height:44px}
+  body[data-device="tv"] .home-btn{color:#fdf6ec;font-size:19px}
+
+  main{max-width:880px;margin:0 auto;padding:18px 16px 110px}
+  body[data-device="tv"] main{max-width:1560px;padding:26px 34px 60px}
+
+  /* ---------- cartões e controles ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;margin:14px 0;box-shadow:var(--shadow)}
+  body[data-device="tv"] .card{background:rgba(253,246,236,.07);border-color:rgba(253,246,236,.16);box-shadow:none}
+  h1{letter-spacing:-.5px} h2{margin:2px 0 12px;font-size:24px;letter-spacing:-.3px}
+  h3{margin:18px 0 8px;color:var(--terra2);font-size:18px}
+  body[data-device="tv"] h3{color:var(--mustard)}
+  button{background:var(--pine);color:#fff;border:0;border-radius:14px;padding:13px 18px;
+    font-weight:800;font-size:16px;cursor:pointer;margin:4px 4px 4px 0;min-height:52px;
+    transition:transform .08s ease,filter .15s ease}
+  button:hover{filter:brightness(1.08)} button:active{transform:scale(.98)}
+  button.secondary{background:var(--paper2);color:var(--pine)}
+  body[data-device="tv"] button.secondary{background:rgba(253,246,236,.14);color:#fdf6ec}
+  button.danger{background:var(--bad);color:#fff}
   button:disabled{opacity:.45;cursor:default}
-  input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #553a75;background:#1a0f28;color:var(--text);font-size:16px;margin:4px 0 10px}
-  label{font-size:14px;color:var(--muted)}
-  .big{font-size:20px;padding:18px;width:100%;margin:8px 0}
+  input,select,textarea{width:100%;padding:14px;border-radius:14px;border:2px solid var(--line);
+    background:#fff;color:var(--ink);font-size:17px;margin:4px 0 12px;font-family:inherit}
+  body[data-device="tv"] input,body[data-device="tv"] select,body[data-device="tv"] textarea{
+    background:rgba(253,246,236,.1);border-color:rgba(253,246,236,.3);color:#fdf6ec}
+  label{font-size:14px;font-weight:700;color:var(--muted)}
+  body[data-device="tv"] label{color:#d8c9ae}
+  .big{font-size:19px;padding:18px;width:100%;margin:8px 0;border-radius:16px;text-align:left;
+    display:flex;align-items:center;gap:14px}
+  .big .ic{font-size:26px;flex:none}
+  .big small{display:block;font-weight:600;font-size:14px;opacity:.85;margin-top:2px}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
-  .muted{color:var(--muted);font-size:14px}.warn{background:#5a3a00;border:1px solid var(--accent);padding:10px;border-radius:10px;margin:8px 0}
-  .err{background:#5a1220;border:1px solid var(--bad);padding:10px;border-radius:10px;margin:8px 0}
-  .okmsg{background:#0d3d36;border:1px solid var(--ok);padding:10px;border-radius:10px;margin:8px 0}
-  .team{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;margin:8px 0;background:var(--card2);border-left:10px solid #888}
-  .team .pts{font-size:30px;font-weight:800}
-  .pill{display:inline-block;background:var(--card2);border-radius:999px;padding:4px 10px;margin:2px;font-size:14px}
-  .code{font-size:40px;font-weight:800;letter-spacing:6px;text-align:center;color:var(--accent)}
-  .feed div{padding:6px 0;border-bottom:1px solid #453060}
+  .muted{color:var(--muted);font-size:14px}
+  body[data-device="tv"] .muted{color:#d8c9ae}
+  .warn{background:#fdf0d5;border:2px dashed var(--mustard);color:#6b4a08;padding:14px;border-radius:16px;margin:10px 0}
+  .err{background:#fbe3e0;border:2px solid var(--bad);color:#7c1d18;padding:14px;border-radius:16px;margin:10px 0}
+  .okmsg{background:#e2f2e7;border:2px solid var(--ok);color:#17452f;padding:14px;border-radius:16px;margin:10px 0}
+  body[data-device="tv"] .warn{background:rgba(217,164,65,.16);color:#ffe9bd}
+  body[data-device="tv"] .err{background:rgba(179,55,47,.25);color:#ffd9d4}
+  body[data-device="tv"] .okmsg{background:rgba(46,125,91,.3);color:#d7f5e3}
+  #msg{position:sticky;top:74px;z-index:15}
+  .team{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;
+    border-radius:16px;margin:8px 0;background:var(--paper);border:1px solid var(--line);border-left:10px solid #888}
+  body[data-device="tv"] .team{background:rgba(253,246,236,.08);border-color:rgba(253,246,236,.14)}
+  .team .pts{font-size:34px;font-weight:900;color:var(--pine)}
+  body[data-device="tv"] .team .pts{color:#fdf6ec}
+  .pill{display:inline-block;background:var(--paper2);border-radius:999px;padding:4px 10px;margin:2px;font-size:14px}
+  .code{font-size:52px;font-weight:900;letter-spacing:8px;text-align:center;color:var(--terra2);
+    background:var(--paper);border:2px dashed var(--mustard);border-radius:18px;padding:14px 6px;margin:10px 0}
+  body[data-device="tv"] .code{background:rgba(253,246,236,.08);color:var(--mustard)}
+  .feed div{padding:8px 0;border-bottom:1px dashed var(--line)}
+  body[data-device="tv"] .feed div{border-bottom-color:rgba(253,246,236,.16)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .gamebtn{background:var(--card2);color:var(--text);text-align:left;padding:16px;border-radius:14px}
-  .gamebtn b{display:block;font-size:17px;margin-bottom:4px}.gamebtn span{color:var(--muted);font-size:13px;font-weight:400}
+  .gamebtn{background:var(--paper);color:var(--ink);text-align:left;padding:16px;border-radius:16px;
+    border:1px solid var(--line);min-height:96px}
+  body[data-device="tv"] .gamebtn{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.16)}
+  .gamebtn b{display:block;font-size:17px;margin-bottom:4px}
+  .gamebtn span{color:var(--muted);font-size:13px;font-weight:600}
+  body[data-device="tv"] .gamebtn span{color:#d8c9ae}
   .bingo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .bingo button{background:var(--card2);color:var(--text);min-height:84px;font-size:14px}
+  .bingo button{background:var(--paper);color:var(--ink);border:1px solid var(--line);min-height:92px;font-size:14px}
   .bingo button.on{background:var(--ok);color:#fff}
-  #telao .team .pts{font-size:64px}#telao .team{font-size:34px;padding:22px}
-  #telao h1{font-size:52px;text-align:center;margin:10px 0}
   .hidden{display:none!important}
-  .bar{height:18px;background:#1a0f28;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
-  .option{width:100%;text-align:left;background:var(--card2);color:var(--text)}
-  .option.sel{outline:3px solid var(--accent)}
-  img.photo{max-width:100%;border-radius:10px;margin:6px 0}
+  .bar{height:16px;background:var(--paper2);border-radius:9px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--mustard),var(--terra));transition:width .5s ease}
+  .option{width:100%;text-align:left;background:var(--paper);color:var(--ink);border:2px solid var(--line)}
+  body[data-device="tv"] .option{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2)}
+  .option.sel{outline:3px solid var(--terra);border-color:transparent}
+  img.photo{max-width:100%;border-radius:12px;margin:6px 0}
+
+  /* ---------- entrada (home) ---------- */
+  .hero{padding:26px 22px}
+  .hero .kicker{font-weight:900;letter-spacing:2px;font-size:12px;text-transform:uppercase;color:var(--terra)}
+  .hero h1{font-size:clamp(30px,7vw,44px);margin:8px 0 6px;line-height:1.05}
+  .hero p{color:var(--muted);font-size:17px;margin:0 0 14px}
+  .garland{display:flex;gap:6px;margin:4px 0 16px}
+  .garland i{width:16px;height:10px;border-radius:0 0 16px 16px;flex:none}
+  .garland i:nth-child(4n+1){background:var(--terra)} .garland i:nth-child(4n+2){background:var(--mustard)}
+  .garland i:nth-child(4n+3){background:var(--pine2)} .garland i:nth-child(4n+4){background:var(--berry)}
+  .join-qr{text-align:center}
+  .join-qr img{width:min(300px,70vw);height:auto;border-radius:18px;border:10px solid #fff;box-shadow:var(--shadow);background:#fff}
+  .join-url{font-size:clamp(20px,3.4vw,34px);font-weight:900;letter-spacing:.5px;word-break:break-all}
+  body[data-device="phone"] .tv-only{display:none!important}
+  body[data-device="tv"] .phone-only{display:none!important}
+  body[data-device="tv"] .home-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:22px;align-items:stretch}
+  body[data-device="tv"] .hero h1{font-size:64px}
+  body[data-device="tv"] .hero p{color:#d8c9ae;font-size:22px}
+  body[data-device="tv"] .big{font-size:26px;padding:26px;min-height:96px}
+  body[data-device="tv"] .big .ic{font-size:38px}
+  body[data-device="tv"] .big small{font-size:17px}
+
+  /* ---------- abas (celular: uma ação por tela) ---------- */
+  .tabbar{display:none}
+  body[data-device="phone"] .tabbar{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));
+    z-index:30;background:rgba(255,250,241,.97);border:1px solid var(--line);border-radius:20px;
+    box-shadow:0 14px 34px rgba(62,39,20,.25);padding:6px;gap:2px}
+  .tabbar button{flex:1;background:transparent;color:var(--muted);border-radius:14px;margin:0;
+    padding:8px 2px;min-height:56px;font-size:12px;font-weight:800;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:2px}
+  .tabbar button .ic{font-size:21px;line-height:1}
+  .tabbar button.active{background:var(--pine);color:#fff}
+  body[data-device="phone"] .tabbed>.card,body[data-device="phone"] .tabbed>.warn{display:none}
+  body[data-device="phone"] .tabbed>.card.tab-on,body[data-device="phone"] .tabbed>.warn.tab-on{display:block}
+  /* computador/TV: painel em grade ampla, tudo à vista */
+  body[data-device="tv"] .tabbed{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:0 22px;align-items:start}
+  body[data-device="tv"] .tabbed>.card{margin:11px 0}
+
+  /* ---------- missão secreta: abrir/esconder ---------- */
+  .mission-cover{text-align:center;padding:8px 0}
+  .mission-cover .lock{font-size:40px}
+  .mission-text{font-size:20px;font-weight:700;line-height:1.4}
+
+  /* ---------- telão ---------- */
+  #telao h1{font-size:clamp(34px,5vw,64px);text-align:center;margin:6px 0 16px}
+  body[data-device="tv"] #telao .telao-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:22px;align-items:start}
+  body[data-device="tv"] #telao .team{font-size:30px;padding:20px 24px}
+  body[data-device="tv"] #telao .team .pts{font-size:72px}
+  body[data-device="tv"] #telao h2{font-size:36px}
+  body[data-device="tv"] #telao .feed{font-size:22px}
+  .winner{text-align:center;padding:30px 18px}
+  .winner .trophy{font-size:84px;line-height:1}
+  .winner .name{font-size:clamp(36px,6vw,58px);font-weight:900}
+  .winner .score{font-size:clamp(20px,3vw,30px);color:var(--muted)}
+  body[data-device="tv"] .winner .score{color:#d8c9ae}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><b>🎉 Delfesta</b><span id="partyName" class="muted"></span>
-  <button class="secondary" onclick="goHome()">Início</button></header>
+<header>
+  <div class="brand"><span class="mark">🎉</span>Delfesta</div>
+  <span id="partyName"></span>
+  <button id="deviceBadge" class="device-badge" onclick="cycleDevice()" aria-label="Trocar tipo de tela (celular ou computador/TV)"></button>
+  <button class="home-btn" onclick="goHome()">Início</button>
+</header>
 <main>
-  <div id="msg"></div>
+  <div id="msg" aria-live="polite"></div>
 
   <!-- HOME -->
   <section id="home">
-    <div class="card">
-      <h2>Quem é você na festa?</h2>
-      <button class="big" onclick="show('hostAuth')">👑 Anfitrião — eu conduzo a festa</button>
-      <button class="big secondary" onclick="show('join')">📱 Participante — entrar na festa</button>
-      <button class="big secondary" onclick="show('telao')">📺 Telão — placar na TV</button>
-      <p class="muted">Anfitrião entra com PIN. Participante entra com o código da festa que o anfitrião mostrar. Telão não precisa de login.</p>
+    <div class="home-grid">
+      <div class="card hero">
+        <div class="garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="kicker">Festa da família Delfino</div>
+        <h1>Quem é você<br>na festa?</h1>
+        <p class="phone-only">Toque no seu papel e entre. Sem baixar aplicativo, sem criar conta.</p>
+        <p class="tv-only">Na TV, o telão mostra o placar para todo mundo. A família entra pelo celular, apontando a câmera para o código ao lado.</p>
+        <button class="big phone-only" onclick="show('join')"><span class="ic">📱</span><span>Entrar na festa<small>Participante — com o código que o anfitrião mostrar</small></span></button>
+        <button class="big tv-only" onclick="show('telao')"><span class="ic">📺</span><span>Abrir o telão<small>Placar ao vivo em tela cheia para a sala inteira</small></span></button>
+        <button class="big secondary" onclick="show('hostAuth')"><span class="ic">👑</span><span>Anfitrião<small>Eu conduzo a festa — entrada com PIN</small></span></button>
+        <button class="big secondary phone-only" onclick="show('telao')"><span class="ic">📺</span><span>Telão<small>Placar na TV, sem login</small></span></button>
+        <button class="big secondary tv-only" onclick="show('join')"><span class="ic">📱</span><span>Participante<small>Entrar neste computador com o código da festa</small></span></button>
+        <p class="muted">Anfitrião entra com PIN. Participante entra com o código da festa. Telão não precisa de login.</p>
+      </div>
+      <div class="card join-qr tv-only">
+        <h2>Entre pelo celular 📱</h2>
+        <img id="joinQr" alt="QR code para abrir o Delfesta no celular">
+        <div class="join-url" id="joinUrl"></div>
+        <p class="muted">Aponte a câmera do celular, abra o link e toque em “Entrar na festa”.</p>
+      </div>
     </div>
   </section>
 
   <!-- HOST AUTH -->
   <section id="hostAuth" class="hidden">
     <div class="card" id="setupBox">
-      <h2>Criar a festa</h2>
-      <label>Nome da festa</label><input id="setupName" placeholder="Natal da família Delfino 2026">
-      <label>Crie seu PIN de anfitrião (4 a 8 dígitos)</label>
+      <h2>👑 Criar a festa</h2>
+      <label for="setupName">Nome da festa</label><input id="setupName" placeholder="Natal da família Delfino 2026" autocomplete="off">
+      <label for="setupPin">Crie seu PIN de anfitrião (4 a 8 dígitos)</label>
       <input id="setupPin" type="password" inputmode="numeric" autocomplete="new-password">
-      <label>Repita o PIN para confirmar</label>
-      <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password">
-      <button class="big" onclick="hostSetup()">Criar festa</button>
+      <label for="setupPin2">Repita o PIN para confirmar</label>
+      <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password"
+             onkeydown="if(event.key==='Enter')hostSetup()">
+      <button class="big" onclick="hostSetup()"><span class="ic">🎉</span><span>Criar festa</span></button>
       <p class="muted">Guarde esse PIN: é ele que comanda a festa. A confirmação dupla evita criar com PIN errado e ficar trancado para fora.</p>
     </div>
     <div class="card" id="loginBox">
-      <h2>Anfitrião — entrar</h2>
-      <label>Seu PIN</label>
-      <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password">
-      <button class="big" onclick="hostLogin()">Entrar</button>
+      <h2>👑 Anfitrião — entrar</h2>
+      <label for="loginPin">Seu PIN</label>
+      <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter')hostLogin()">
+      <button class="big" onclick="hostLogin()"><span class="ic">🔑</span><span>Entrar</span></button>
     </div>
   </section>
 
@@ -83,16 +242,21 @@
 
   <!-- JOIN -->
   <section id="join" class="hidden">
-    <div class="card">
-      <h2>Entrar na festa</h2>
-      <label>Código da festa (o anfitrião mostra)</label>
-      <input id="joinCode" inputmode="numeric" placeholder="6 dígitos">
-      <label>Seu nome</label><input id="joinName" placeholder="Como você aparece no placar">
-      <label>Você é</label>
+    <div class="card hero">
+      <div class="kicker">Bem-vindo à festa</div>
+      <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa 🎉</h1>
+      <label for="joinName">Seu nome (como aparece no placar)</label>
+      <input id="joinName" placeholder="Ex.: Tia Marta" autocomplete="name">
+      <label for="joinCode">Código da festa (o anfitrião mostra)</label>
+      <input id="joinCode" inputmode="numeric" placeholder="6 dígitos" autocomplete="one-time-code"
+             style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800">
+      <label for="joinType">Você é</label>
       <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
-      <label>Código pessoal de 4 dígitos (só se você já entrou ou foi pré-cadastrado)</label>
-      <input id="joinPersonal" inputmode="numeric" placeholder="Deixe vazio na primeira vez">
-      <button class="big" onclick="joinParty()">Entrar 🎉</button>
+      <label for="joinPersonal">Código pessoal de 4 dígitos (só se você já entrou ou foi pré-cadastrado)</label>
+      <input id="joinPersonal" inputmode="numeric" placeholder="Deixe vazio na primeira vez"
+             onkeydown="if(event.key==='Enter')joinParty()">
+      <button class="big" onclick="joinParty()"><span class="ic">🎉</span><span>Entrar</span></button>
+      <p class="muted">Ninguém precisa de cadastro antes: nome + código da festa e você já está dentro.</p>
     </div>
   </section>
 
@@ -124,8 +288,8 @@ async function refresh(){
     const token = view==='host'?hostToken : view==='participant'?partToken : '';
     S=await api('/api/state',{},token||undefined);
     $('partyName').textContent=S.party?S.party.name:'';
-    if(view==='host') renderHost();
-    if(view==='participant') renderParticipant();
+    if(view==='host'){ preserveRender(renderHost); applyTabs('host'); }
+    if(view==='participant'){ preserveRender(renderParticipant); applyTabs('participant'); }
     if(view==='telao') renderTelao();
     if(view==='hostAuth'){
       const st=await api('/api/status');
@@ -159,12 +323,12 @@ async function joinParty(){
   }catch(e){ msg(e.message,'err'); }
 }
 async function hostAction(action,payload={}){
-  try{ const r=await post('/api/host/action',{action,...payload},hostToken);
+  try{ const r=await post('/api/host/action',{action,...payload},hostToken); clearInputsOnce=true;
     if(r.warning) msg(r.warning,'warn'); else msg('Feito!'); refresh(); return r;
   }catch(e){ msg(e.message,'err'); }
 }
 async function partAction(action,payload={}){
-  try{ const r=await post('/api/participant/action',{action,...payload},partToken);
+  try{ const r=await post('/api/participant/action',{action,...payload},partToken); clearInputsOnce=true;
     if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message); else msg('Feito!');
     refresh(); return r;
   }catch(e){ msg(e.message,'err'); }
@@ -322,8 +486,15 @@ function renderParticipant(){
   $('participant').innerHTML=`
   <div class="card"><h2>Olá, ${esc(S.me.name)}! 🎉</h2>
     <p>${myTeam?`Seu time: <b style="color:${myTeam.color}">${esc(myTeam.name)}</b> — ${myTeam.points} ponto(s)`:'Você ainda não tem time. O anfitrião sorteia já já.'}</p>
-    ${S.me.mission?`<div class="warn">🕶️ <b>Sua missão secreta</b> (só você vê):<br>${esc(S.me.mission.text)}<br>
-      ${S.me.mission.done?'✅ Cumprida!':'<button onclick="partAction(\'missionDone\')">Cumpri! Avisar o anfitrião</button>'}</div>`
+    ${S.me.mission?(missionRevealed||S.me.mission.done
+      ?`<div class="warn">🕶️ <b>Sua missão secreta</b> (só você vê):
+          <div class="mission-text">${esc(S.me.mission.text)}</div>
+          ${S.me.mission.done?'✅ Cumprida!':'<button onclick="partAction(\'missionDone\')">Cumpri! Avisar o anfitrião</button>'}
+          <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div>`
+      :`<div class="warn mission-cover"><div class="lock">🕶️</div>
+          <b>Você tem uma missão secreta</b>
+          <p class="muted">Abra longe de olhos curiosos — ela é só sua.</p>
+          <button class="big" style="justify-content:center" onclick="toggleMission()">👀 Revelar minha missão</button></div>`)
       :'<p class="muted">Nenhuma missão por enquanto. Fica de olho… 👀</p>'}
     ${S.impostor&&!S.impostor.revealed?(S.impostor.iAmImpostor
       ?'<div class="err">🕵️ Você é o <b>IMPOSTOR</b>. Você não sabe a palavra. Disfarça!</div>'
@@ -500,15 +671,161 @@ function renderTelao(){
   const winner=S.teams.length?[...S.teams].sort((a,b)=>b.points-a.points)[0]:null;
   $('telao').innerHTML=`
     <h1>🎉 ${esc(S.party?S.party.name:'Delfesta')}</h1>
-    ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card" style="text-align:center"><div style="font-size:70px">🏆</div>
-      <div style="font-size:44px"><b>${esc(winner.name)}</b></div><div style="font-size:28px">${winner.points} pontos — CAMPEÃO DA NOITE!</div></div>`:''}
-    <div class="card"><h2 style="font-size:32px">Placar</h2>${teamsHtml(true)}</div>
-    ${pollsHtml(false)}
-    ${S.bugiganga.gifts.length?`<div class="card"><h2 style="font-size:32px">🎁 Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`:''}
-    ${S.impostor&&S.impostor.revealed?`<div class="card" style="text-align:center;font-size:32px">🕵️ O impostor era <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b>!</div>`:''}
-    <div class="card"><h2 style="font-size:32px">📣 Acontecendo</h2><div style="font-size:22px">${feedHtml()}</div></div>
-    <p class="muted" style="text-align:center">Delfesta · placar ao vivo</p>`;
+    ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy">🏆</div>
+      <div class="name">${esc(winner.name)}</div><div class="score">${winner.points} pontos — CAMPEÃO DA NOITE!</div></div>`:''}
+    <div class="telao-grid">
+      <div>
+        <div class="card"><h2>🏆 Placar</h2>${teamsHtml(true)}</div>
+        ${pollsHtml(false)}
+        ${S.bugiganga.gifts.length?`<div class="card"><h2>🎁 Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`:''}
+        ${S.impostor&&S.impostor.revealed?`<div class="card" style="text-align:center;font-size:32px">🕵️ O impostor era <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b>!</div>`:''}
+      </div>
+      <div>
+        <div class="card join-qr tv-only"><h2>Entre pelo celular 📱</h2>
+          <img src="${qrUrl()}" alt="QR code para abrir o Delfesta no celular">
+          <div class="join-url">${esc(location.host+location.pathname.replace(/\/$/,''))}</div>
+          <p class="muted">Aponte a câmera, abra o link e peça o código da festa ao anfitrião.</p></div>
+        <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>
+      </div>
+    </div>
+    <p class="muted" style="text-align:center">Delfesta · placar ao vivo
+      <button class="secondary tv-only" onclick="toggleFullscreen()">⛶ Tela cheia (F)</button></p>`;
 }
+/* ============================================================
+   UX por dispositivo — celular x computador/TV
+   Detecção por combinação de sinais (não só user agent):
+   largura da tela, ponteiro touch (coarse), hover, toque,
+   orientação e UA de celular/Smart TV. O selo no topo mostra
+   o modo atual e permite trocar na mão se a detecção errar
+   (fica salvo neste aparelho). body[data-device] comanda o CSS.
+   ============================================================ */
+function detectDevice(){
+  const override=localStorage.getItem('delfesta_device_override');
+  if(override==='phone'||override==='tv') return {device:override,manual:true};
+  const ua=navigator.userAgent||'';
+  const tvUA=/smarttv|smart-tv|tizen|web0s|webos|android tv|googletv|google tv|appletv|hbbtv|netcast|viera|bravia/i.test(ua);
+  if(tvUA) return {device:'tv',manual:false};
+  const mobileUA=/android|iphone|ipod|windows phone|blackberry|opera mini|iemobile/i.test(ua)
+    || (/ipad/i.test(ua)===false && /mobile/i.test(ua));
+  const width=Math.min(window.innerWidth||9999, (window.screen&&screen.width)||9999);
+  const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+  const hoverNone=window.matchMedia&&matchMedia('(hover:none)').matches;
+  const touch=(navigator.maxTouchPoints||0)>0;
+  if(mobileUA) return {device:'phone',manual:false};
+  if(width<=820) return {device:'phone',manual:false};
+  if(coarse&&touch&&width<=1180) return {device:'phone',manual:false}; /* tablet na mão = toque */
+  if(hoverNone&&width<=1024) return {device:'phone',manual:false};
+  return {device:'tv',manual:false};
+}
+function qrUrl(){
+  const link=location.origin+location.pathname;
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data='+encodeURIComponent(link);
+}
+function applyDevice(){
+  const {device,manual}=detectDevice();
+  document.body.dataset.device=device;
+  document.body.dataset.deviceSource=manual?'manual':'auto';
+  const badge=$('deviceBadge');
+  if(badge) badge.innerHTML=(device==='phone'?'📱 Celular':'📺 Computador/TV')
+    +' <small>'+(manual?'manual':'automático')+' · trocar</small>';
+  const qr=$('joinQr'); if(qr&&!qr.src) qr.src=qrUrl();
+  const url=$('joinUrl'); if(url) url.textContent=location.host+location.pathname.replace(/\/$/,'');
+  return device;
+}
+function cycleDevice(){
+  const cur=localStorage.getItem('delfesta_device_override');
+  const next=!cur?'phone':cur==='phone'?'tv':null;
+  if(next) localStorage.setItem('delfesta_device_override',next);
+  else localStorage.removeItem('delfesta_device_override');
+  const device=applyDevice();
+  msg('Tela em modo '+(device==='phone'?'celular 📱':'computador/TV 📺')+(next?' (manual)':' (automático)')+'. Toque no selo para trocar de novo.');
+}
+let resizeTimer=null;
+window.addEventListener('resize',()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(applyDevice,180); });
+window.addEventListener('orientationchange',()=>setTimeout(applyDevice,180));
+
+/* Teclado/controle na TV: 1/2/3 na entrada, F = tela cheia no telão */
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||'')) return;
+  if(view==='home'&&document.body.dataset.device==='tv'){
+    if(e.key==='1') show('telao'); else if(e.key==='2') show('hostAuth'); else if(e.key==='3') show('join');
+  }
+  if(view==='telao'&&(e.key==='f'||e.key==='F')) toggleFullscreen();
+});
+function toggleFullscreen(){
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
+}
+
+/* ---------- abas no celular: uma ação principal por tela ---------- */
+let hostTab='festa', partTab='inicio';
+const HOST_TABS=[['festa','🎉','Festa'],['pessoas','👥','Pessoas'],['jogos','🎲','Jogos'],['presentes','🎁','Presentes'],['mais','📣','Mais']];
+const PART_TABS=[['inicio','🏠','Início'],['jogar','🎲','Jogar'],['placar','🏆','Placar'],['presentes','🎁','Presentes']];
+function classifyCard(sectionId,card){
+  const title=((card.querySelector('h2,h3')||{}).textContent||'').toLowerCase();
+  if(sectionId==='host'){
+    if(/código da festa|placar/.test(title)) return 'festa';
+    if(/pessoas/.test(title)) return 'pessoas';
+    if(/missões|votação|quiz|impostor/.test(title)) return 'jogos';
+    if(/bugiganga/.test(title)) return 'presentes';
+    return 'mais';
+  }
+  if(/olá/.test(title)) return 'inicio';
+  if(/placar|acontecendo/.test(title)) return 'placar';
+  if(/bugiganga/.test(title)) return 'presentes';
+  return 'jogar'; /* rodadas, votações, verdades, jogos de celular */
+}
+function applyTabs(sectionId){
+  const section=$(sectionId); if(!section) return;
+  const isHost=sectionId==='host';
+  const tabs=isHost?HOST_TABS:PART_TABS;
+  const active=isHost?hostTab:partTab;
+  section.classList.add('tabbed');
+  section.querySelectorAll(':scope > .card, :scope > .warn').forEach(card=>{
+    const tab=card.classList.contains('warn')?(isHost?'festa':'inicio'):classifyCard(sectionId,card);
+    card.dataset.tab=tab;
+    card.classList.toggle('tab-on',tab===active);
+  });
+  const bar=document.createElement('nav');
+  bar.className='tabbar'; bar.setAttribute('aria-label',isHost?'Seções do anfitrião':'Seções da festa');
+  bar.innerHTML=tabs.map(([id,ic,label])=>
+    `<button class="${id===active?'active':''}" onclick="${isHost?'setHostTab':'setPartTab'}('${id}')" aria-pressed="${id===active}"><span class="ic">${ic}</span>${label}</button>`).join('');
+  section.appendChild(bar);
+}
+function setHostTab(tab){ hostTab=tab; applyTabs('host'); window.scrollTo({top:0,behavior:'smooth'}); }
+function setPartTab(tab){ partTab=tab; applyTabs('participant'); window.scrollTo({top:0,behavior:'smooth'}); }
+
+/* ---------- preservar o que a pessoa está fazendo entre atualizações ----------
+   O polling redesenha a tela a cada 2,5s; sem isto, texto digitado e o
+   jogo de celular aberto somem no meio. Guardamos campos e área de jogo. */
+let clearInputsOnce=false;
+function preserveRender(renderFn){
+  const saved={};
+  document.querySelectorAll('#host input,#host textarea,#participant input,#participant textarea').forEach(el=>{
+    if(el.id&&el.type!=='file') saved[el.id]=el.value;
+  });
+  const focused=document.activeElement;
+  const focusId=focused&&focused.id?focused.id:null;
+  const selStart=focused&&typeof focused.selectionStart==='number'?focused.selectionStart:null;
+  const gameHtml=($('gameArea')||{}).innerHTML||'';
+  renderFn();
+  if(clearInputsOnce){ clearInputsOnce=false; }
+  else{
+    Object.entries(saved).forEach(([id,value])=>{ const el=$(id); if(el&&value) el.value=value; });
+  }
+  const ga=$('gameArea'); if(ga&&gameHtml) ga.innerHTML=gameHtml;
+  if(focusId&&$(focusId)&&document.body.dataset.device==='phone'){
+    const el=$(focusId); el.focus({preventScroll:true});
+    if(selStart!==null&&el.setSelectionRange){ try{el.setSelectionRange(selStart,selStart);}catch(e){} }
+  }
+}
+
+/* ---------- missão secreta: coberta até a pessoa abrir ---------- */
+let missionRevealed=false;
+function toggleMission(){ missionRevealed=!missionRevealed; refresh(); }
+
+applyDevice();
+
 refresh();
 </script>
 </body>

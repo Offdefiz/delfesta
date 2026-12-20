@@ -156,6 +156,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // página principal servida
     const home = await (await fetch(BASE + '/')).text();
     check('frontend servido', home.includes('Delfesta') && home.includes('Quem sou eu'));
+    check('frontend detecta celular x computador/TV', home.includes('detectDevice') && home.includes('data-device') && home.includes('deviceBadge'));
+    check('frontend tem abas de celular e QR de entrada na TV', home.includes('tabbar') && home.includes('joinQr'));
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}

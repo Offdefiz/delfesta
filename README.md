@@ -18,6 +18,13 @@ Três modos, um só estado compartilhado:
 
 A entrada é simples: o anfitrião cria a festa e ganha um **código da festa**; os convidados entram com o código e o nome. Quem foi pré-cadastrado entra com um **código pessoal de 4 dígitos**, para ninguém entrar com o nome de outro e espiar a missão alheia.
 
+## Duas experiências: celular e computador/TV
+
+O Delfesta identifica como foi aberto — pela largura da tela, pelo tipo de ponteiro (toque ou mouse), pela orientação e pelo aparelho — e muda o visual e o fluxo conforme o caso. O selo no topo ("📱 Celular" ou "📺 Computador/TV") mostra o modo atual e permite trocar na mão se a detecção errar; a escolha fica salva no aparelho.
+
+- **No celular**, a experiência é do participante: entrar na festa é a ação principal, botões grandes de toque e navegação por abas embaixo (Início, Jogar, Placar, Presentes) — uma coisa de cada vez, sem rolagem infinita. A missão secreta nasce coberta e só aparece quando a pessoa toca em revelar. O anfitrião também conduz pelo celular, com abas próprias (Festa, Pessoas, Jogos, Presentes, Mais).
+- **No computador/TV**, a experiência é do telão: tema escuro de alto contraste, placar gigante legível do sofá, QR code e endereço de entrada em destaque para a família entrar pelo celular, painel do anfitrião em grade ampla e atalhos de teclado (1/2/3 na entrada, F para tela cheia no telão).
+
 ## O que tem dentro
 
 - **Times e placar** — sorteio de times misturando adultos e crianças, pontos ao longo da noite, premiação final no telão.
