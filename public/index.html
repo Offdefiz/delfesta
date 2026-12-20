@@ -255,6 +255,7 @@
             </div>
           </div>
         </div>
+        <div id="pushBox" class="install-box phone-only hidden"></div>
         <p class="muted">Anfitrião entra com PIN. Participante entra com o código da festa. Telão não precisa de login.</p>
       </div>
       <div class="card join-qr tv-only">
@@ -516,6 +517,13 @@ Time Azul</textarea>
     <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button>
   </div>
 
+  <div class="card"><h2>🔔 Avisos no celular</h2>
+    <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada. O aviso vai para todos eles de uma vez.</p>
+    <input id="pushTitle" placeholder="Título (ex.: Delfesta 🎉)" maxlength="80">
+    <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! Entra no app e vota 🗳️)" maxlength="240"></textarea>
+    <button onclick="sendBroadcast()">📣 Enviar aviso para todos</button>
+    ${pushCardInner()}
+  </div>
   <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>
   <div class="card"><h2>Zona de perigo</h2>
     <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
@@ -558,6 +566,7 @@ function renderParticipant(){
         <div class="grid">${S.people.filter(p=>p.id!==S.me.id).map(p=>`<button class="option ${S.impostor.myVote===p.id?'sel':''}" onclick="partAction('voteImpostor',{targetId:'${p.id}'})">${esc(p.name)}</button>`).join('')}</div>`):''}
     ${S.impostor&&S.impostor.revealed?`<div class="okmsg">🕵️ O impostor era <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b>. Palavra: ${esc(S.impostor.word||'')}</div>`:''}
   </div>
+  ${pushCardHtml()}
   <div class="card"><h2>Placar</h2>${teamsHtml()}</div>
   ${S.rounds.filter(r=>r.status==='open').map(r=>`<div class="card"><h3>🎤 ${esc(r.title)}</h3><p>${esc(r.question||'')}</p>
     ${r.options.map(o=>`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`).join('')}</div>`).join('')}
@@ -798,6 +807,7 @@ function cycleDevice(){
   else localStorage.removeItem('delfesta_device_override');
   const device=applyDevice();
   renderInstall();
+  renderPushBox();
   msg('Tela em modo '+(device==='phone'?'celular 📱':'computador/TV 📺')+(next?' (manual)':' (automático)')+'. Toque no selo para trocar de novo.');
 }
 let resizeTimer=null;
@@ -830,7 +840,7 @@ function classifyCard(sectionId,card){
     if(/bugiganga/.test(title)) return 'presentes';
     return 'mais';
   }
-  if(/olá/.test(title)) return 'inicio';
+  if(/olá|avisos da festa/.test(title)) return 'inicio';
   if(/placar|acontecendo/.test(title)) return 'placar';
   if(/bugiganga/.test(title)) return 'presentes';
   return 'jogar'; /* rodadas, votações, verdades, jogos de celular */
@@ -916,8 +926,83 @@ if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 }
 
+/* ---------- notificações push ----------
+   Android/Chrome: funciona no navegador e no app instalado.
+   iPhone: só com o app na tela inicial (iOS 16.4+) — fora disso,
+   mostramos o caminho em vez de prometer o que o Safari não faz. */
+let pushState='checking'; /* checking|unsupported|ios-install|default|denied|subscribed */
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function refreshPushState(){
+  if(!pushSupported()){ pushState=(isIos()&&!isStandalone())?'ios-install':'unsupported'; }
+  else if(Notification.permission==='denied') pushState='denied';
+  else{
+    try{
+      const reg=await navigator.serviceWorker.ready;
+      const sub=await reg.pushManager.getSubscription();
+      pushState=sub?'subscribed':'default';
+    }catch{ pushState='default'; }
+  }
+  renderPushBox();
+}
+function pushCardInner(){
+  if(pushState==='subscribed') return '<p class="okmsg">🔔 Notificações ativadas neste aparelho. Os avisos da festa chegam por aqui!</p>';
+  if(pushState==='denied') return '<p class="muted">🔕 Notificações bloqueadas neste aparelho. Para liberar, abra as configurações do navegador/app e permita notificações do Delfesta.</p>';
+  if(pushState==='ios-install') return '<p class="muted">🔔 No iPhone, as notificações funcionam com o Delfesta na tela inicial: toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui dentro.</p>';
+  if(pushState==='unsupported') return '<p class="muted">🔕 Este navegador não suporta notificações do Delfesta.</p>';
+  if(pushState==='checking') return '';
+  return `<p class="muted">Receba os avisos da festa neste celular (votação aberta, hora da bugiganga...).</p>
+    <button class="big" style="justify-content:center" onclick="enableNotifications()"><span class="ic">🔔</span><span>Ativar notificações</span></button>`;
+}
+function pushCardHtml(){
+  const inner=pushCardInner();
+  return inner?`<div class="card"><h2>🔔 Avisos da festa</h2>${inner}</div>`:'';
+}
+function renderPushBox(){
+  const box=$('pushBox'); if(!box) return;
+  const phone=document.body.dataset.device==='phone';
+  const inner=pushCardInner();
+  box.innerHTML=inner?`<b>🔔 Avisos da festa</b>${inner}`:'';
+  box.classList.toggle('hidden',!(phone&&inner));
+}
+const urlB64ToUint8=(s)=>{
+  const pad='='.repeat((4-s.length%4)%4);
+  const raw=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+};
+async function enableNotifications(){
+  try{
+    if(!pushSupported()){ msg('Este aparelho/navegador não suporta notificações aqui.','warn'); return; }
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted'){ pushState=permission==='denied'?'denied':'default'; renderPushBox(); refresh();
+      msg('Sem permissão, sem notificação — você pode ativar depois nas configurações.','warn'); return; }
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      const {publicKey}=await api('/api/push/public-key');
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(publicKey)});
+    }
+    const token=view==='host'?hostToken:partToken;
+    const r=await post('/api/push/subscribe',{subscription:sub.toJSON()},token||undefined);
+    pushState='subscribed'; renderPushBox(); refresh();
+    msg(r.welcomeSent?'🔔 Pronto! A notificação de boas-vindas já está a caminho deste celular.'
+      :'🔔 Notificações ativadas neste aparelho!');
+  }catch(e){ msg('Não consegui ativar: '+e.message,'err'); }
+}
+async function sendBroadcast(){
+  const title=$('pushTitle').value.trim(), body=$('pushBody').value.trim();
+  if(!body){ msg('Escreva o texto do aviso primeiro.','warn'); return; }
+  if(!confirm(`Enviar este aviso para todos os aparelhos inscritos?\n\n${title||'Delfesta 🎉'}\n${body}`)) return;
+  try{
+    const r=await post('/api/host/push-broadcast',{title,body},hostToken);
+    msg(`📣 Aviso enviado para ${r.sent} aparelho(s)${r.removed?` · ${r.removed} inscrição(ões) morta(s) removida(s)`:''}.`);
+    refresh();
+  }catch(e){ msg(e.message,'err'); }
+}
+refreshPushState();
+
 applyDevice();
 renderInstall();
+renderPushBox();
 
 (function init(){
   const code=new URLSearchParams(location.search).get('code');

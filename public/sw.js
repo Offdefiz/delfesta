@@ -2,7 +2,7 @@
 // Regra de ouro: NUNCA cachear /api/ (estado da festa é sempre ao vivo).
 // Só a casca estática entra em cache, com rede primeiro: a versão nova
 // chega na hora e o cache é só plano B sem conexão.
-const CACHE = 'delfesta-shell-v1';
+const CACHE = 'delfesta-shell-v2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
   '/apple-touch-icon.png', '/favicon-32.png'];
@@ -33,5 +33,32 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() => caches.match(e.request))
+  );
+});
+
+/* ---------- notificações push ---------- */
+self.addEventListener('push', (e) => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; } catch { data = { body: e.data && e.data.text() }; }
+  const title = data.title || 'Delfesta 🎉';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: data.body || 'Tem novidade na festa!',
+    icon: '/icon-192.png',
+    badge: '/favicon-32.png',
+    tag: 'delfesta-aviso',
+    data: { url: data.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) { client.navigate(url).catch(() => {}); return client.focus(); }
+      }
+      return clients.openWindow(url);
+    })
   );
 });

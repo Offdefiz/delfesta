@@ -3,13 +3,16 @@
   "version": "1.0.0",
   "description": "Delfesta — app de festa da família: anfitrião, participantes e telão, com times, missões secretas, impostor, votações e jogos de celular.",
   "private": true,
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node test/smoke.js"
   },
   "dependencies": {
     "express": "^4.19.2",
-    "pg": "^8.12.0"
+    "pg": "^8.12.0",
+    "web-push": "^4.0.0"
   }
 }

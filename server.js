@@ -25,6 +25,10 @@ function emptyState() {
     truths: [], // duas verdades e uma mentira
     bugiganga: { gifts: [], order: { adultos: [], criancas: [] }, turn: { adultos: 0, criancas: 0 }, started: false },
     feed: [], // eventos públicos para o telão
+    // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
+    // (só a contagem, e só para o anfitrião). Persiste junto do estado
+    // (Supabase), então a chave não troca a cada restart/deploy.
+    push: { vapid: null, subscriptions: [] }, // subs: { endpoint, keys, personId, role, at }
   };
 }
 let state = emptyState();
@@ -238,6 +242,7 @@ function publicState(role, personId) {
   if (role === 'host') {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
     out.pendingPoints = s.pendingPoints;
+    out.pushSubscribers = (s.push?.subscriptions || []).length; // só a contagem
   }
   if (me) {
     const mission = s.missions.find((m) => m.personId === me.id);
@@ -281,6 +286,135 @@ function requireParticipant(req, res) {
   }
   return a;
 }
+
+// ---------- notificações push (Web Push / VAPID) ----------
+// Chaves: variáveis de ambiente têm prioridade; senão, geradas uma única
+// vez e guardadas no estado privado persistido (Supabase). Se a chave
+// trocasse, todas as inscrições antigas morreriam — por isso persistência.
+const webpush = require('web-push');
+function ensurePush() {
+  if (!state.push || typeof state.push !== 'object') state.push = { vapid: null, subscriptions: [] };
+  if (!Array.isArray(state.push.subscriptions)) state.push.subscriptions = [];
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    state.push.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  } else if (!state.push.vapid) {
+    state.push.vapid = webpush.generateVAPIDKeys();
+    save();
+    console.log('Chaves VAPID geradas e persistidas no estado privado.');
+  }
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || 'https://delfesta.onrender.com/',
+    state.push.vapid.publicKey,
+    state.push.vapid.privateKey
+  );
+}
+// Envio isolado para teste: com PUSH_MOCK_FILE definido, grava o que
+// enviaria num arquivo em vez de falar com o serviço de push real.
+// Endpoint contendo "gone" simula inscrição morta (410) no mock.
+const pushMockSeen = new Map();
+async function sendPush(sub, payload) {
+  if (process.env.PUSH_MOCK_FILE) {
+    // "gone" no endpoint: primeira entrega ok, depois 410 (inscrição morta).
+    const seen = (pushMockSeen.get(sub.endpoint) || 0) + 1;
+    pushMockSeen.set(sub.endpoint, seen);
+    if (String(sub.endpoint).includes('gone') && seen > 1) {
+      const err = new Error('Gone'); err.statusCode = 410; throw err;
+    }
+    fs.appendFileSync(process.env.PUSH_MOCK_FILE,
+      JSON.stringify({ endpoint: sub.endpoint, payload }) + '\n');
+    return { statusCode: 201 };
+  }
+  return webpush.sendNotification(
+    { endpoint: sub.endpoint, keys: sub.keys },
+    JSON.stringify(payload),
+    { TTL: 3600, urgency: 'high' }
+  );
+}
+async function pushToAll(payload) {
+  ensurePush();
+  let sent = 0, failed = 0;
+  const dead = [];
+  for (const sub of state.push.subscriptions) {
+    try { await sendPush(sub, payload); sent += 1; }
+    catch (e) {
+      failed += 1;
+      if (e.statusCode === 404 || e.statusCode === 410) dead.push(sub.endpoint);
+    }
+  }
+  if (dead.length) {
+    state.push.subscriptions = state.push.subscriptions.filter((s) => !dead.includes(s.endpoint));
+    save();
+  }
+  return { sent, failed, removed: dead.length, total: state.push.subscriptions.length };
+}
+
+app.get('/api/push/public-key', (req, res) => {
+  ensurePush();
+  res.json({ publicKey: state.push.vapid.publicKey });
+});
+
+app.post('/api/push/subscribe', async (req, res) => {
+  ensurePush();
+  const sub = (req.body || {}).subscription || {};
+  const endpoint = String(sub.endpoint || '');
+  const keys = sub.keys || {};
+  let url;
+  try { url = new URL(endpoint); } catch { url = null; }
+  if (!url || url.protocol !== 'https:' || endpoint.length > 1024 ||
+      typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string' ||
+      keys.p256dh.length > 256 || keys.auth.length > 128) {
+    return res.status(400).json({ error: 'Inscrição de notificação inválida.' });
+  }
+  const a = auth(req);
+  const personId = a && a.role === 'participant' ? a.personId : null;
+  const existing = state.push.subscriptions.find((s) => s.endpoint === endpoint);
+  if (existing) {
+    if (personId) existing.personId = personId;
+    save();
+    return res.json({ ok: true, already: true });
+  }
+  const record = {
+    endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth },
+    personId, role: a ? a.role : 'guest', at: Date.now(),
+  };
+  state.push.subscriptions.push(record);
+  save();
+  // Boas-vindas na hora: a prova de que funcionou, logo após instalar/ativar.
+  let welcomeSent = false;
+  try {
+    await sendPush(record, {
+      title: 'Você entrou pro Delfesta 🎉',
+      body: 'Pronto! Os avisos da festa chegam por aqui. Até o dia 25!',
+      url: '/',
+    });
+    welcomeSent = true;
+  } catch (e) {
+    if (e.statusCode === 404 || e.statusCode === 410) {
+      state.push.subscriptions = state.push.subscriptions.filter((s) => s.endpoint !== endpoint);
+      save();
+    }
+    console.error('Push de boas-vindas falhou:', e.statusCode || e.message);
+  }
+  res.json({ ok: true, welcomeSent });
+});
+
+app.post('/api/push/unsubscribe', (req, res) => {
+  ensurePush();
+  const endpoint = String((req.body || {}).endpoint || '');
+  state.push.subscriptions = state.push.subscriptions.filter((s) => s.endpoint !== endpoint);
+  save();
+  res.json({ ok: true });
+});
+
+// Broadcast: só o anfitrião dispara aviso para todos os inscritos.
+app.post('/api/host/push-broadcast', async (req, res) => {
+  if (!requireHost(req, res)) return;
+  const title = String((req.body || {}).title || 'Delfesta 🎉').slice(0, 80);
+  const body = String((req.body || {}).body || '').trim().slice(0, 240);
+  if (!body) return res.status(400).json({ error: 'Escreva o texto do aviso.' });
+  const result = await pushToAll({ title, body, url: '/' });
+  res.json({ ok: true, ...result });
+});
 
 // rate limit simples de login do anfitrião (por IP + trava global)
 const loginAttempts = new Map();
@@ -599,7 +733,9 @@ app.post('/api/host/action', (req, res) => {
     }
     case 'resetParty': {
       const party = state.party;
+      const push = state.push; // inscrições e chaves VAPID sobrevivem à nova festa
       state = emptyState();
+      state.push = push;
       state.party = { ...party, code: digits(6), phase: 'preparacao' };
       feed('Nova festa, novo código. Bora! 🎉');
       return done({ partyCode: state.party.code });
@@ -683,5 +819,6 @@ app.use((req, res) => {
 });
 
 load().then(() => {
+  ensurePush();
   app.listen(PORT, '0.0.0.0', () => console.log(`Delfesta rodando em http://0.0.0.0:${PORT}`));
 });

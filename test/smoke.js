@@ -10,6 +10,7 @@ const path = require('path');
 const PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
 const dataFile = path.join(os.tmpdir(), `delfesta-test-${Date.now()}.json`);
+const pushMockFile = path.join(os.tmpdir(), `delfesta-push-${Date.now()}.jsonl`);
 let passed = 0, failed = 0;
 function check(name, cond, extra = '') {
   if (cond) { passed++; console.log('  ✅', name); }
@@ -28,7 +29,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const server = spawn('node', ['server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, SESSION_SECRET: 'test-secret', DATABASE_URL: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, SESSION_SECRET: 'test-secret', DATABASE_URL: '', PUSH_MOCK_FILE: pushMockFile },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   try {
@@ -180,6 +181,43 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const after = (await req('GET', '/api/state')).data.teams.reduce((a, t) => a + t.points, 0);
     check('quiz pontua quem acertou', after === before + 5, `${before} -> ${after}`);
 
+    // notificações push: inscrição, boas-vindas, broadcast só do anfitrião
+    r = await req('GET', '/api/push/public-key');
+    check('push: chave pública VAPID servida', r.status === 200 && typeof r.data.publicKey === 'string' && r.data.publicKey.length > 50);
+    const fakeSub = (name) => ({
+      endpoint: `https://push.exemplo.test/${name}`,
+      keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) },
+    });
+    r = await req('POST', '/api/push/subscribe', { subscription: { endpoint: 'http://inseguro.test/x', keys: {} } });
+    check('push: inscrição inválida recusada', r.status === 400);
+    r = await req('POST', '/api/push/subscribe', { subscription: fakeSub('ana') }, ana);
+    check('push: participante inscreve e boas-vindas é disparada', r.status === 200 && r.data.welcomeSent === true, JSON.stringify(r.data));
+    const mockLines = () => fs.existsSync(pushMockFile)
+      ? fs.readFileSync(pushMockFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+    check('push: boas-vindas "Você entrou pro Delfesta" enviada ao aparelho',
+      mockLines().some((m) => m.endpoint.endsWith('/ana') && /Você entrou pro Delfesta/.test(m.payload.title)));
+    r = await req('POST', '/api/push/subscribe', { subscription: fakeSub('ana') }, ana);
+    check('push: reinscrição do mesmo aparelho não duplica nem repete boas-vindas',
+      r.status === 200 && r.data.already === true &&
+      mockLines().filter((m) => /Você entrou/.test(m.payload.title)).length === 1);
+    await req('POST', '/api/push/subscribe', { subscription: fakeSub('gone-beto') }, beto);
+    r = await req('GET', '/api/state', null, host);
+    check('push: anfitrião vê contagem de inscritos (2)', r.data.pushSubscribers === 2, 'n=' + r.data.pushSubscribers);
+    const telaoPush = JSON.stringify((await req('GET', '/api/state')).data);
+    const betoPush = JSON.stringify((await req('GET', '/api/state', null, beto)).data);
+    check('push: endpoint/chaves NÃO vazam para telão nem participante',
+      !telaoPush.includes('push.exemplo') && !betoPush.includes('push.exemplo') &&
+      !telaoPush.includes('privateKey') && !betoPush.includes('pushSubscribers'));
+    r = await req('POST', '/api/host/push-broadcast', { title: 'Delfesta', body: 'A votação abriu!' }, ana);
+    check('push: participante NÃO dispara broadcast', r.status === 401);
+    r = await req('POST', '/api/host/push-broadcast', { title: 'Delfesta 🎉', body: 'A votação abriu!' }, host);
+    check('push: broadcast do anfitrião envia e limpa inscrição morta (410)',
+      r.status === 200 && r.data.sent === 1 && r.data.removed === 1, JSON.stringify(r.data));
+    check('push: broadcast chegou ao aparelho vivo',
+      mockLines().some((m) => m.endpoint.endsWith('/ana') && /votação abriu/.test(m.payload.body)));
+    r = await req('GET', '/api/state', null, host);
+    check('push: contagem cai após limpeza (1)', r.data.pushSubscribers === 1);
+
     // persistência em arquivo JSON
     await sleep(400);
     check('estado persistido em arquivo JSON', fs.existsSync(dataFile) && JSON.parse(fs.readFileSync(dataFile, 'utf8')).party.name === 'Natal Teste');
@@ -206,12 +244,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const sw = await (await fetch(BASE + '/sw.js')).text();
     check('service worker servido e nunca cacheia /api/',
       sw.includes("startsWith('/api/')") && sw.includes('delfesta-shell'));
+    check('service worker exibe push e abre o app no clique',
+      sw.includes("addEventListener('push'") && sw.includes('showNotification') &&
+      sw.includes("addEventListener('notificationclick'"));
+    check('frontend tem ativar notificações + broadcast do anfitrião',
+      home.includes('Ativar notificações') && home.includes('enableNotifications') &&
+      home.includes('push-broadcast') && home.includes('Adicionar à Tela de Início'));
     check('botão de instalar (Android) e instrução iPhone no frontend',
       home.includes('beforeinstallprompt') && home.includes('Instalar o Delfesta') &&
       home.includes('Adicionar à Tela de Início') && home.includes('isStandalone'));
+
+    // keep-alive: só na janela da festa (25/12 16h–03h SP = 19h–06h UTC), só 2026
+    const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'keep-alive-natal.yml'), 'utf8');
+    check('workflow keep-alive só no dia 25 (cron UTC + trava de ano + manual)',
+      wf.includes("cron: '3,13,23,33,43,53 19-23 25 12 *'") &&
+      wf.includes("cron: '3,13,23,33,43,53 0-5 26 12 *'") &&
+      wf.includes('workflow_dispatch') && wf.includes('2026') &&
+      wf.includes('https://delfesta.onrender.com/healthz') &&
+      !/cron: '\*\/10 \* \* \* \*'/.test(wf));
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}
+    try { fs.unlinkSync(pushMockFile); } catch {}
   }
   console.log(`\n${passed} passaram, ${failed} falharam`);
   process.exit(failed ? 1 : 0);
