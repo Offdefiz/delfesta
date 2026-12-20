@@ -118,10 +118,13 @@ const shuffle = (a) => {
 function hashPin(pin, salt) {
   return crypto.scryptSync(String(pin), salt, 32).toString('hex');
 }
-function feed(text) {
-  state.feed.unshift({ id: id(), text, at: Date.now() });
+// audience 'host' = só o anfitrião vê (ex.: missão secreta). O filtro de
+// verdade acontece em publicState, na API — não é só esconder no CSS.
+function feed(text, audience = 'public') {
+  state.feed.unshift({ id: id(), text, at: Date.now(), audience });
   state.feed = state.feed.slice(0, 30);
 }
+const SECRET_RE = /miss[aã]o secreta/i;
 const personById = (pid) => state.people.find((p) => p.id === pid);
 const teamById = (tid) => state.teams.find((t) => t.id === tid);
 
@@ -154,7 +157,7 @@ const GAME_NAMES = {
   bingo: 'Bingo da Família', reacao: 'Reação Relâmpago', caca_foto: 'Caça-Foto',
 };
 
-function awardPoints(person, points, reason, origin) {
+function awardPoints(person, points, reason, origin, opts = {}) {
   // Correção da armadilha nº 2: sem time, o ponto NÃO some em silêncio.
   if (!person.teamId || !teamById(person.teamId)) {
     const pending = { id: id(), personId: person.id, personName: person.name, points, reason, origin, at: Date.now() };
@@ -164,7 +167,14 @@ function awardPoints(person, points, reason, origin) {
   const team = teamById(person.teamId);
   team.points += points;
   state.scoreEntries.unshift({ id: id(), teamId: team.id, personId: person.id, value: points, reason, origin, at: Date.now() });
-  feed(`${person.name} fez ${points} ponto(s) para ${team.name} — ${reason}`);
+  if (opts.secret) {
+    // Missão secreta: motivo completo só para o anfitrião; no telão e para
+    // participantes entra só a contagem, com texto neutro.
+    feed(`${person.name} fez ${points} ponto(s) para ${team.name} — ${reason}`, 'host');
+    feed(`${person.name} fez ${points} ponto(s) para ${team.name} — conquista da festa 🎉`);
+  } else {
+    feed(`${person.name} fez ${points} ponto(s) para ${team.name} — ${reason}`);
+  }
   return { pending: false, team: team.name };
 }
 
@@ -179,8 +189,13 @@ function publicState(role, personId) {
       ...(role === 'host' ? { personalCode: p.personalCode, preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
     })),
     teams: s.teams,
-    scoreEntries: s.scoreEntries.slice(0, 30),
-    feed: s.feed,
+    // Motivo de missão secreta nunca sai para telão/participante (inclusive
+    // registros antigos já persistidos): vira texto neutro, contagem intacta.
+    scoreEntries: s.scoreEntries.slice(0, 30).map((e) =>
+      role === 'host' || !SECRET_RE.test(e.reason || '') ? e : { ...e, reason: 'Conquista da festa' }),
+    // Feed: evento 'host' e qualquer texto legado de missão secreta só
+    // aparecem para o anfitrião autenticado.
+    feed: s.feed.filter((f) => role === 'host' || (f.audience !== 'host' && !SECRET_RE.test(f.text || ''))),
     polls: s.polls.map((poll) => ({
       id: poll.id, question: poll.question, options: poll.options, status: poll.status,
       counts: poll.options.map((o) => Object.values(poll.votes).filter((v) => v === o.id).length),
@@ -410,7 +425,7 @@ app.post('/api/host/action', (req, res) => {
       const person = personById(pending.personId);
       if (!person || !person.teamId) return fail('A pessoa ainda não tem time. Sorteie/atribua os times antes de aplicar.');
       state.pendingPoints = state.pendingPoints.filter((x) => x.id !== pending.id);
-      const r = awardPoints(person, pending.points, pending.reason, pending.origin);
+      const r = awardPoints(person, pending.points, pending.reason, pending.origin, { secret: SECRET_RE.test(pending.reason || '') });
       return done(r);
     }
     case 'discardPendingPoints': {
@@ -444,7 +459,7 @@ app.post('/api/host/action', (req, res) => {
       if (person) {
         person.missionDone = true;
         const points = Math.trunc(Number(p.points ?? 10));
-        if (points) return done(awardPoints(person, points, 'Missão secreta cumprida', 'anfitriao'));
+        if (points) return done(awardPoints(person, points, 'Missão secreta cumprida', 'anfitriao', { secret: true }));
       }
       return done();
     }
@@ -646,7 +661,8 @@ app.post('/api/participant/action', (req, res) => {
     case 'missionDone': {
       const mission = state.missions.find((m) => m.personId === me.id);
       if (!mission) return fail('Você não tem missão (ainda).');
-      feed(`🕶️ ${me.name} diz que cumpriu a missão secreta. Anfitrião, confirma aí!`);
+      // Só o anfitrião vê: ninguém mais pode saber que missão secreta existe.
+      feed(`🕶️ ${me.name} diz que cumpriu a missão secreta. Anfitrião, confirma aí!`, 'host');
       return done({ message: 'Avisado! O anfitrião confirma e lança os pontos.' });
     }
     default:

@@ -104,6 +104,37 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const telao = (await req('GET', '/api/state')).data;
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
+    // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
+    r = await req('POST', '/api/participant/action', { action: 'missionDone' }, ana);
+    check('participante avisa missão cumprida', r.status === 200);
+    const hostFeed = (await req('GET', '/api/state', null, host)).data.feed;
+    check('anfitrião VÊ o aviso de missão cumprida',
+      hostFeed.some((f) => /Ana diz que cumpriu a missão secreta/.test(f.text)));
+    const telaoFeed = (await req('GET', '/api/state')).data;
+    const betoFeed = (await req('GET', '/api/state', null, beto)).data;
+    check('telão NÃO vê aviso de missão secreta',
+      !/missão secreta/i.test(JSON.stringify(telaoFeed.feed)));
+    check('participante NÃO vê aviso de missão alheia',
+      !/diz que cumpriu/.test(JSON.stringify(betoFeed.feed)) &&
+      !/missão secreta/i.test(JSON.stringify(betoFeed.scoreEntries)));
+
+    // pontos da missão: contagem pública, motivo neutralizado fora do anfitrião
+    const anaMission = (await req('GET', '/api/state', null, host)).data.missions.find((m) => m.personName === 'Ana');
+    const totalBeforeMission = (await req('GET', '/api/state')).data.teams.reduce((a, t) => a + t.points, 0);
+    r = await req('POST', '/api/host/action', { action: 'markMissionDone', missionId: anaMission.id, points: 10 }, host);
+    check('anfitrião confirma missão e lança pontos', r.status === 200);
+    const telaoAfter = (await req('GET', '/api/state')).data;
+    const totalAfterMission = telaoAfter.teams.reduce((a, t) => a + t.points, 0);
+    check('pontos da missão entram na contagem do telão', totalAfterMission === totalBeforeMission + 10,
+      `${totalBeforeMission} -> ${totalAfterMission}`);
+    check('telão NÃO vê motivo "missão secreta" (feed nem placar)',
+      !/missão secreta/i.test(JSON.stringify(telaoAfter.feed)) &&
+      !/missão secreta/i.test(JSON.stringify(telaoAfter.scoreEntries)));
+    const hostAfter = (await req('GET', '/api/state', null, host)).data;
+    check('anfitrião vê o motivo completo da missão',
+      /missão secreta/i.test(JSON.stringify(hostAfter.feed)) &&
+      /missão secreta/i.test(JSON.stringify(hostAfter.scoreEntries)));
+
     // votação
     r = await req('POST', '/api/host/action', { action: 'createPoll', question: 'Bugiganga mais inútil?', options: ['X', 'Y'] }, host);
     const pollId = r.data.pollId;
