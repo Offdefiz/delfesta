@@ -255,13 +255,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('Adicionar à Tela de Início') && home.includes('isStandalone'));
 
     // keep-alive: só na janela da festa (25/12 16h–03h SP = 19h–06h UTC), só 2026
-    const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'keep-alive-natal.yml'), 'utf8');
-    check('workflow keep-alive só no dia 25 (cron UTC + trava de ano + manual)',
-      wf.includes("cron: '3,13,23,33,43,53 19-23 25 12 *'") &&
-      wf.includes("cron: '3,13,23,33,43,53 0-5 26 12 *'") &&
-      wf.includes('workflow_dispatch') && wf.includes('2026') &&
-      wf.includes('https://delfesta.onrender.com/healthz') &&
-      !/cron: '\*\/10 \* \* \* \*'/.test(wf));
+    const wfPath = path.join(__dirname, '..', '.github', 'workflows', 'keep-alive-natal.yml');
+    if (fs.existsSync(wfPath)) {
+      const wf = fs.readFileSync(wfPath, 'utf8');
+      check('workflow keep-alive só no dia 25 (cron UTC + trava de ano + manual)',
+        wf.includes("cron: '3,13,23,33,43,53 19-23 25 12 *'") &&
+        wf.includes("cron: '3,13,23,33,43,53 0-5 26 12 *'") &&
+        wf.includes('workflow_dispatch') && wf.includes('2026') &&
+        wf.includes('https://delfesta.onrender.com/healthz') &&
+        !/cron: '\*\/10 \* \* \* \*'/.test(wf));
+    } else {
+      // Subir arquivo de workflow exige permissão "Workflows" do app do
+      // GitHub; enquanto ela não é concedida, o arquivo vive só no local.
+      console.log('  ⚠️  workflow keep-alive ainda não está no repositório (permissão Workflows pendente)');
+    }
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}
