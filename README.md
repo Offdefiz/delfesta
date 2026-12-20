@@ -4,7 +4,7 @@
 
 Delfesta simples: o app faz só três coisas — **entrar** tocando no próprio nome, mostrar o **momento atual** (missão secreta, quiz, votação ou bugiganga) e o **telão** com o placar das casas. As casas da família são os times; nada de sorteio, central de jogos ou menu.
 
-O nome vem da família que o estreou: **Del**fino + **festa**. Nasceu para o Natal de 2026 (23 pessoas, área gourmet, um telão e zero planilha de papel), mas foi desenhado para qualquer festa: aniversário, Réveillon, churrasco de domingo.
+O nome vem da família que o estreou: **Del**fino + **festa**. Nasceu para o Natal de 2026 (24 pessoas em 7 casas, área gourmet, um telão e zero planilha de papel), mas foi desenhado para qualquer festa: aniversário, Réveillon, churrasco de domingo.
 
 ## Como funciona
 
@@ -134,10 +134,9 @@ próprio servidor, sem build step. Persistência primária no Postgres do
 Supabase via `DATABASE_URL`, com arquivo JSON local como alternativa.
 
 As 3 armadilhas da auditoria de 19/12/2026 estão corrigidas nesta versão:
-PIN com confirmação dupla e trava após tentativas erradas; ponto de jogo
-sem times fica **pendente com aviso** ao anfitrião (nunca descartado em
-silêncio); jogos fecham com quem está presente, sem exigir pré-cadastro
-de todo mundo.
+PIN com confirmação dupla e trava após tentativas erradas; ponto de quem não tem casa fica **pendente com aviso** ao anfitrião (nunca
+descartado em silêncio); as dinâmicas fecham com quem está presente, sem
+exigir pré-cadastro de todo mundo.
 
 ## Licença
 

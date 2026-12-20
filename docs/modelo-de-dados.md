@@ -26,14 +26,11 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | `presente` | boolean | Entrou na festa / está ativo (jogos fecham com presentes, não com o cadastro) |
 | `missao_id` | string? | Missão secreta atribuída — **nunca** exposta a outros nem ao telão |
 
-## Time (team)
+## Casa (time)
 
-| Campo | Tipo | Notas |
-|---|---|---|
-| `id` | string | |
-| `nome` | string | Nome divertido sorteado/editável |
-| `cor` | string | Identidade visual no placar/telão |
-| `pontos` | inteiro | Soma dos lançamentos e dos jogos de celular validados |
+Não há entidade time separada: as **Casas 1–7 da lista oficial são os
+times**. O placar é `housePoints` (casa → pontos); ponto de pessoa soma
+para a casa dela e o anfitrião também pontua direto numa casa.
 
 ## Lançamento de pontos (score_entry)
 
@@ -67,14 +64,12 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | `estado` | enum | `aberta` · `fechada` · `revelada` |
 | `votos` | mapa pessoa→opção | Voto individual é segredo; telão mostra só contagem/resultado |
 
-## Jogo de celular (phone_game_session)
+## Momento coletivo (moment)
 
-| Campo | Tipo | Notas |
-|---|---|---|
-| `id` | string | |
-| `estado` | enum | `aguardando` · `jogando` · `encerrado` |
-| `participantes` | lista de pessoa_id | Só presentes ativos |
-| `resultado` | objeto | Pontos por time/pessoa, validados no servidor antes de virar `score_entry` |
+Um por vez: `quiz`, `poll` ou `bugiganga`. Abrir um fecha o outro; sem
+momento aberto, o celular do participante mostra só a missão secreta.
+Rodadas de quiz guardam `scored` para fechar duas vezes nunca pontuar
+duas vezes; missões guardam `claimed`/`done` pelo mesmo motivo.
 
 ## Amigo da Bugiganga (gift_exchange)
 
@@ -89,8 +84,11 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 
 | Dado | Anfitrião | Participante | Telão |
 |---|---|---|---|
-| Placar e times | ✅ | ✅ | ✅ |
+| Placar das casas | ✅ | ✅ | ✅ |
 | Própria missão | ✅ | ✅ (só a sua) | ❌ |
 | Missão alheia | ✅ | ❌ | ❌ |
 | Votos individuais | ✅ | ❌ | ❌ |
 | Código pessoal alheio | ✅ | ❌ | ❌ |
+
+| `stateVersion` | inteiro | Sobe a cada mutação persistida |
+| `processedOps` | mapa opId→resultado | Idempotência de reenvio/duplo toque (últimas 300 operações) |
