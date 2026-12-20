@@ -102,6 +102,7 @@
   body[data-device="tv"] label{color:#d8c9ae}
   .big{font-size:19px;padding:18px;width:100%;margin:8px 0;border-radius:16px;text-align:left;
     display:flex;align-items:center;gap:14px}
+  a.big{background:var(--paper2);color:var(--pine);font-weight:800;box-sizing:border-box}
   .big .ic{font-size:26px;flex:none}
   .big small{display:block;font-weight:600;font-size:14px;opacity:.85;margin-top:2px}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
@@ -259,6 +260,10 @@
           <div id="installAndroid" class="hidden">
             <p>Instale o aplicativo para abrir direto da tela inicial, sem procurar o link no meio da festa.</p>
             <button class="big" onclick="installApp()"><span class="ic">⬇️</span><span>Instalar o Delfesta<small>Instala o aplicativo neste celular</small></span></button>
+          </div>
+          <div id="installApk" class="hidden">
+            <p>Prefere o arquivo? Baixe o APK e instale direto. Como é fora da loja, o Android pode pedir para permitir a instalação (fonte desconhecida) e o Play Protect pode estranhar — é o Delfesta oficial da família, pode permitir.</p>
+            <a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none"><span class="ic">📦</span><span>Baixar APK (Android)<small>Arquivo delfesta.apk para instalar no Android</small></span></a>
           </div>
           <div id="installIos" class="hidden">
             <p>No iPhone são dois toques:</p>
@@ -836,14 +841,18 @@ let deferredInstall=null;
 const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
 const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isAndroid=()=>/android/i.test(navigator.userAgent);
 function renderInstall(){
   const box=$('installBox'); if(!box) return;
   const phone=document.body.dataset.device==='phone';
   const showAndroid=phone&&!isStandalone()&&!!deferredInstall;
+  /* APK baixável: só Android, fora do app já instalado. iPhone e telão não veem. */
+  const showApk=phone&&!isStandalone()&&isAndroid();
   const showIos=phone&&!isStandalone()&&isIos()&&!deferredInstall;
   $('installAndroid').classList.toggle('hidden',!showAndroid);
+  $('installApk').classList.toggle('hidden',!showApk);
   $('installIos').classList.toggle('hidden',!showIos);
-  box.classList.toggle('hidden',!(showAndroid||showIos));
+  box.classList.toggle('hidden',!(showAndroid||showApk||showIos));
 }
 window.addEventListener('beforeinstallprompt',(e)=>{
   e.preventDefault(); deferredInstall=e; renderInstall();

@@ -400,6 +400,31 @@ app.get(Object.keys(ICONS), (req, res) => {
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
+// APK Android assinado (com.delfesta.app) que abre este site em tela cheia.
+// O binário vai embutido em base64 em apk.js — mesmo truque dos ícones —
+// porque o push para o GitHub é por snapshot de texto, sem binários.
+// A chave de assinatura NÃO fica neste repositório.
+app.get('/delfesta.apk', (req, res) => {
+  let apk;
+  try { apk = require('./apk'); } catch { return res.status(404).json({ error: 'APK ainda não publicado.' }); }
+  res.type('application/vnd.android.package-archive')
+    .set('Content-Disposition', 'attachment; filename="delfesta.apk"')
+    .set('Cache-Control', 'public, max-age=3600')
+    .send(Buffer.from(apk, 'base64'));
+});
+// Digital Asset Links: prova que o APK com.delfesta.app é deste site,
+// para o TWA abrir em tela cheia, sem barra do navegador.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: 'com.delfesta.app',
+      sha256_cert_fingerprints: ['0B:A7:45:BB:07:6F:DE:B1:FE:B2:A4:83:76:34:8F:13:E5:DD:7F:06:B1:DB:0B:A8:30:58:26:07:28:E2:3B:CA'],
+    },
+  }]);
+});
+
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 

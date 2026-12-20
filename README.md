@@ -29,10 +29,11 @@ O Delfesta identifica como foi aberto — pela largura da tela, pelo tipo de pon
 
 A logotipo é simples e feita à mão: um **D** serifado de convite impresso, varal de bandeirinhas e costura tracejada em verde-pinheiro, terracota e papel creme — sem gradiente nem brilho. O wordmark **Del**festa. (Del de Delfino, festa em terracota, pingo no fim) aparece no topo e na tela de entrada, e o símbolo vira favicon e ícone do aplicativo.
 
-O Delfesta é instalável como aplicativo (PWA), sem loja e sem arquivo solto:
+O Delfesta é instalável como aplicativo (PWA), sem loja:
 
 - **Android (Chrome):** na tela de entrada aparece o botão **“Instalar o Delfesta”**, que dispara a instalação nativa e coloca o ícone na tela inicial.
-- **iPhone (Safari):** a tela mostra o caminho em dois toques — **Compartilhar → Adicionar à Tela de Início**.
+- **Android (APK):** quem preferir o arquivo baixa o **“Baixar APK (Android)”** na tela de entrada (ou direto em [`/delfesta.apk`](https://delfesta.onrender.com/delfesta.apk)) e instala o `delfesta.apk`. É um APK assinado (pacote `com.delfesta.app`, versão 1.0) que abre o mesmo Delfesta em tela cheia, com o mesmo ícone. As notificações push continuam pelo aplicativo instalado pelo botão “Instalar o Delfesta” (PWA); dentro do APK os avisos ao vivo aparecem na própria tela do momento atual. Como é fora da Play Store, o Android pode pedir para **permitir a instalação de fonte desconhecida** e o Play Protect pode estranhar — é esperado para APK fora da loja; permita só se o arquivo veio deste endereço oficial. A chave de assinatura não fica neste repositório; futuras versões do APK precisam ser assinadas com a mesma chave para atualizar por cima.
+- **iPhone (Safari):** a tela mostra o caminho em dois toques — **Compartilhar → Adicionar à Tela de Início**. iPhone não usa APK.
 - Quem já instalou não vê o convite de novo, e o telão na TV nunca é poluído com ele. O service worker guarda só a casca visual; o estado da festa é sempre buscado ao vivo, nunca de cache.
 
 ## Notificações no celular
