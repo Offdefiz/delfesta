@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: delfesta
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Opcional, mas recomendado: Postgres gratuito (Neon/Supabase) para o
+      # estado da festa sobreviver a reinícios. Cole a connection string aqui
+      # no painel do Render (Environment > DATABASE_URL).
+      - key: DATABASE_URL
+        sync: false

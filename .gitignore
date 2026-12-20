@@ -1,0 +1,32 @@
+# Dependências e builds
+node_modules/
+dist/
+build/
+.next/
+out/
+
+# Ambiente e segredos — nunca subir
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Bancos locais e estado da festa
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+data/
+
+# Logs e temporários
+*.log
+tmp/
+.cache/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

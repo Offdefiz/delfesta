@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delfesta 🎉</title>
+<style>
+  :root{--bg:#1d1029;--card:#2b1a3e;--card2:#37234f;--text:#fdf6ec;--muted:#cbb8e6;--accent:#ffb703;--accent2:#fb8500;--ok:#2a9d8f;--bad:#e63946}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);position:sticky;top:0;z-index:5}
+  header b{font-size:22px} main{max-width:860px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border-radius:14px;padding:16px;margin:12px 0}
+  h2{margin:4px 0 10px} h3{margin:14px 0 8px;color:var(--accent)}
+  button{background:var(--accent);color:#241300;border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:16px;cursor:pointer;margin:4px 4px 4px 0}
+  button.secondary{background:var(--card2);color:var(--text)} button.danger{background:var(--bad);color:#fff}
+  button:disabled{opacity:.45;cursor:default}
+  input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #553a75;background:#1a0f28;color:var(--text);font-size:16px;margin:4px 0 10px}
+  label{font-size:14px;color:var(--muted)}
+  .big{font-size:20px;padding:18px;width:100%;margin:8px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+  .muted{color:var(--muted);font-size:14px}.warn{background:#5a3a00;border:1px solid var(--accent);padding:10px;border-radius:10px;margin:8px 0}
+  .err{background:#5a1220;border:1px solid var(--bad);padding:10px;border-radius:10px;margin:8px 0}
+  .okmsg{background:#0d3d36;border:1px solid var(--ok);padding:10px;border-radius:10px;margin:8px 0}
+  .team{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;margin:8px 0;background:var(--card2);border-left:10px solid #888}
+  .team .pts{font-size:30px;font-weight:800}
+  .pill{display:inline-block;background:var(--card2);border-radius:999px;padding:4px 10px;margin:2px;font-size:14px}
+  .code{font-size:40px;font-weight:800;letter-spacing:6px;text-align:center;color:var(--accent)}
+  .feed div{padding:6px 0;border-bottom:1px solid #453060}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .gamebtn{background:var(--card2);color:var(--text);text-align:left;padding:16px;border-radius:14px}
+  .gamebtn b{display:block;font-size:17px;margin-bottom:4px}.gamebtn span{color:var(--muted);font-size:13px;font-weight:400}
+  .bingo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .bingo button{background:var(--card2);color:var(--text);min-height:84px;font-size:14px}
+  .bingo button.on{background:var(--ok);color:#fff}
+  #telao .team .pts{font-size:64px}#telao .team{font-size:34px;padding:22px}
+  #telao h1{font-size:52px;text-align:center;margin:10px 0}
+  .hidden{display:none!important}
+  .bar{height:18px;background:#1a0f28;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+  .option{width:100%;text-align:left;background:var(--card2);color:var(--text)}
+  .option.sel{outline:3px solid var(--accent)}
+  img.photo{max-width:100%;border-radius:10px;margin:6px 0}
+</style>
+</head>
+<body>
+<header><b>🎉 Delfesta</b><span id="partyName" class="muted"></span>
+  <button class="secondary" onclick="goHome()">Início</button></header>
+<main>
+  <div id="msg"></div>
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="card">
+      <h2>Quem é você na festa?</h2>
+      <button class="big" onclick="show('hostAuth')">👑 Anfitrião — eu conduzo a festa</button>
+      <button class="big secondary" onclick="show('join')">📱 Participante — entrar na festa</button>
+      <button class="big secondary" onclick="show('telao')">📺 Telão — placar na TV</button>
+      <p class="muted">Anfitrião entra com PIN. Participante entra com o código da festa que o anfitrião mostrar. Telão não precisa de login.</p>
+    </div>
+  </section>
+
+  <!-- HOST AUTH -->
+  <section id="hostAuth" class="hidden">
+    <div class="card" id="setupBox">
+      <h2>Criar a festa</h2>
+      <label>Nome da festa</label><input id="setupName" placeholder="Natal da família Delfino 2026">
+      <label>Crie seu PIN de anfitrião (4 a 8 dígitos)</label>
+      <input id="setupPin" type="password" inputmode="numeric" autocomplete="new-password">
+      <label>Repita o PIN para confirmar</label>
+      <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password">
+      <button class="big" onclick="hostSetup()">Criar festa</button>
+      <p class="muted">Guarde esse PIN: é ele que comanda a festa. A confirmação dupla evita criar com PIN errado e ficar trancado para fora.</p>
+    </div>
+    <div class="card" id="loginBox">
+      <h2>Anfitrião — entrar</h2>
+      <label>Seu PIN</label>
+      <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password">
+      <button class="big" onclick="hostLogin()">Entrar</button>
+    </div>
+  </section>
+
+  <!-- HOST PANEL -->
+  <section id="host" class="hidden"></section>
+
+  <!-- JOIN -->
+  <section id="join" class="hidden">
+    <div class="card">
+      <h2>Entrar na festa</h2>
+      <label>Código da festa (o anfitrião mostra)</label>
+      <input id="joinCode" inputmode="numeric" placeholder="6 dígitos">
+      <label>Seu nome</label><input id="joinName" placeholder="Como você aparece no placar">
+      <label>Você é</label>
+      <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
+      <label>Código pessoal de 4 dígitos (só se você já entrou ou foi pré-cadastrado)</label>
+      <input id="joinPersonal" inputmode="numeric" placeholder="Deixe vazio na primeira vez">
+      <button class="big" onclick="joinParty()">Entrar 🎉</button>
+    </div>
+  </section>
+
+  <!-- PARTICIPANT -->
+  <section id="participant" class="hidden"></section>
+
+  <!-- TELÃO -->
+  <section id="telao" class="hidden"></section>
+</main>
+
+<script>
+let view='home', hostToken=localStorage.getItem('delfesta_host')||'', partToken=localStorage.getItem('delfesta_part')||'';
+let S=null, gameState={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
+function show(v){ view=v; ['home','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); refresh(); }
+function goHome(){ show('home'); }
+async function api(path,opts={},token){
+  const r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...opts});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||('Erro '+r.status));
+  return data;
+}
+const post=(path,body,token)=>api(path,{method:'POST',body:JSON.stringify(body)},token);
+
+async function refresh(){
+  try{
+    const token = view==='host'?hostToken : view==='participant'?partToken : '';
+    S=await api('/api/state',{},token||undefined);
+    $('partyName').textContent=S.party?S.party.name:'';
+    if(view==='host') renderHost();
+    if(view==='participant') renderParticipant();
+    if(view==='telao') renderTelao();
+    if(view==='hostAuth'){
+      const st=await api('/api/status');
+      $('setupBox').classList.toggle('hidden',st.partyExists);
+      $('loginBox').classList.toggle('hidden',!st.partyExists);
+    }
+  }catch(e){ /* polling silencioso */ }
+}
+setInterval(refresh,2500);
+
+/* ---------- autenticação ---------- */
+async function hostSetup(){
+  try{
+    const r=await post('/api/host/setup',{partyName:$('setupName').value,pin:$('setupPin').value,pinConfirm:$('setupPin2').value});
+    hostToken=r.token; localStorage.setItem('delfesta_host',hostToken);
+    msg('Festa criada! Código da festa: '+r.partyCode); show('host');
+  }catch(e){ msg(e.message,'err'); }
+}
+async function hostLogin(){
+  try{
+    const r=await post('/api/host/login',{pin:$('loginPin').value});
+    hostToken=r.token; localStorage.setItem('delfesta_host',hostToken); show('host');
+  }catch(e){ msg(e.message,'err'); }
+}
+async function joinParty(){
+  try{
+    const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value,personalCode:$('joinPersonal').value});
+    partToken=r.token; localStorage.setItem('delfesta_part',partToken);
+    msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
+    show('participant');
+  }catch(e){ msg(e.message,'err'); }
+}
+async function hostAction(action,payload={}){
+  try{ const r=await post('/api/host/action',{action,...payload},hostToken);
+    if(r.warning) msg(r.warning,'warn'); else msg('Feito!'); refresh(); return r;
+  }catch(e){ msg(e.message,'err'); }
+}
+async function partAction(action,payload={}){
+  try{ const r=await post('/api/participant/action',{action,...payload},partToken);
+    if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message); else msg('Feito!');
+    refresh(); return r;
+  }catch(e){ msg(e.message,'err'); }
+}
+
+/* ---------- peças comuns ---------- */
+function teamsHtml(big=false){
+  if(!S.teams.length) return '<p class="muted">Times ainda não sorteados.</p>';
+  return [...S.teams].sort((a,b)=>b.points-a.points).map(t=>{
+    const members=S.people.filter(p=>p.teamId===t.id).map(p=>esc(p.name)).join(', ');
+    return `<div class="team" style="border-left-color:${t.color}"><div><b>${esc(t.name)}</b><div class="muted">${members||'sem membros ainda'}</div></div><div class="pts">${t.points}</div></div>`;
+  }).join('');
+}
+function feedHtml(){ return '<div class="feed">'+(S.feed.map(f=>`<div>${esc(f.text)}</div>`).join('')||'<div class="muted">Nada ainda.</div>')+'</div>'; }
+function pollsHtml(interactive){
+  return S.polls.map(poll=>{
+    const max=Math.max(1,...poll.counts);
+    const opts=poll.options.map((o,i)=> interactive && poll.status==='open'
+      ? `<button class="option ${poll.myVote===o.id?'sel':''}" onclick="partAction('vote',{pollId:'${poll.id}',optionId:'${o.id}'})">${esc(o.label)} — ${poll.counts[i]} voto(s)</button>`
+      : `<div style="margin:6px 0">${esc(o.label)} — ${poll.counts[i]}<div class="bar"><i style="width:${poll.counts[i]/max*100}%"></i></div></div>`).join('');
+    return `<div class="card"><h3>🗳️ ${esc(poll.question)}</h3><p class="muted">${poll.status==='open'?'Votação aberta':poll.status==='revealed'?'Resultado revelado':'Fechada'} · ${poll.totalVotes} voto(s)</p>${opts}</div>`;
+  }).join('');
+}
+function bugigangaHtml(){
+  const b=S.bugiganga; if(!b.gifts.length) return '<p class="muted">Nenhum presente cadastrado ainda (teto de R$ 20, crianças em pool separado).</p>';
+  const name=id=>{const p=S.people.find(x=>x.id===id);return p?esc(p.name):'?';};
+  return ['adultos','criancas'].map(pool=>{
+    const gifts=b.gifts.filter(g=>g.pool===pool); if(!gifts.length) return '';
+    const turnPerson=b.order[pool][b.turn[pool]];
+    return `<h3>${pool==='adultos'?'🎁 Adultos':'🧸 Crianças'}</h3>`+
+      (b.started?`<p class="muted">Vez de: <b>${turnPerson?name(turnPerson):'fim da fila'}</b></p>`:'')+
+      gifts.map(g=>`<div class="team"><div>${g.opened?esc(g.description):'🎁 Presente fechado'}<div class="muted">trouxe: ${name(g.broughtBy)}${g.ownerId?' · dono atual: '+name(g.ownerId):''} · roubos: ${g.steals}/2${g.steals>=2?' (travado)':''}</div></div></div>`).join('');
+  }).join('');
+}
+
+/* ---------- anfitrião ---------- */
+function renderHost(){
+  if(!S.party){ $('host').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'hostAuth\')">Entrar de novo</button></div>'; return; }
+  const peopleOptions=S.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const teamOptions=S.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  $('host').innerHTML=`
+  <div class="card"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
+    <p class="muted">Mostre esse código para os convidados entrarem pelo celular. Fase atual: <b>${esc(S.party.phase)}</b></p>
+    <div class="row">
+      <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
+      <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})">🏆 Premiação</button>
+      <button class="secondary" onclick="hostAction('setPhase',{phase:'encerrada'})">Encerrar</button>
+    </div></div>
+
+  ${S.pendingPoints&&S.pendingPoints.length?`<div class="warn"><b>⚠️ Pontos pendentes (jogo sem times — nada foi descartado):</b>
+    ${S.pendingPoints.map(pp=>`<div>${esc(pp.personName)}: ${pp.points} pt — ${esc(pp.reason)}
+      <button onclick="hostAction('applyPendingPoints',{pendingId:'${pp.id}'})">Aplicar ao time</button>
+      <button class="danger" onclick="hostAction('discardPendingPoints',{pendingId:'${pp.id}'})">Descartar</button></div>`).join('')}
+    <p class="muted">Sorteie os times antes de aplicar.</p></div>`:''}
+
+  <div class="card"><h2>Placar</h2>${teamsHtml()}
+    <h3>Times</h3>
+    <label>Nomes dos times (um por linha)</label>
+    <textarea id="teamNames" rows="3">Time Vermelho
+Time Azul</textarea>
+    <button onclick="hostAction('createTeams',{names:document.getElementById('teamNames').value.split('\\n').filter(Boolean)})">Criar times</button>
+    <button onclick="hostAction('drawTeams')">🎲 Sortear times (mistura adultos e crianças)</button>
+    <h3>Lançar pontos</h3>
+    <div class="row"><select id="ptsTeam">${teamOptions}</select>
+    <input id="ptsValue" type="number" placeholder="Pontos (pode ser negativo)"></div>
+    <input id="ptsReason" placeholder="Motivo (ex.: Quiz rodada 3)">
+    <button onclick="hostAction('addPoints',{teamId:document.getElementById('ptsTeam').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">Lançar</button>
+  </div>
+
+  <div class="card"><h2>Pessoas (${S.people.length})</h2>
+    ${S.people.map(p=>`<div class="team"><div><b>${esc(p.name)}</b> ${p.type==='crianca'?'🧸':''} ${p.present?'🟢':'⚪'}
+      <div class="muted">código pessoal: ${esc(p.personalCode||'')} · ${p.teamId?esc((S.teams.find(t=>t.id===p.teamId)||{}).name||''):'sem time'}</div></div>
+      <div><select onchange="hostAction('assignTeam',{personId:'${p.id}',teamId:this.value})">
+        <option value="">sem time</option>${S.teams.map(t=>`<option value="${t.id}" ${p.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+      <button class="danger" onclick="if(confirm('Remover ${esc(p.name)}?'))hostAction('removePerson',{personId:'${p.id}'})">✕</button></div></div>`).join('')||'<p class="muted">Ninguém ainda. Não precisa pré-cadastrar todo mundo: convidados entram pelo código da festa.</p>'}
+    <h3>Pré-cadastrar (opcional)</h3>
+    <div class="row"><input id="newName" placeholder="Nome">
+    <select id="newType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select></div>
+    <button onclick="hostAction('addPerson',{name:document.getElementById('newName').value,type:document.getElementById('newType').value})">Adicionar</button>
+  </div>
+
+  <div class="card"><h2>🕶️ Missões secretas</h2>
+    <p class="muted">Distribui em silêncio para quem já entrou no app e ainda não tem missão. Nada aparece no telão.</p>
+    <button onclick="hostAction('distributeMissions')">Distribuir missões</button>
+    ${(S.missions||[]).map(m=>`<div class="team"><div><b>${esc(m.personName||'?')}</b><div class="muted">${esc(m.text)}</div></div>
+      ${m.done?'<span>✅ cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10)</button>`}</div>`).join('')}
+  </div>
+
+  <div class="card"><h2>🗳️ Votação</h2>
+    <input id="pollQ" placeholder="Pergunta (ex.: Bugiganga mais inútil?)">
+    <textarea id="pollOpts" rows="3" placeholder="Opções, uma por linha"></textarea>
+    <button onclick="hostAction('createPoll',{question:document.getElementById('pollQ').value,options:document.getElementById('pollOpts').value.split('\\n').filter(Boolean)})">Abrir votação</button>
+    ${S.polls.map(poll=>`<div class="team"><div>${esc(poll.question)}<div class="muted">${poll.status} · ${poll.totalVotes} voto(s)</div></div>
+      <div>${poll.status==='open'?`<button class="secondary" onclick="hostAction('closePoll',{pollId:'${poll.id}',reveal:false})">Fechar</button>`:''}
+      <button onclick="hostAction('closePoll',{pollId:'${poll.id}',reveal:true})">Revelar</button></div></div>`).join('')}
+  </div>
+
+  <div class="card"><h2>🎤 Quiz / Mímica / Karaokê</h2>
+    <div class="row"><select id="roundType"><option value="quiz">Quiz</option><option value="mimica">Mímica</option><option value="karaoke">Karaokê</option></select>
+    <input id="roundTitle" placeholder="Título da rodada"></div>
+    <input id="roundQ" placeholder="Pergunta / tema (quiz e mímica)">
+    <textarea id="roundOpts" rows="3" placeholder="Opções de resposta/voto, uma por linha (quiz/karaokê)"></textarea>
+    <div class="row"><input id="roundCorrect" type="number" placeholder="Nº da opção certa no quiz (1, 2, 3...)">
+    <input id="roundPoints" type="number" value="10" placeholder="Pontos por acerto"></div>
+    <button onclick="createRound()">Abrir rodada</button>
+    <p class="muted">Mímica: abra a rodada, um mima, e lance os pontos manualmente no placar. Karaokê: opções = cantores, público vota.</p>
+    ${S.rounds.map(r=>`<div class="team"><div><b>${esc(r.title)}</b> (${esc(r.type)})<div class="muted">${esc(r.question||'')} · ${r.status} · ${r.totalAnswers} resposta(s)</div></div>
+      ${r.status==='open'?`<button onclick="hostAction('closeRound',{roundId:'${r.id}'})">Fechar e pontuar</button>`:''}</div>`).join('')}
+  </div>
+
+  <div class="card"><h2>🕵️ Impostor</h2>
+    ${S.impostor?`<p>Palavra: <b>${esc(S.impostor.word||'')}</b> · Impostor: <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b> · ${S.impostor.totalVotes} voto(s) ${S.impostor.revealed?'· REVELADO':''}</p>
+      ${S.impostor.revealed?'':'<button class="danger" onclick="hostAction(\'revealImpostor\')">Revelar no telão</button>'}`:''}
+    <input id="impWord" placeholder="Palavra secreta (todos veem, menos o impostor)">
+    <button onclick="hostAction('startImpostor',{word:document.getElementById('impWord').value})">Sortear impostor e começar</button>
+  </div>
+
+  <div class="card"><h2>🎁 Amigo da Bugiganga</h2>
+    <div class="row"><select id="giftBy">${peopleOptions}</select>
+    <input id="giftDesc" placeholder="Descrição (só aparece ao abrir)"></div>
+    <button onclick="hostAction('bugigangaAddGift',{broughtBy:document.getElementById('giftBy').value,description:document.getElementById('giftDesc').value})">Cadastrar presente</button>
+    <button onclick="hostAction('bugigangaStart')">🎲 Sortear ordem e começar</button>
+    ${bugigangaHtml()}
+    <h3>Ação da vez</h3>
+    <div class="row"><select id="giftPerson">${peopleOptions}</select>
+    <select id="giftPick">${S.bugiganga.gifts.map(g=>`<option value="${g.id}">${g.opened?esc(g.description):'Presente fechado'} (${g.pool}, roubos ${g.steals}/2)</option>`).join('')}</select></div>
+    <button onclick="hostAction('bugigangaPick',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Abrir escolhido</button>
+    <button class="secondary" onclick="hostAction('bugigangaSteal',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Roubar</button>
+    <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'adultos'})">Próximo (adultos)</button>
+    <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button>
+  </div>
+
+  <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>
+  <div class="card"><h2>Zona de perigo</h2>
+    <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
+  </div>`;
+}
+function createRound(){
+  const correct=parseInt(document.getElementById('roundCorrect').value,10);
+  hostAction('createRound',{
+    type:document.getElementById('roundType').value,
+    title:document.getElementById('roundTitle').value,
+    question:document.getElementById('roundQ').value,
+    options:document.getElementById('roundOpts').value.split('\\n').filter(Boolean),
+    correctIndex:isNaN(correct)?null:correct-1,
+    points:document.getElementById('roundPoints').value,
+  });
+}
+
+/* ---------- participante ---------- */
+function renderParticipant(){
+  if(!S.me){ $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
+  const myTeam=S.teams.find(t=>t.id===S.me.teamId);
+  const noTeams=!S.teams.length||!S.me.teamId;
+  $('participant').innerHTML=`
+  <div class="card"><h2>Olá, ${esc(S.me.name)}! 🎉</h2>
+    <p>${myTeam?`Seu time: <b style="color:${myTeam.color}">${esc(myTeam.name)}</b> — ${myTeam.points} ponto(s)`:'Você ainda não tem time. O anfitrião sorteia já já.'}</p>
+    ${S.me.mission?`<div class="warn">🕶️ <b>Sua missão secreta</b> (só você vê):<br>${esc(S.me.mission.text)}<br>
+      ${S.me.mission.done?'✅ Cumprida!':'<button onclick="partAction(\'missionDone\')">Cumpri! Avisar o anfitrião</button>'}</div>`
+      :'<p class="muted">Nenhuma missão por enquanto. Fica de olho… 👀</p>'}
+    ${S.impostor&&!S.impostor.revealed?(S.impostor.iAmImpostor
+      ?'<div class="err">🕵️ Você é o <b>IMPOSTOR</b>. Você não sabe a palavra. Disfarça!</div>'
+      :`<div class="okmsg">🕵️ A palavra secreta é: <b>${esc(S.impostor.word||'')}</b>. Um de vocês não sabe. Quem é o impostor?</div>
+        <div class="grid">${S.people.filter(p=>p.id!==S.me.id).map(p=>`<button class="option ${S.impostor.myVote===p.id?'sel':''}" onclick="partAction('voteImpostor',{targetId:'${p.id}'})">${esc(p.name)}</button>`).join('')}</div>`):''}
+    ${S.impostor&&S.impostor.revealed?`<div class="okmsg">🕵️ O impostor era <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b>. Palavra: ${esc(S.impostor.word||'')}</div>`:''}
+  </div>
+  <div class="card"><h2>Placar</h2>${teamsHtml()}</div>
+  ${S.rounds.filter(r=>r.status==='open').map(r=>`<div class="card"><h3>🎤 ${esc(r.title)}</h3><p>${esc(r.question||'')}</p>
+    ${r.options.map(o=>`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`).join('')}</div>`).join('')}
+  ${pollsHtml(true)}
+  <div class="card"><h2>🤥 Duas verdades e uma mentira</h2>
+    ${S.truths.map(t=>`<div style="margin:10px 0"><b>${esc(t.personName)}</b>:
+      ${t.statements.map((s,i)=>`<button class="option" ${t.revealed||t.personId===S.me.id?'disabled':''} onclick="partAction('voteTruth',{truthId:'${t.id}',choice:${i}})">${i+1}. ${esc(s)}${t.revealed&&t.lieIndex===i?' 🤥 ERA A MENTIRA':''}</button>`).join('')}
+      <span class="muted">${t.totalVotes} voto(s)</span></div>`).join('')}
+    <h3>Lançar o seu</h3>
+    <input id="truth1" placeholder="Fato 1"><input id="truth2" placeholder="Fato 2"><input id="truth3" placeholder="Fato 3">
+    <label>Qual é a mentira?</label>
+    <select id="truthLie"><option value="0">Fato 1</option><option value="1">Fato 2</option><option value="2">Fato 3</option></select>
+    <button onclick="partAction('createTruth',{statements:[truth1.value,truth2.value,truth3.value],lieIndex:truthLie.value})">Lançar</button>
+  </div>
+  <div class="card"><h2>📱 Jogos de celular</h2>
+    ${noTeams?'<div class="warn">⚠️ Times ainda não sorteados: você pode jogar, mas os pontos ficam <b>pendentes</b> até o anfitrião sortear os times e aplicar. Nada se perde — mas o ideal é esperar o sorteio.</div>':''}
+    <div class="grid">
+      <button class="gamebtn" onclick="gameQuemSouEu()"><b>🙆 Quem sou eu?</b><span>Celular na testa, dicas contra o relógio</span></button>
+      <button class="gamebtn" onclick="gameTabu()"><b>🚫 Tabu da Família</b><span>Descreva sem as palavras proibidas</span></button>
+      <button class="gamebtn" onclick="gameMaisProvavel()"><b>👉 Quem é mais provável?</b><span>Votação rápida da galera</span></button>
+      <button class="gamebtn" onclick="document.getElementById('truth1').scrollIntoView({behavior:'smooth'})"><b>🤥 Duas verdades</b><span>Use o bloco acima</span></button>
+      <button class="gamebtn" onclick="gameEmoji()"><b>🎬 Emoji Filme</b><span>Adivinhe o filme pelos emojis</span></button>
+      <button class="gamebtn" onclick="gameBingo()"><b>🎱 Bingo da Família</b><span>Marque o que acontecer na festa</span></button>
+      <button class="gamebtn" onclick="gameReacao()"><b>⚡ Reação Relâmpago</b><span>Reflexo puro, toque na hora certa</span></button>
+      <button class="gamebtn" onclick="gameCacaFoto()"><b>📸 Caça-Foto</b><span>Missões fotográficas pela casa</span></button>
+    </div>
+    <div id="gameArea"></div>
+  </div>
+  <div class="card"><h2>🎁 Amigo da Bugiganga</h2>${bugigangaHtml()}</div>
+  <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>`;
+}
+
+/* ---------- jogos de celular ---------- */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function gameArea(html){ $('gameArea').innerHTML=`<div class="card" style="background:var(--card2)">${html}</div>`; $('gameArea').scrollIntoView({behavior:'smooth'}); }
+function timerGame(title,items,game,secs=60){
+  gameState={items:[...items].sort(()=>Math.random()-.5),i:0,hits:0,left:secs};
+  const render=()=>{
+    const g=gameState;
+    gameArea(`<h3>${title}</h3><p class="muted">⏱️ ${g.left}s · acertos: ${g.hits}</p>
+      <div style="font-size:34px;text-align:center;padding:18px">${esc(g.items[g.i]||'—')}</div>
+      <div class="row"><button onclick="timerHit('${game}')">✅ Acertou</button>
+      <button class="secondary" onclick="timerSkip('${game}')">⏭️ Passar</button></div>`);
+  };
+  gameState.render=render; render();
+  clearInterval(gameState.int);
+  gameState.int=setInterval(()=>{ gameState.left--; if(gameState.left<=0){finishTimer(game);} else render(); },1000);
+}
+function timerHit(game){ gameState.hits++; gameState.i++; if(gameState.i>=gameState.items.length) finishTimer(game); else gameState.render(); }
+function timerSkip(game){ gameState.i++; if(gameState.i>=gameState.items.length) finishTimer(game); else gameState.render(); }
+function finishTimer(game){
+  clearInterval(gameState.int);
+  const hits=gameState.hits;
+  gameArea(`<h3>Fim! 🎉</h3><p>${hits} acerto(s) = ${hits*2} ponto(s) para o seu time.</p>`);
+  if(hits) partAction('gameResult',{game,points:hits*2,detail:hits+' acertos'});
+}
+function gameQuemSouEu(){
+  timerGame('🙆 Quem sou eu? — celular na testa!',
+    ['Papai Noel','Um pinguim','A vizinha fofoqueira','Um astronauta','O cachorro da família','Uma sereia','O tio do pavê','Um robô','A vovó','Um super-herói','Um papagaio','O entregador de pizza','Uma bailarina','Um pirata','O Papai Noel de shopping'],'quem_sou_eu');
+}
+function gameTabu(){
+  const cards=[['Ceia','comida, Natal, mesa, peru'],['Presente','embrulho, aniversário, caixa, laço'],['Karaokê','cantar, microfone, música, palco'],['Praia','mar, areia, verão, guarda-sol'],['Futebol','bola, gol, time, chute'],['Celular','tela, aplicativo, ligação, bateria'],['Churrasco','carne, brasa, espeto, domingo'],['Viagem','mala, avião, hotel, férias']];
+  timerGame('🚫 Tabu — descreva sem dizer as proibidas!',
+    cards.map(c=>`${c[0]}<div class="muted" style="font-size:16px">proibidas: ${c[1]}</div>`),'tabu');
+}
+function gameMaisProvavel(){
+  const prompt=pick(['chegar atrasado','dormir no sofá depois da ceia','comer o último pedaço escondido','chorar de rir hoje','ganhar no karaokê','esquecer onde estacionou','contar a mesma história de sempre','ser o impostor']);
+  gameArea(`<h3>👉 Quem é mais provável de ${esc(prompt)}?</h3>
+    <div class="grid">${S.people.map(p=>`<button class="option" onclick="maisProvavelVote('${esc(p.name)}')">${esc(p.name)}</button>`).join('')}</div>`);
+}
+function maisProvavelVote(name){
+  gameArea(`<h3>👉 Voto registrado: ${esc(name)}</h3><p>+2 pontos de participação para o seu time.</p>`);
+  partAction('gameResult',{game:'mais_provavel',points:2,detail:'votou em '+name});
+}
+const EMOJI_FILMES=[
+  {e:'🦁👑',opts:['O Rei Leão','Madagascar','A Era do Gelo','Procurando Nemo'],a:0},
+  {e:'🕷️🧑',opts:['Batman','Homem-Aranha','Superman','Homem de Ferro'],a:1},
+  {e:'🚢🧊💔',opts:['Avatar','Piratas do Caribe','Titanic','Moana'],a:2},
+  {e:'🧙‍♂️⚡🏰',opts:['O Senhor dos Anéis','Harry Potter','Nárnia','Percy Jackson'],a:1},
+  {e:'🐀👨‍🍳🇫🇷',opts:['Ratatouille','Shrek','Kung Fu Panda','Carros'],a:0},
+  {e:'👻🚫',opts:['Casper','Os Caça-Fantasmas','Coraline','Viva'],a:1},
+  {e:'🤠🚀🧸',opts:['Toy Story','Monstros S.A.','Up','Divertida Mente'],a:0},
+  {e:'🦖🏝️🚙',opts:['King Kong','Jurassic Park','Godzilla','Jumanji'],a:1},
+];
+function gameEmoji(){
+  gameState={qs:[...EMOJI_FILMES].sort(()=>Math.random()-.5).slice(0,5),i:0,hits:0};
+  renderEmoji();
+}
+function renderEmoji(){
+  const g=gameState,q=g.qs[g.i];
+  if(!q){ gameArea(`<h3>🎬 Fim! ${g.hits}/5 acertos = ${g.hits*4} pontos.</h3>`);
+    if(g.hits) partAction('gameResult',{game:'emoji_filme',points:g.hits*4,detail:g.hits+'/5 filmes'}); return; }
+  gameArea(`<h3>🎬 Que filme é esse? (${g.i+1}/5)</h3>
+    <div style="font-size:56px;text-align:center;padding:14px">${q.e}</div>
+    ${q.opts.map((o,i)=>`<button class="option" onclick="answerEmoji(${i})">${esc(o)}</button>`).join('')}`);
+}
+function answerEmoji(i){ const g=gameState; if(i===g.qs[g.i].a)g.hits++; g.i++; renderEmoji(); }
+const BINGO_ITEMS=['Alguém contou a piada do pavê','Alguém dormiu no sofá','Foto de família tirada','Alguém chorou de rir','Karaokê começou','Alguém repetiu a ceia','Criança correndo pela casa','Alguém perdeu o celular','Brinde coletivo','Alguém dançou','Presente roubado','Alguém falou "na minha época"'];
+function gameBingo(){
+  const saved=JSON.parse(localStorage.getItem('delfesta_bingo')||'null');
+  if(!saved){
+    const items=[...BINGO_ITEMS].sort(()=>Math.random()-.5).slice(0,9);
+    localStorage.setItem('delfesta_bingo',JSON.stringify({items,marked:[],claimed:0}));
+  }
+  renderBingo();
+}
+function renderBingo(){
+  const b=JSON.parse(localStorage.getItem('delfesta_bingo'));
+  gameArea(`<h3>🎱 Bingo da Família</h3><p class="muted">Marque quando acontecer. Linha completa = 5 pts, cartela cheia = 15 pts.</p>
+    <div class="bingo">${b.items.map((it,i)=>`<button class="${b.marked.includes(i)?'on':''}" onclick="markBingo(${i})">${esc(it)}</button>`).join('')}</div>
+    <button class="secondary" onclick="localStorage.removeItem('delfesta_bingo');gameBingo()">Nova cartela</button>`);
+}
+function markBingo(i){
+  const b=JSON.parse(localStorage.getItem('delfesta_bingo'));
+  b.marked=b.marked.includes(i)?b.marked.filter(x=>x!==i):[...b.marked,i];
+  const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const doneLines=lines.filter(l=>l.every(x=>b.marked.includes(x))).length;
+  const earned=doneLines*5+(b.marked.length===9?15:0);
+  localStorage.setItem('delfesta_bingo',JSON.stringify(b));
+  renderBingo();
+  if(earned>b.claimed){
+    const diff=earned-b.claimed; b.claimed=earned;
+    localStorage.setItem('delfesta_bingo',JSON.stringify(b));
+    msg('🎱 Bingo! +'+diff+' pontos');
+    partAction('gameResult',{game:'bingo',points:diff,detail:doneLines+' linha(s)'});
+  }
+}
+function gameReacao(){
+  gameArea(`<h3>⚡ Reação Relâmpago</h3><p>Toque para começar. Quando ficar verde, toque o mais rápido que conseguir!</p>
+    <button id="reactBtn" class="big secondary" onclick="reactTap()">Começar</button>`);
+  gameState={phase:'idle'};
+}
+function reactTap(){
+  const btn=$('reactBtn'),g=gameState;
+  if(g.phase==='idle'||g.phase==='done'){
+    g.phase='waiting'; btn.textContent='Espere o verde…'; btn.style.background='#5a1220'; btn.style.color='#fff';
+    g.timeout=setTimeout(()=>{ g.phase='go'; g.start=performance.now(); btn.textContent='TOCA!'; btn.style.background='#2a9d8f'; },1200+Math.random()*2800);
+  }else if(g.phase==='waiting'){
+    clearTimeout(g.timeout); g.phase='done'; btn.textContent='Cedo demais! Toque para tentar de novo'; btn.style.background='';
+  }else if(g.phase==='go'){
+    const ms=Math.round(performance.now()-g.start); g.phase='done';
+    const pts=ms<250?10:ms<350?7:ms<500?5:ms<700?3:1;
+    btn.textContent=`${ms} ms! +${pts} pontos — toque para jogar de novo`; btn.style.background='';
+    partAction('gameResult',{game:'reacao',points:pts,detail:ms+' ms'});
+  }
+}
+const FOTO_MISSOES=['Foto com alguém de gorro de Papai Noel','Foto da mesa da ceia','Selfie com 3 pessoas fazendo careta','Foto de um enfeite de Natal','Foto com a pessoa mais velha da festa','Foto de alguém rindo sem perceber'];
+function gameCacaFoto(){
+  const done=JSON.parse(localStorage.getItem('delfesta_fotos')||'[]');
+  gameArea(`<h3>📸 Caça-Foto</h3><p class="muted">Cumpra as missões fotográficas: 5 pontos cada. A foto fica no seu celular — mostre para o anfitrião conferir.</p>
+    ${FOTO_MISSOES.map((m,i)=>`<div style="margin:10px 0"><b>${done.includes(i)?'✅':'⬜'} ${esc(m)}</b>
+      ${done.includes(i)?'':`<input type="file" accept="image/*" capture="environment" onchange="fotoDone(${i},this)">`}
+      <div id="fotoPrev${i}"></div></div>`).join('')}`);
+}
+function fotoDone(i,input){
+  const file=input.files[0]; if(!file) return;
+  const done=JSON.parse(localStorage.getItem('delfesta_fotos')||'[]');
+  if(!done.includes(i)){ done.push(i); localStorage.setItem('delfesta_fotos',JSON.stringify(done)); }
+  const prev=$('fotoPrev'+i);
+  if(prev) prev.innerHTML=`<img class="photo" src="${URL.createObjectURL(file)}">`;
+  partAction('gameResult',{game:'caca_foto',points:5,detail:FOTO_MISSOES[i]});
+  setTimeout(gameCacaFoto,1200);
+}
+
+/* ---------- telão ---------- */
+function renderTelao(){
+  const winner=S.teams.length?[...S.teams].sort((a,b)=>b.points-a.points)[0]:null;
+  $('telao').innerHTML=`
+    <h1>🎉 ${esc(S.party?S.party.name:'Delfesta')}</h1>
+    ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card" style="text-align:center"><div style="font-size:70px">🏆</div>
+      <div style="font-size:44px"><b>${esc(winner.name)}</b></div><div style="font-size:28px">${winner.points} pontos — CAMPEÃO DA NOITE!</div></div>`:''}
+    <div class="card"><h2 style="font-size:32px">Placar</h2>${teamsHtml(true)}</div>
+    ${pollsHtml(false)}
+    ${S.bugiganga.gifts.length?`<div class="card"><h2 style="font-size:32px">🎁 Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`:''}
+    ${S.impostor&&S.impostor.revealed?`<div class="card" style="text-align:center;font-size:32px">🕵️ O impostor era <b>${esc((S.people.find(p=>p.id===S.impostor.impostorId)||{}).name||'?')}</b>!</div>`:''}
+    <div class="card"><h2 style="font-size:32px">📣 Acontecendo</h2><div style="font-size:22px">${feedHtml()}</div></div>
+    <p class="muted" style="text-align:center">Delfesta · placar ao vivo</p>`;
+}
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+# Delfesta 🎉
+
+**A festa da família, conduzida pelo celular.**
+
+Delfesta é o app que transforma uma festa de família em campeonato: o anfitrião comanda do celular, cada convidado joga do próprio aparelho e a TV vira o telão oficial da noite — placar, votações, missões secretas e premiação em tempo real.
+
+O nome vem da família que o estreou: **Del**fino + **festa**. Nasceu para o Natal de 2026 (23 pessoas, área gourmet, um telão e zero planilha de papel), mas foi desenhado para qualquer festa: aniversário, Réveillon, churrasco de domingo.
+
+## Como funciona
+
+Três modos, um só estado compartilhado:
+
+| Modo | Quem usa | Para quê |
+|---|---|---|
+| **Anfitrião** | Quem conduz a festa (com PIN) | Cadastrar pessoas, sortear times, lançar pontos, abrir votações, revelar o impostor |
+| **Participante** | Cada convidado, no celular | Ver a própria missão secreta, votar, jogar os jogos de celular |
+| **Telão** | A TV da sala | Placar ao vivo, contagens, resultados e premiação para todo mundo ver |
+
+A entrada é simples: o anfitrião cria a festa e ganha um **código da festa**; os convidados entram com o código e o nome. Quem foi pré-cadastrado entra com um **código pessoal de 4 dígitos**, para ninguém entrar com o nome de outro e espiar a missão alheia.
+
+## O que tem dentro
+
+- **Times e placar** — sorteio de times misturando adultos e crianças, pontos ao longo da noite, premiação final no telão.
+- **Missões secretas** — cada convidado recebe uma missão sutil e concreta no celular, sem saber que todo mundo tem uma.
+- **Impostor da noite** — palavra secreta para todos, menos um; votação pelo celular tenta desmascará-lo.
+- **Votações** — perguntas e categorias votadas pelo celular, resultado revelado no telão.
+- **Quiz, mímica e karaokê** — dinâmicas conduzidas pelo anfitrião com apoio do app.
+- **Amigo da Bugiganga** — a troca de presentes "bosta" (teto de R$ 20), com roubos limitados e votação da bugiganga mais inútil e da mais disputada.
+- **8 jogos de celular** integrados ao placar e ao telão: Quem sou eu? (celular na testa), Tabu da Família, Quem é mais provável?, Duas verdades e uma mentira, Emoji Filme, Bingo da Família, Reação Relâmpago e Caça-Foto.
+
+## Rodar localmente (notebook da festa ou desenvolvimento)
+
+Pré-requisito: Node.js 20+.
+
+```bash
+npm install
+npm start
+# abra http://localhost:3000
+```
+
+Sem nenhuma configuração, o estado da festa fica em memória + `data/state.json`.
+Para a festa na mesma casa, rode no notebook e os convidados acessam pelo IP
+local no Wi-Fi (ex.: `http://192.168.0.10:3000`) — zero dependência de internet.
+
+Teste rápido dos fluxos principais (sobe o servidor e exercita a API):
+
+```bash
+npm test
+```
+
+## Persistência com Supabase (recomendado em produção)
+
+O estado da festa pode morar no Postgres do **Supabase** (plano gratuito),
+para sobreviver a reinícios e ao sono dos planos free de hospedagem:
+
+1. Crie um projeto em [supabase.com](https://supabase.com) (plano Free).
+2. No painel do projeto, abra **SQL Editor**, cole o conteúdo de
+   [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**
+   (cria a tabela `delfesta_state`, chave/valor JSON, com RLS ligado).
+   O servidor também cria a tabela sozinho na primeira subida — o SQL é
+   para deixar pronto e auditável antes.
+3. Em **Project Settings → Database → Connection string**, copie a string
+   do **pooler** (porta **6543**) — é a indicada para Render/Railway/Fly.
+4. Defina essa string como `DATABASE_URL` no ambiente da plataforma
+   (e um `SESSION_SECRET` longo e aleatório).
+
+Sem `DATABASE_URL`, volta automaticamente para o arquivo JSON local.
+
+## Deploy — mesmo código, qualquer plataforma
+
+O servidor escuta em `0.0.0.0:$PORT`, tem health check em `/healthz` e não
+depende de nada específico de plataforma. Variáveis de ambiente:
+`PORT`, `DATABASE_URL` (Supabase), `SESSION_SECRET` e, opcionalmente,
+`DATABASE_SSL` (`require` | `strict` | `disable`). Veja `.env.example`.
+
+| Plataforma | Como |
+|---|---|
+| **Render** | Conecte o repositório do GitHub; o [`render.yaml`](render.yaml) já configura o web service (plano free). Defina `DATABASE_URL` e `SESSION_SECRET` em Environment. |
+| **Railway** | Novo projeto → Deploy from GitHub repo. O [`Procfile`](Procfile) (`web: npm start`) é detectado; defina as variáveis. |
+| **Fly.io** | `fly launch` usa o [`Dockerfile`](Dockerfile); depois `fly secrets set DATABASE_URL=... SESSION_SECRET=...` e `fly deploy`. |
+| **VPS / Oracle Cloud** | `docker build -t delfesta . && docker run -d -p 3000:3000 -e DATABASE_URL=... -e SESSION_SECRET=... delfesta`, ou direto com Node atrás de um proxy HTTPS (Caddy/Nginx). |
+| **Notebook local** | `npm install && npm start` e todo mundo no Wi-Fi da festa. Plano de garantia para a noite. |
+
+### ⚠️ Render free: disco efêmero e sono
+
+No plano free do Render, **o disco é efêmero** (arquivos somem a cada
+deploy/restart) e o serviço **dorme após ~15 min sem acesso**, levando
+alguns segundos para acordar na primeira abertura. Na prática:
+
+- **Use o Supabase** (`DATABASE_URL`): o estado da festa fica fora do
+  Render e não se perde quando o serviço dorme ou reinicia.
+- **Acorde o serviço antes da festa**: abra a URL do app uns 5 minutos
+  antes dos convidados chegarem (e deixe o telão aberto — o polling do
+  telão mantém o serviço acordado durante a festa).
+- Sem Supabase no Render free, o estado vive só na memória: se o serviço
+  dormir no meio, a festa recomeça do zero. Não arrisque.
+
+## Documentação
+
+- [Arquitetura](docs/arquitetura.md) — papéis, fluxos, ações/API e decisões de desenho
+- [Modelo de dados](docs/modelo-de-dados.md) — entidades e estado da festa
+- [Jogos e regras](docs/jogos-e-regras.md) — regras de cada dinâmica
+- [Roteiro — Natal 2026](docs/roteiro-natal-2026.md) — a festa de estreia, do aquecimento à premiação
+- [Implantação](docs/implantacao.md) — Supabase + Render/Railway/Fly/VPS/notebook, passo a passo
+
+## Estado do projeto
+
+**Código executável + documentação, independente de plataforma.**
+Stack: Node.js (LTS) + Express, frontend HTML/CSS/JS puro servido pelo
+próprio servidor, sem build step. Persistência primária no Postgres do
+Supabase via `DATABASE_URL`, com arquivo JSON local como alternativa.
+
+As 3 armadilhas da auditoria de 19/12/2026 estão corrigidas nesta versão:
+PIN com confirmação dupla e trava após tentativas erradas; ponto de jogo
+sem times fica **pendente com aviso** ao anfitrião (nunca descartado em
+silêncio); jogos fecham com quem está presente, sem exigir pré-cadastro
+de todo mundo.
+
+## Licença
+
+Uso pessoal/familiar. Feito para a família Delfino — se a sua família adotar, que a festa seja boa. 🦾
