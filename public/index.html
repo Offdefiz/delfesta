@@ -3,7 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Delfesta 🎉</title>
+<title>Delfesta — festa da família</title>
+<meta name="description" content="Delfesta: o app da festa da família Delfino. Anfitrião, participantes e telão, com times, missões secretas, votações e jogos de celular.">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#17453a">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Delfesta">
 <style>
   /* ============ Delfesta — identidade ============
      Festa da família: papel creme, verde-pinheiro, terracota e
@@ -17,6 +27,9 @@
     --ok:#2e7d5b; --bad:#b3372f; --radius:20px;
     --shadow:0 10px 28px rgba(62,39,20,.14);
     --font:ui-rounded,"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    /* Tipografia de identidade: serifada de convite impresso à mão,
+       só nos títulos e na marca; o corpo continua redondo e legível. */
+    --font-display:Georgia,"Palatino Linotype","Book Antiqua","Iowan Old Style",serif;
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -38,12 +51,18 @@
     padding:12px 18px;background:rgba(250,243,231,.92);backdrop-filter:blur(8px);
     border-bottom:2px dashed var(--line)}
   body[data-device="tv"] header{background:rgba(16,35,30,.92);border-bottom-color:rgba(253,246,236,.18)}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:24px;letter-spacing:-.5px;color:var(--pine)}
-  body[data-device="tv"] .brand{color:#fdf6ec;font-size:30px}
-  .brand .mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
-    background:linear-gradient(145deg,var(--terra),var(--berry));color:#fff;font-size:20px;
-    box-shadow:0 6px 16px rgba(168,63,42,.35)}
-  body[data-device="tv"] .brand .mark{width:48px;height:48px;font-size:26px}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);
+    font-weight:700;font-size:27px;letter-spacing:-.5px;color:var(--pine);white-space:nowrap}
+  body[data-device="tv"] .brand{color:#fdf6ec;font-size:34px}
+  .brand .mark{width:42px;height:42px;border-radius:10px;display:block;flex:none;
+    box-shadow:0 4px 12px rgba(62,39,20,.22)}
+  body[data-device="tv"] .brand .mark{width:54px;height:54px}
+  /* wordmark: Del (Delfino) em verde-pinheiro, festa em terracota,
+     pingo terracota e costura tracejada embaixo — igual ao ícone */
+  .wordmark{border-bottom:3px dashed var(--mustard);padding-bottom:1px}
+  .wordmark .w2{color:var(--terra)}
+  body[data-device="tv"] .wordmark .w2{color:#e88a6d}
+  .wordmark .dot{color:var(--terra)}
   #partyName{color:var(--muted);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   body[data-device="tv"] #partyName{color:#d8c9ae;font-size:20px}
   .device-badge{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--line);
@@ -63,7 +82,8 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     padding:20px;margin:14px 0;box-shadow:var(--shadow)}
   body[data-device="tv"] .card{background:rgba(253,246,236,.07);border-color:rgba(253,246,236,.16);box-shadow:none}
-  h1{letter-spacing:-.5px} h2{margin:2px 0 12px;font-size:24px;letter-spacing:-.3px}
+  h1,h2{font-family:var(--font-display);letter-spacing:-.3px}
+  h2{margin:2px 0 12px;font-size:25px}
   h3{margin:18px 0 8px;color:var(--terra2);font-size:18px}
   body[data-device="tv"] h3{color:var(--mustard)}
   button{background:var(--pine);color:#fff;border:0;border-radius:14px;padding:13px 18px;
@@ -126,7 +146,23 @@
   /* ---------- entrada (home) ---------- */
   .hero{padding:26px 22px}
   .hero .kicker{font-weight:900;letter-spacing:2px;font-size:12px;text-transform:uppercase;color:var(--terra)}
-  .hero h1{font-size:clamp(30px,7vw,44px);margin:8px 0 6px;line-height:1.05}
+  .hero h1{font-size:clamp(32px,7vw,46px);margin:8px 0 6px;line-height:1.05}
+  .hero-brand{display:flex;align-items:center;gap:14px;margin:2px 0 14px}
+  .hero-brand img{width:72px;height:72px;border-radius:16px;box-shadow:0 8px 20px rgba(62,39,20,.22)}
+  .hero-brand .wordmark{font-family:var(--font-display);font-weight:700;
+    font-size:clamp(40px,9vw,58px);letter-spacing:-1.5px;color:var(--pine);line-height:1}
+  body[data-device="tv"] .hero-brand img{width:104px;height:104px;border-radius:22px}
+  body[data-device="tv"] .hero-brand .wordmark{color:#fdf6ec;font-size:84px}
+  .install-box{margin:14px 0 4px;padding:14px;border:2px dashed var(--mustard);
+    border-radius:16px;background:#fdf6e3}
+  body[data-device="tv"] .install-box{display:none}
+  .install-box b{font-family:var(--font-display);font-size:19px;color:var(--pine)}
+  .install-box p{color:var(--muted);font-size:15px;margin:6px 0 10px}
+  .install-box button{width:100%;justify-content:center}
+  .install-steps{display:flex;gap:8px;align-items:stretch;margin-top:8px}
+  .install-steps div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:10px 8px;text-align:center;font-size:14px;font-weight:700;color:var(--ink)}
+  .install-steps .ic{font-size:24px;display:block;margin-bottom:4px}
   .hero p{color:var(--muted);font-size:17px;margin:0 0 14px}
   .garland{display:flex;gap:6px;margin:4px 0 16px}
   .garland i{width:16px;height:10px;border-radius:0 0 16px 16px;flex:none}
@@ -182,7 +218,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><span class="mark">🎉</span>Delfesta</div>
+  <div class="brand"><img class="mark" src="/icon.svg" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
   <span id="partyName"></span>
   <button id="deviceBadge" class="device-badge" onclick="cycleDevice()" aria-label="Trocar tipo de tela (celular ou computador/TV)"></button>
   <button class="home-btn" onclick="goHome()">Início</button>
@@ -195,6 +231,7 @@
     <div class="home-grid">
       <div class="card hero">
         <div class="garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="hero-brand"><img src="/icon.svg" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
         <div class="kicker">Festa da família Delfino</div>
         <h1>Quem é você<br>na festa?</h1>
         <p class="phone-only">Toque no seu papel e entre. Sem baixar aplicativo, sem criar conta.</p>
@@ -204,6 +241,20 @@
         <button class="big secondary" onclick="show('hostAuth')"><span class="ic">👑</span><span>Anfitrião<small>Eu conduzo a festa — entrada com PIN</small></span></button>
         <button class="big secondary phone-only" onclick="show('telao')"><span class="ic">📺</span><span>Telão<small>Placar na TV, sem login</small></span></button>
         <button class="big secondary tv-only" onclick="show('join')"><span class="ic">📱</span><span>Participante<small>Entrar neste computador com o código da festa</small></span></button>
+        <div id="installBox" class="install-box phone-only hidden">
+          <b>📲 Leve o Delfesta no celular</b>
+          <div id="installAndroid" class="hidden">
+            <p>Instale o aplicativo para abrir direto da tela inicial, sem procurar o link no meio da festa.</p>
+            <button class="big" onclick="installApp()"><span class="ic">⬇️</span><span>Instalar o Delfesta<small>Instala o aplicativo neste celular</small></span></button>
+          </div>
+          <div id="installIos" class="hidden">
+            <p>No iPhone são dois toques:</p>
+            <div class="install-steps">
+              <div><span class="ic">⎙</span>1. Toque em<br><b>Compartilhar</b></div>
+              <div><span class="ic">➕</span>2. Escolha<br><b>Adicionar à Tela de Início</b></div>
+            </div>
+          </div>
+        </div>
         <p class="muted">Anfitrião entra com PIN. Participante entra com o código da festa. Telão não precisa de login.</p>
       </div>
       <div class="card join-qr tv-only">
@@ -746,6 +797,7 @@ function cycleDevice(){
   if(next) localStorage.setItem('delfesta_device_override',next);
   else localStorage.removeItem('delfesta_device_override');
   const device=applyDevice();
+  renderInstall();
   msg('Tela em modo '+(device==='phone'?'celular 📱':'computador/TV 📺')+(next?' (manual)':' (automático)')+'. Toque no selo para trocar de novo.');
 }
 let resizeTimer=null;
@@ -832,7 +884,40 @@ function preserveRender(renderFn){
 let missionRevealed=false;
 function toggleMission(){ missionRevealed=!missionRevealed; refresh(); }
 
+/* ---------- instalar o aplicativo (PWA) ----------
+   Android/Chrome: beforeinstallprompt dispara a instalação nativa.
+   iPhone: sem prompt programático — instrução Compartilhar → Tela de Início.
+   Já instalado (standalone) ou TV/computador: nada aparece. */
+let deferredInstall=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function renderInstall(){
+  const box=$('installBox'); if(!box) return;
+  const phone=document.body.dataset.device==='phone';
+  const showAndroid=phone&&!isStandalone()&&!!deferredInstall;
+  const showIos=phone&&!isStandalone()&&isIos()&&!deferredInstall;
+  $('installAndroid').classList.toggle('hidden',!showAndroid);
+  $('installIos').classList.toggle('hidden',!showIos);
+  box.classList.toggle('hidden',!(showAndroid||showIos));
+}
+window.addEventListener('beforeinstallprompt',(e)=>{
+  e.preventDefault(); deferredInstall=e; renderInstall();
+});
+window.addEventListener('appinstalled',()=>{ deferredInstall=null; renderInstall(); });
+async function installApp(){
+  if(!deferredInstall) return;
+  deferredInstall.prompt();
+  const choice=await deferredInstall.userChoice.catch(()=>null);
+  if(choice&&choice.outcome==='accepted') deferredInstall=null;
+  renderInstall();
+}
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+
 applyDevice();
+renderInstall();
 
 (function init(){
   const code=new URLSearchParams(location.search).get('code');

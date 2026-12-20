@@ -1,4 +1,4 @@
-# Delfesta 🎉
+# Delfesta
 
 **A festa da família, conduzida pelo celular.**
 
@@ -24,6 +24,16 @@ O Delfesta identifica como foi aberto — pela largura da tela, pelo tipo de pon
 
 - **No celular**, a experiência é do participante: entrar na festa é a ação principal, botões grandes de toque e navegação por abas embaixo (Início, Jogar, Placar, Presentes) — uma coisa de cada vez, sem rolagem infinita. A missão secreta nasce coberta e só aparece quando a pessoa toca em revelar. O anfitrião também conduz pelo celular, com abas próprias (Festa, Pessoas, Jogos, Presentes, Mais).
 - **No computador/TV**, a experiência é do telão: tema escuro de alto contraste, placar gigante legível do sofá, QR code e endereço de entrada em destaque para a família entrar pelo celular, painel do anfitrião em grade ampla e atalhos de teclado (1/2/3 na entrada, F para tela cheia no telão).
+
+## Marca e instalação no celular
+
+A logotipo é simples e feita à mão: um **D** serifado de convite impresso, varal de bandeirinhas e costura tracejada em verde-pinheiro, terracota e papel creme — sem gradiente nem brilho. O wordmark **Del**festa. (Del de Delfino, festa em terracota, pingo no fim) aparece no topo e na tela de entrada, e o símbolo vira favicon e ícone do aplicativo.
+
+O Delfesta é instalável como aplicativo (PWA), sem loja e sem arquivo solto:
+
+- **Android (Chrome):** na tela de entrada aparece o botão **“Instalar o Delfesta”**, que dispara a instalação nativa e coloca o ícone na tela inicial.
+- **iPhone (Safari):** a tela mostra o caminho em dois toques — **Compartilhar → Adicionar à Tela de Início**.
+- Quem já instalou não vê o convite de novo, e o telão na TV nunca é poluído com ele. O service worker guarda só a casca visual; o estado da festa é sempre buscado ao vivo, nunca de cache.
 
 ## O que tem dentro
 

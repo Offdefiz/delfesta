@@ -252,6 +252,13 @@ function publicState(role, personId) {
 // ---------- app ----------
 const app = express();
 app.use(express.json({ limit: '256kb' }));
+// Ícones PNG embutidos (ver icons.js): servidos antes do estático para a
+// produção funcionar mesmo sem os arquivos .png no repositório.
+const ICONS = require('./icons');
+app.get(Object.keys(ICONS), (req, res) => {
+  res.type('image/png').set('Cache-Control', 'public, max-age=86400')
+    .send(Buffer.from(ICONS[req.path], 'base64'));
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/healthz', (req, res) => res.json({ ok: true }));

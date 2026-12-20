@@ -189,6 +189,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('frontend servido', home.includes('Delfesta') && home.includes('Quem sou eu'));
     check('frontend detecta celular x computador/TV', home.includes('detectDevice') && home.includes('data-device') && home.includes('deviceBadge'));
     check('frontend tem abas de celular e QR de entrada na TV', home.includes('tabbar') && home.includes('joinQr'));
+    check('frontend tem logotipo e tipografia de identidade',
+      home.includes('wordmark') && home.includes('/icon.svg') && home.includes('font-display'));
+
+    // PWA instalável: manifest, ícones e service worker servidos
+    const manifestRes = await fetch(BASE + '/manifest.webmanifest');
+    const manifest = await manifestRes.json().catch(() => ({}));
+    check('manifest servido (Delfesta, standalone, ícones 192/512/maskable)',
+      manifestRes.ok && manifest.short_name === 'Delfesta' && manifest.display === 'standalone' &&
+      manifest.icons.some((i) => i.sizes === '192x192') &&
+      manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+    for (const iconPath of ['/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/favicon-32.png']) {
+      const iconRes = await fetch(BASE + iconPath);
+      check('ícone servido: ' + iconPath, iconRes.ok && (await iconRes.arrayBuffer()).byteLength > 100);
+    }
+    const sw = await (await fetch(BASE + '/sw.js')).text();
+    check('service worker servido e nunca cacheia /api/',
+      sw.includes("startsWith('/api/')") && sw.includes('delfesta-shell'));
+    check('botão de instalar (Android) e instrução iPhone no frontend',
+      home.includes('beforeinstallprompt') && home.includes('Instalar o Delfesta') &&
+      home.includes('Adicionar à Tela de Início') && home.includes('isStandalone'));
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}

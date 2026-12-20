@@ -30,3 +30,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Ícones PNG são embutidos em icons.js (push por snapshot de texto)
+public/*.png

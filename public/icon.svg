@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Logotipo Delfesta: D de Delfino, varal de bandeirinhas e costura
+       tracejada. Desenhada à mão, sem gradiente nem brilho. -->
+  <rect width="512" height="512" fill="#17453a"/>
+  <rect x="23" y="23" width="466" height="466" fill="none" stroke="#faf3e7"
+        stroke-width="4" stroke-dasharray="13 9"/>
+  <path d="M75 75 Q256 195 437 75" fill="none" stroke="#faf3e7" stroke-width="5"/>
+  <polygon points="88,82 128,96 104,142" fill="#c8553d"/>
+  <polygon points="140,102 180,112 158,160" fill="#d9a441"/>
+  <polygon points="194,116 234,120 212,170" fill="#faf3e7"/>
+  <polygon points="236,120 276,120 256,172" fill="#7c2d3e"/>
+  <polygon points="278,120 318,116 300,170" fill="#e9c46a"/>
+  <polygon points="332,112 372,102 354,160" fill="#c8553d"/>
+  <polygon points="384,96 424,82 408,142" fill="#d9a441"/>
+  <text x="246" y="428" text-anchor="middle"
+        font-family="Georgia, 'Palatino Linotype', 'Book Antiqua', serif"
+        font-size="300" font-weight="700" fill="#faf3e7">D</text>
+  <circle cx="364" cy="421" r="17" fill="#c8553d"/>
+</svg>
