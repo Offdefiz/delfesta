@@ -400,7 +400,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('Ativar notificações') && home.includes('enableNotifications') &&
       home.includes('push-broadcast') && home.includes('Adicionar à Tela de Início'));
     check('botão de instalar (Android) e instrução iPhone no frontend',
-      home.includes('beforeinstallprompt') && home.includes('Instalar o Delfesta') &&
+      home.includes('beforeinstallprompt') && home.includes('Instalar sem baixar arquivo') &&
       home.includes('Adicionar à Tela de Início') && home.includes('isStandalone'));
 
     // keep-alive: só na janela da festa (25/12 16h–03h SP = 19h–06h UTC), só 2026
@@ -463,11 +463,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       (apkRes.headers.get('content-type') || '').includes('android.package-archive'));
     const links = await (await fetch(BASE + '/.well-known/assetlinks.json')).json();
     check('assetlinks do APK íntegro', links[0].target.package_name === 'com.delfesta.app');
-    check('botão Baixar APK no frontend (só Android)', home.includes('Baixar APK (Android)') && home.includes('showApk'));
+    check('botão Baixar APK no frontend (só Android)', home.includes('Clique aqui para baixar') && home.includes('/delfesta.apk') && home.includes('chooseOs'));
     check('primeira tela do celular é baixar/instalar (Android APK, iPhone tela inicial)',
-      home.includes('id="installGate"') && home.includes('Baixar o Delfesta') &&
+      home.includes('id="installGate"') && home.includes('Baixe o nosso') &&
       home.includes('Adicionar à Tela de Início') && home.includes('shouldShowInstallGate') &&
-      home.includes('delfesta_install_skipped') && home.includes('continuar no navegador'));
+      home.includes('delfesta_install_skipped') && home.includes('Continuar sem instalar'));
+    check('participante não vê anfitrião/telão: raiz é só baixar + código + nome',
+      !home.includes('id="home"') && home.includes("ROUTE==='anfitriao'") &&
+      home.includes("ROUTE==='telao'") && home.includes('Seu celular é Android ou iPhone?') &&
+      home.includes('Pronto, fiz isso') && home.includes('arrow-down'));
+    const hostPage = await (await fetch(BASE + '/anfitriao')).text();
+    const telaoPage = await (await fetch(BASE + '/telao')).text();
+    check('links próprios do anfitrião e do telão servem o app',
+      hostPage.includes('installGate') && telaoPage.includes('installGate'));
     // design system / movimento / responsivo / conexão
     check('design system: tokens oficiais, sem gradiente decorativo',
       home.includes('--paper:#faf3e7') && home.includes('--pine:#17453a') &&
