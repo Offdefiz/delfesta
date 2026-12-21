@@ -398,7 +398,7 @@
       <div class="kicker">Bem-vindo à festa</div>
       <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa 🎉</h1>
       <label for="joinCode">Código da festa (o anfitrião mostra)</label>
-      <input id="joinCode" inputmode="numeric" placeholder="6 dígitos" autocomplete="one-time-code"
+      <input id="joinCode" inputmode="numeric" maxlength="8" placeholder="4 a 8 dígitos" autocomplete="one-time-code"
              style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
              onkeydown="if(event.key==='Enter')loadRoster()">
       <div id="pushBox" class="install-box phone-only hidden"></div>
@@ -632,6 +632,7 @@ const HOST_FEEDBACK={
   addGuest:'➕ Convidado adicionado à lista oficial.', removeGuest:'Convidado removido da lista.',
   setGuestName:'✏️ Nome corrigido.', setGuestType:'Marcação adulto/criança salva.',
   applyPendingPoints:'⭐ Ponto pendente aplicado à casa.',
+  setPartyCode:'🔑 Código da festa trocado e salvo!',
 };
 async function guardedAction(fn){
   if(actionBusy) return; actionBusy=true;
@@ -784,6 +785,10 @@ function renderHost(){
   </div>
   ${momentHtml(false)}
   <details class="card settings"><summary>⚙️ Configurações — pessoas, missões, avisos</summary>
+    <h3>🔑 Código da festa</h3>
+    <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
+    <div class="row"><input id="newPartyCode" inputmode="numeric" maxlength="8" placeholder="Novo código (4 a 8 dígitos)" aria-label="Novo código da festa">
+    <button onclick="changePartyCode()">Trocar código</button></div>
     <h3>🕶️ Missões secretas</h3>
     <p class="muted">Distribui em silêncio para quem já entrou e ainda não tem missão. Nada aparece no telão.</p>
     <button onclick="hostAction('distributeMissions')">Distribuir missões</button>
@@ -853,6 +858,12 @@ function openQuiz(){
   });
 }
 
+function changePartyCode(){
+  const code=document.getElementById('newPartyCode').value.trim();
+  if(!/^\d{4,8}$/.test(code)){ msg('Código da festa deve ter de 4 a 8 dígitos.','err'); return; }
+  if(confirm('Trocar o código da festa para '+code+'? Quem ainda não entrou só entra com o código novo.'))
+    hostAction('setPartyCode',{code});
+}
 function renameGuest(rosterId,current){
   const name=prompt('Nome de exibição deste convidado:',current);
   if(name&&name.trim()&&name.trim()!==current) hostAction('setGuestName',{rosterId,name:name.trim()});

@@ -28,7 +28,7 @@ Princípios de desenho:
 ### Anfitrião
 - Acesso protegido por **PIN** definido no primeiro uso: o primeiro PIN digitado vira o PIN oficial da festa.
 - Pode haver cohost (no Natal 2026, Leticia, com Daniel de anfitrião) usando o mesmo PIN.
-- O **código da festa** aparece no topo do modo Anfitrião e é o que os convidados usam para entrar.
+- O **código da festa** (padrão **2512**) aparece no topo do modo Anfitrião, é o que os convidados usam para entrar e pode ser trocado em Configurações (4 a 8 dígitos, ação `setPartyCode` protegida no servidor). Estado antigo sem a flag `codeCustomized` é migrado uma única vez para 2512 na carga; troca do anfitrião nunca é sobrescrita em reinícios nem no reset.
 
 ### Participante
 - Entra com **código da festa** e toca no próprio nome na lista oficial agrupada por casa (24 convidados, Casas 1–7).

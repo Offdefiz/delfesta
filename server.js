@@ -13,7 +13,7 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.j
 // ---------- estado ----------
 function emptyState() {
   return {
-    party: null, // { name, code, phase, pinSalt, pinHash, createdAt }
+    party: null, // { name, code, codeCustomized, phase, pinSalt, pinHash, createdAt }
     people: [], // { id, name, type, personalCode, present, missionId, rosterId, house, note, role }
     // Lista oficial de convidados: a definição (nomes/casas) vive no código
     // (ROSTER); aqui ficam só os ajustes do anfitrião, persistidos, para
@@ -38,6 +38,9 @@ function emptyState() {
   };
 }
 let state = emptyState();
+// Código combinado para esta festa. A migração na carga aplica uma única
+// vez (flag codeCustomized); troca posterior do anfitrião nunca é desfeita.
+const DEFAULT_PARTY_CODE = '2512';
 // Sessões: tokens assinados (HMAC) com SESSION_SECRET — sobrevivem a restart
 // do servidor e funcionam em qualquer plataforma, sem estado de sessão.
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -140,6 +143,16 @@ function normalizeState() {
     for (const r of state.rounds) if (r.status === 'open' && !(state.moment.kind === 'quiz' && state.moment.id === r.id)) r.status = 'closed';
     for (const x of state.polls) if (x.status === 'open' && !(state.moment.kind === 'poll' && state.moment.id === x.id)) x.status = 'closed';
   }
+  // Migração única do código da festa: estado antigo tinha código
+  // aleatório de 6 dígitos e nenhuma forma de trocar. Sem a flag, fixa
+  // 2512 e marca; com a flag (inclusive após troca do anfitrião), nunca
+  // sobrescreve em reinícios.
+  if (state.party && state.party.codeCustomized !== true) {
+    state.party.code = DEFAULT_PARTY_CODE;
+    state.party.codeCustomized = true;
+    return true;
+  }
+  return false;
 }
 async function load() {
   try {
@@ -161,7 +174,11 @@ async function load() {
     persistenceBlocked = true;
     console.error('Erro ao carregar estado (persistência bloqueada para não sobrescrever):', e.message);
   }
-  normalizeState();
+  const migratedPartyCode = normalizeState();
+  if (migratedPartyCode && !persistenceBlocked) {
+    try { await save(); console.log('Código da festa migrado para o padrão combinado.'); }
+    catch (e) { console.error('Erro ao persistir migração do código da festa:', e.message); }
+  }
 }
 
 // ---------- utilidades ----------
@@ -740,7 +757,7 @@ app.post('/api/host/setup', (req, res) => {
   const salt = crypto.randomBytes(16).toString('hex');
   state.party = {
     name: String(partyName || 'Festa da família').slice(0, 80),
-    code: digits(6), phase: 'preparacao',
+    code: DEFAULT_PARTY_CODE, codeCustomized: true, phase: 'preparacao',
     pinSalt: salt, pinHash: hashPin(pin, salt), createdAt: Date.now(),
   };
   feed(`Festa "${state.party.name}" criada!`);
@@ -1213,6 +1230,13 @@ app.post('/api/host/action', async (req, res) => {
       state.moment = null;
       return done();
     }
+    case 'setPartyCode': {
+      const code = String(p.code || '').trim();
+      if (!/^\d{4,8}$/.test(code)) return fail('Código da festa deve ter de 4 a 8 dígitos.');
+      state.party.code = code;
+      state.party.codeCustomized = true;
+      return done({ partyCode: state.party.code });
+    }
     case 'resetParty': {
       const party = state.party;
       const push = state.push; // inscrições e chaves VAPID sobrevivem à nova festa
@@ -1220,8 +1244,10 @@ app.post('/api/host/action', async (req, res) => {
       state = emptyState();
       state.push = push;
       state.roster = roster;
-      state.party = { ...party, code: digits(6), phase: 'preparacao' };
-      feed('Nova festa, novo código. Bora! 🎉');
+      // Reset preserva PIN e código da festa (inclusive troca do
+      // anfitrião): nada de código aleatório quebrando o combinado.
+      state.party = { ...party, phase: 'preparacao' };
+      feed('Nova festa, mesmo código. Bora! 🎉');
       return done({ partyCode: state.party.code });
     }
     default:

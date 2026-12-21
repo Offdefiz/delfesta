@@ -27,16 +27,21 @@ async function req(method, p, body, token) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-  const server = spawn('node', ['server.js'], {
-    cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, SESSION_SECRET: 'test-secret', DATABASE_URL: '', PUSH_MOCK_FILE: pushMockFile },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  try {
+  let server;
+  async function startServer() {
+    server = spawn('node', ['server.js'], {
+      cwd: path.join(__dirname, '..'),
+      env: { ...process.env, PORT: String(PORT), DATA_FILE: dataFile, SESSION_SECRET: 'test-secret', DATABASE_URL: '', PUSH_MOCK_FILE: pushMockFile },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     for (let i = 0; i < 50; i++) {
-      try { const r = await fetch(BASE + '/healthz'); if (r.ok) break; } catch {}
+      try { const r = await fetch(BASE + '/healthz'); if (r.ok) return; } catch {}
       await sleep(200);
     }
+    throw new Error('servidor de teste não subiu');
+  }
+  try {
+    await startServer();
     console.log('Delfesta — smoke test');
 
     let r = await req('GET', '/healthz');
@@ -46,7 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('PIN sem confirmação igual é recusado (armadilha 1)', r.status === 400);
 
     r = await req('POST', '/api/host/setup', { partyName: 'Natal Teste', pin: '1234', pinConfirm: '1234' });
-    check('criar festa + PIN', r.status === 200 && r.data.token && /^\d{6}$/.test(r.data.partyCode), JSON.stringify(r.data));
+    check('criar festa + PIN (código padrão 2512)', r.status === 200 && r.data.token && r.data.partyCode === '2512', JSON.stringify(r.data));
     const host = r.data.token, code = r.data.partyCode;
 
     r = await req('POST', '/api/host/login', { pin: '0000' });
@@ -353,6 +358,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('placar das 7+ casas no telão', finalState.houses.length >= 7 &&
       finalState.houses.every((h) => typeof h.points === 'number'));
 
+    // código da festa: anfitrião troca, inválido é recusado, entrada segue o novo
+    for (const bad of ['123', '123456789', 'abcd', '']) {
+      r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: bad }, host);
+      check('código da festa inválido recusado: "' + bad + '"', r.status === 400);
+    }
+    r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: '4321' }, ana);
+    check('participante NÃO troca código da festa', r.status === 401);
+    r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: '4321' }, host);
+    check('anfitrião troca código da festa', r.status === 200 && r.data.partyCode === '4321', JSON.stringify(r.data));
+    r = await req('POST', '/api/roster', { partyCode: '2512' });
+    check('código antigo deixa de abrir a lista', r.status === 401);
+    r = await req('POST', '/api/roster', { partyCode: '4321' });
+    check('código novo abre a lista oficial', r.status === 200 && r.data.guests.length === 24);
+    r = await req('POST', '/api/join', { partyCode: '4321', rosterId: 'c1-sonia' });
+    check('entrada com código novo funciona', r.status === 200);
+    r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: '2512' }, host);
+    check('anfitrião volta o código para 2512', r.status === 200 && r.data.partyCode === '2512');
+    r = await req('POST', '/api/roster', { partyCode: '2512' });
+    check('lista abre com 2512 de novo', r.status === 200 && r.data.guests.length === 24);
+
     // persistência em arquivo JSON
     await sleep(400);
     check('estado persistido em arquivo JSON', fs.existsSync(dataFile) && JSON.parse(fs.readFileSync(dataFile, 'utf8')).party.name === 'Natal Teste');
@@ -511,6 +536,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       docsText.includes('24') && !docsText.includes('23 pessoas') &&
       !docsText.includes('Daniel + Ceci') && !docsText.includes('central de jogos de celular') &&
       !docsText.includes('sorteia times'));
+    check('frontend troca código nas Configurações e placeholder não fala 6 dígitos',
+      home.includes('changePartyCode') && home.includes('setPartyCode') &&
+      home.includes('placeholder="4 a 8 dígitos"') && !home.includes('placeholder="6 dígitos"'));
+
+    // reset preserva o código combinado (nada de aleatório novo)
+    r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
+    check('reset preserva código 2512', r.status === 200 && r.data.partyCode === '2512', JSON.stringify(r.data));
+    r = await req('POST', '/api/roster', { partyCode: '2512' });
+    check('lista abre com 2512 após reset', r.status === 200 && r.data.guests.length === 24);
+
+    // migração única: estado antigo (código aleatório, sem flag) vira 2512
+    // na carga e persiste; código customizado nunca é sobrescrito.
+    server.kill(); await sleep(300);
+    let saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    saved.party.code = '999999'; delete saved.party.codeCustomized;
+    fs.writeFileSync(dataFile, JSON.stringify(saved));
+    await startServer();
+    r = await req('POST', '/api/roster', { partyCode: '2512' });
+    check('migração: código antigo sem flag vira 2512 na carga', r.status === 200 && r.data.guests.length === 24);
+    r = await req('POST', '/api/roster', { partyCode: '999999' });
+    check('migração: código antigo não é mais aceito', r.status === 401);
+    saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    check('migração persistida com flag', saved.party.code === '2512' && saved.party.codeCustomized === true);
+    server.kill(); await sleep(300);
+    saved.party.code = '4321'; saved.party.codeCustomized = true;
+    fs.writeFileSync(dataFile, JSON.stringify(saved));
+    await startServer();
+    r = await req('POST', '/api/roster', { partyCode: '4321' });
+    check('migração não sobrescreve código customizado', r.status === 200 && r.data.guests.length === 24);
+    r = await req('POST', '/api/roster', { partyCode: '2512' });
+    check('código customizado é o único aceito após reinício', r.status === 401);
+
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}
