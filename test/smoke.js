@@ -235,7 +235,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       byHouse(1).join(',') === 'Sonia,Alexander,Daniel,Leticia,Ladson' &&
       byHouse(2).join(',') === 'Sandra,Izas' &&
       byHouse(3).join(',') === 'Sabrina,Lucas' &&
-      byHouse(4).join(',') === 'Lena,Sidney,Maria Luiza,Namorado da Maria Luiza,Mariana,Matheus' &&
+      byHouse(4).join(',') === 'Lena,Sidney,Maria Luiza,Guilherme,Mariana,Matheus' &&
       byHouse(5).join(',') === 'Bianca,Max,Dom' &&
       byHouse(6).join(',') === 'Ester,Sidclei,Beatriz,Melissa' &&
       byHouse(7).join(',') === 'Geovana,Natan');
@@ -309,8 +309,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('desmarcar criança move o presente de pool',
       giftsNow.find((g) => g.broughtBy === domPerson.id).pool === 'adultos');
     await req('POST', '/api/host/action', { action: 'setGuestType', rosterId: 'c1-ladson', type: 'crianca' }, host);
-    // corrigir nome de exibição (namorado da Maria Luiza)
-    r = await req('POST', '/api/host/action', { action: 'setGuestName', rosterId: 'c4-namorado-maria-luiza', name: 'Namorado da Maria Luiza' }, host);
+    // corrigir nome de exibição (Guilherme, namorado da Maria Luiza)
+    r = await req('POST', '/api/host/action', { action: 'setGuestName', rosterId: 'c4-namorado-maria-luiza', name: 'Guilherme' }, host);
     check('anfitrião corrige nome de exibição', r.status === 200);
     // liberar nome: entrada some, pessoa certa entra de novo com código novo
     r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-leticia' }, host);

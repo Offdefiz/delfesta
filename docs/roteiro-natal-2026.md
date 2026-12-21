@@ -15,7 +15,7 @@
 
 - [ ] Abrir o modo Anfitrião e criar o PIN (o primeiro PIN digitado vira o oficial).
 - [ ] Teste de 10 minutos: PIN → código da festa → tocar no nome → missão coberta → abrir quiz de teste → telão na TV.
-- [ ] Confirmar horário da ceia, Papai Noel/oração/troca de presentes e o nome do namorado da Maria Luiza.
+- [ ] Confirmar horário da ceia, Papai Noel/oração/troca de presentes.
 - [ ] Impressora para os cartões (se for usar) e compra dos materiais dentro dos R$ 50.
 - [ ] Enviar à família a mensagem da bugiganga (cada adulto traz 1 presente "bosta" embrulhado, teto de R$ 20; crianças em pool separado).
 - [ ] Deixar o Telão aberto na TV e o código da festa visível para os convidados entrarem.

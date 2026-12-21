@@ -209,7 +209,7 @@ const ROSTER = [
   { id: 'c4-sidney', name: 'Sidney', house: 4, note: 'tio Sid' },
   { id: 'c4-maria-luiza', name: 'Maria Luiza', house: 4 },
   // Nome ainda não informado: provisório, editável pelo anfitrião na lista.
-  { id: 'c4-namorado-maria-luiza', name: 'Namorado da Maria Luiza', house: 4, note: 'namorado da Maria Luiza' },
+  { id: 'c4-namorado-maria-luiza', name: 'Guilherme', house: 4, note: 'namorado da Maria Luiza' },
   { id: 'c4-mariana', name: 'Mariana', house: 4, type: 'crianca' },
   { id: 'c4-matheus', name: 'Matheus', house: 4, type: 'crianca' },
   { id: 'c5-bianca', name: 'Bianca', house: 5 },
