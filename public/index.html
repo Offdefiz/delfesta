@@ -336,7 +336,8 @@
         <button id="osIos" onclick="chooseOs('ios')">🍎 iPhone<small>Adicionar à tela inicial</small></button>
       </div>
       <div id="gateAndroid" class="hidden">
-        <a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none"><span class="ic">⬇️</span><span>Clique aqui para baixar<small>Download do aplicativo para Android</small></span></a>
+        <a id="gateDownloadApk" class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span class="ic">⬇️</span><span>Clique aqui para baixar<small>Uma vez só: depois abra o arquivo baixado e toque em Instalar</small></span></a>
+        <button class="big secondary" onclick="skipInstallGate()"><span class="ic">▶️</span><span>Já instalei ou quero entrar agora<small>Abrir a festa sem baixar de novo</small></span></button>
         <ol class="steps">
           <li><span>Abra o arquivo que baixou<small>Ele fica nos downloads do celular.</small></span></li>
           <li><span>Toque em Instalar<small>Se o Android perguntar, permita instalar deste navegador. É o aplicativo oficial da festa da família.</small></span></li>
@@ -1055,11 +1056,18 @@ function renderInstall(){
    (iPhone) ANTES de entrar. Não aparece para quem já instalou (standalone
    ou dentro do APK), já entrou na festa, já pulou uma vez, ou está na
    TV/computador. Pular é sempre possível: ninguém fica preso na tela. */
-const isInApk=()=>/;\s*wv\)/i.test(navigator.userAgent);
+const isInApk=()=>/;\s*wv\)|DelfestaApp/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('app')==='android';
 function shouldShowInstallGate(){
   return !IS_HOST_ROUTE&&!IS_TELAO_ROUTE
     &&document.body.dataset.device==='phone'&&!isStandalone()&&!isInApk()
-    &&!partToken&&!localStorage.getItem('delfesta_install_skipped');
+    &&!partToken&&!localStorage.getItem('delfesta_install_skipped')
+    &&new URLSearchParams(location.search).get('entrar')!=='1';
+}
+let apkClicked=false;
+function apkDownloadClicked(el){
+  if(apkClicked){ return false; }
+  apkClicked=true;
+  setTimeout(()=>{ el.innerHTML='<span class="ic">✅</span><span>Baixando o aplicativo<small>Agora abra o arquivo nos downloads e toque em Instalar. Não precisa baixar de novo.</small></span>'; el.style.pointerEvents='none'; el.style.opacity='.75'; },50);
 }
 function skipInstallGate(){
   localStorage.setItem('delfesta_install_skipped','1');
