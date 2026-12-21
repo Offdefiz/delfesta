@@ -464,6 +464,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const links = await (await fetch(BASE + '/.well-known/assetlinks.json')).json();
     check('assetlinks do APK íntegro', links[0].target.package_name === 'com.delfesta.app');
     check('botão Baixar APK no frontend (só Android)', home.includes('Baixar APK (Android)') && home.includes('showApk'));
+    check('primeira tela do celular é baixar/instalar (Android APK, iPhone tela inicial)',
+      home.includes('id="installGate"') && home.includes('Baixar o Delfesta') &&
+      home.includes('Adicionar à Tela de Início') && home.includes('shouldShowInstallGate') &&
+      home.includes('delfesta_install_skipped') && home.includes('continuar no navegador'));
     // design system / movimento / responsivo / conexão
     check('design system: tokens oficiais, sem gradiente decorativo',
       home.includes('--paper:#faf3e7') && home.includes('--pine:#17453a') &&

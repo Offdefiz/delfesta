@@ -159,6 +159,15 @@
     padding:10px 8px;text-align:center;font-size:14px;font-weight:700;color:var(--ink)}
   .install-steps .ic{font-size:24px;display:block;margin-bottom:4px}
   .hero p{color:var(--muted);font-size:17px;margin:0 0 14px}
+  .install-gate .steps{margin:14px 0;padding:0;list-style:none;counter-reset:passo}
+  .install-gate .steps li{counter-increment:passo;display:flex;gap:12px;align-items:flex-start;
+    background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;
+    font-size:16px;font-weight:700;color:var(--ink);text-align:left}
+  .install-gate .steps li::before{content:counter(passo);flex:none;width:30px;height:30px;border-radius:50%;
+    background:var(--pine);color:#fdf6ec;display:flex;align-items:center;justify-content:center;font-weight:900}
+  .install-gate .steps small{display:block;font-weight:600;color:var(--muted);margin-top:2px}
+  .skip-install{width:100%;margin-top:10px;background:none;border:none;color:var(--muted);
+    font:inherit;font-weight:800;text-decoration:underline;padding:12px;cursor:pointer}
   .garland{display:flex;gap:6px;margin:4px 0 16px}
   .garland i{width:16px;height:10px;border-radius:0 0 16px 16px;flex:none}
   .garland i:nth-child(4n+1){background:var(--terra)} .garland i:nth-child(4n+2){background:var(--mustard)}
@@ -299,8 +308,41 @@
   <div id="connBanner" class="conn-banner warn" role="status">📡 Sem conexão com o servidor — mostrando a última tela conhecida e tentando de novo automaticamente.</div>
   <div id="msg" aria-live="polite"></div>
 
+  <!-- PRIMEIRA TELA NO CELULAR: baixar/instalar antes de entrar -->
+  <section id="installGate" class="hidden">
+    <div class="card hero install-gate">
+      <div class="garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="hero-brand"><img src="/icon.svg" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
+      <div class="kicker">Antes de entrar</div>
+      <h1>Coloca o Delfesta<br>no seu celular</h1>
+      <div id="gateAndroid" class="hidden">
+        <p>Baixe o aplicativo da festa. Depois é só tocar no ícone do Delfesta, sem procurar link no meio da comemoração.</p>
+        <a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none"><span class="ic">⬇️</span><span>Baixar o Delfesta<small>Download para Android · arquivo delfesta.apk</small></span></a>
+        <ol class="steps">
+          <li><span>Abra o arquivo baixado<small>Ele fica nos downloads do celular.</small></span></li>
+          <li><span>Toque em Instalar<small>Se o Android perguntar, permita instalar deste navegador. É o aplicativo oficial da festa da família.</small></span></li>
+          <li><span>Abra pelo ícone do Delfesta<small>Aí você entra na festa com o código do anfitrião.</small></span></li>
+        </ol>
+        <button id="gateInstallPwa" class="big secondary hidden" onclick="installApp()"><span class="ic">📲</span><span>Instalar sem baixar arquivo<small>Opção do navegador, com notificações da festa</small></span></button>
+      </div>
+      <div id="gateIos" class="hidden">
+        <p>No iPhone não tem download: você adiciona o Delfesta à tela inicial em menos de um minuto.</p>
+        <ol class="steps">
+          <li><span>Abra esta página no Safari<small>Se você chegou pelo WhatsApp ou Instagram, copie o link e abra no Safari.</small></span></li>
+          <li><span>Toque em Compartilhar ⎙<small>É o botão com a setinha para cima, na barra do Safari.</small></span></li>
+          <li><span>Escolha “Adicionar à Tela de Início”<small>Role a lista um pouco se não aparecer de primeira.</small></span></li>
+          <li><span>Toque em Adicionar e abra pelo ícone<small>O Delfesta fica na tela inicial, igual a um aplicativo.</small></span></li>
+        </ol>
+      </div>
+      <div id="gateOther" class="hidden">
+        <p>Se puder, abra este link no celular para baixar o aplicativo. Ou continue por aqui mesmo.</p>
+      </div>
+      <button class="skip-install" onclick="skipInstallGate()">Já instalei / continuar no navegador</button>
+    </div>
+  </section>
+
   <!-- HOME -->
-  <section id="home">
+  <section id="home" class="hidden">
     <div class="home-grid">
       <div class="card hero">
         <div class="garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -418,7 +460,7 @@ let S=null, gameState={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
-function show(v){ view=v; ['home','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); refresh(true); }
+function show(v){ view=v; ['installGate','home','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); refresh(true); }
 function goHome(){ show('home'); }
 async function api(path,opts={},token){
   const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),12000);
@@ -1011,6 +1053,23 @@ function renderInstall(){
   $('installApk').classList.toggle('hidden',!showApk);
   $('installIos').classList.toggle('hidden',!showIos);
   box.classList.toggle('hidden',!(showAndroid||showApk||showIos));
+  $('gateAndroid').classList.toggle('hidden',!isAndroid());
+  $('gateIos').classList.toggle('hidden',!isIos());
+  $('gateOther').classList.toggle('hidden',isAndroid()||isIos());
+  $('gateInstallPwa').classList.toggle('hidden',!deferredInstall);
+}
+/* Primeira tela do celular: baixar (Android) ou adicionar à tela inicial
+   (iPhone) ANTES de entrar. Não aparece para quem já instalou (standalone
+   ou dentro do APK), já entrou na festa, já pulou uma vez, ou está na
+   TV/computador. Pular é sempre possível: ninguém fica preso na tela. */
+const isInApk=()=>/;\s*wv\)/i.test(navigator.userAgent);
+function shouldShowInstallGate(){
+  return document.body.dataset.device==='phone'&&!isStandalone()&&!isInApk()
+    &&!partToken&&!hostToken&&!localStorage.getItem('delfesta_install_skipped');
+}
+function skipInstallGate(){
+  localStorage.setItem('delfesta_install_skipped','1');
+  show('home');
 }
 window.addEventListener('beforeinstallprompt',(e)=>{
   e.preventDefault(); deferredInstall=e; renderInstall();
@@ -1109,7 +1168,8 @@ renderPushBox();
   const code=new URLSearchParams(location.search).get('code');
   if(code) $('joinCode').value=code;
   if(partToken&&document.body.dataset.device==='phone') show('participant');
-  else refresh();
+  else if(shouldShowInstallGate()){ renderInstall(); show('installGate'); }
+  else show('home');
 })();
 </script>
 </body>
