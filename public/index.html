@@ -398,7 +398,7 @@
       <div class="kicker">Bem-vindo à festa</div>
       <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa 🎉</h1>
       <label for="joinCode">Código da festa (o anfitrião mostra)</label>
-      <input id="joinCode" inputmode="numeric" maxlength="8" placeholder="4 a 8 dígitos" autocomplete="one-time-code"
+      <input id="joinCode" maxlength="12" placeholder="código da festa" autocomplete="off" autocapitalize="none"
              style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
              onkeydown="if(event.key==='Enter')loadRoster()">
       <div id="pushBox" class="install-box phone-only hidden"></div>
@@ -860,7 +860,7 @@ function openQuiz(){
 
 function changePartyCode(){
   const code=document.getElementById('newPartyCode').value.trim();
-  if(!/^\d{4,8}$/.test(code)){ msg('Código da festa deve ter de 4 a 8 dígitos.','err'); return; }
+  if(!/^[a-zA-Z0-9]{4,12}$/.test(code)){ msg('Código da festa deve ter de 4 a 12 letras ou números.','err'); return; }
   if(confirm('Trocar o código da festa para '+code+'? Quem ainda não entrou só entra com o código novo.'))
     hostAction('setPartyCode',{code});
 }

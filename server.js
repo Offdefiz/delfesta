@@ -40,7 +40,7 @@ function emptyState() {
 let state = emptyState();
 // Código combinado para esta festa. A migração na carga aplica uma única
 // vez (flag codeCustomized); troca posterior do anfitrião nunca é desfeita.
-const DEFAULT_PARTY_CODE = '2512';
+const DEFAULT_PARTY_CODE = 'natal';
 // Sessões: tokens assinados (HMAC) com SESSION_SECRET — sobrevivem a restart
 // do servidor e funcionam em qualquer plataforma, sem estado de sessão.
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -145,11 +145,13 @@ function normalizeState() {
   }
   // Migração única do código da festa: estado antigo tinha código
   // aleatório de 6 dígitos e nenhuma forma de trocar. Sem a flag, fixa
-  // 2512 e marca; com a flag (inclusive após troca do anfitrião), nunca
+  // natal e marca; com a flag (inclusive após troca do anfitrião), nunca
   // sobrescreve em reinícios.
-  if (state.party && state.party.codeCustomized !== true) {
+  if (state.party && state.party.codeVersion !== 2) {
+    // Daniel pediu em 21/12/2026: código da festa é "natal".
     state.party.code = DEFAULT_PARTY_CODE;
     state.party.codeCustomized = true;
+    state.party.codeVersion = 2;
     return true;
   }
   return false;
@@ -757,7 +759,7 @@ app.post('/api/host/setup', (req, res) => {
   const salt = crypto.randomBytes(16).toString('hex');
   state.party = {
     name: String(partyName || 'Festa da família').slice(0, 80),
-    code: DEFAULT_PARTY_CODE, codeCustomized: true, phase: 'preparacao',
+    code: DEFAULT_PARTY_CODE, codeCustomized: true, codeVersion: 2, phase: 'preparacao',
     pinSalt: salt, pinHash: hashPin(pin, salt), createdAt: Date.now(),
   };
   feed(`Festa "${state.party.name}" criada!`);
@@ -812,7 +814,7 @@ app.post('/api/roster', (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
   if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
   const { partyCode } = req.body || {};
-  if (String(partyCode || '').trim() !== state.party.code) {
+  if (String(partyCode || '').trim().toLowerCase() !== String(state.party.code).toLowerCase()) {
     noteJoinFailure(req);
     return res.status(401).json({ error: 'Código da festa incorreto.' });
   }
@@ -823,7 +825,7 @@ app.post('/api/join', async (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
   if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
   const { partyCode, name, type, personalCode, rosterId } = req.body || {};
-  if (String(partyCode || '').trim() !== state.party.code) {
+  if (String(partyCode || '').trim().toLowerCase() !== String(state.party.code).toLowerCase()) {
     noteJoinFailure(req);
     return res.status(401).json({ error: 'Código da festa incorreto.' });
   }
@@ -1231,8 +1233,8 @@ app.post('/api/host/action', async (req, res) => {
       return done();
     }
     case 'setPartyCode': {
-      const code = String(p.code || '').trim();
-      if (!/^\d{4,8}$/.test(code)) return fail('Código da festa deve ter de 4 a 8 dígitos.');
+      const code = String(p.code || '').trim().toLowerCase();
+      if (!/^[a-z0-9]{4,12}$/.test(code)) return fail('Código da festa deve ter de 4 a 12 letras ou números.');
       state.party.code = code;
       state.party.codeCustomized = true;
       return done({ partyCode: state.party.code });
