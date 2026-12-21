@@ -377,7 +377,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('lista oficial') && home.includes('setGuestType') &&
       home.includes('releaseGuest') && home.includes('Quem já chegou'));
     check('frontend tem logotipo e tipografia de identidade',
-      home.includes('wordmark') && home.includes('/icon.svg') && home.includes('font-display'));
+      home.includes('wordmark') && home.includes('/icon-192.png') && home.includes('font-display'));
 
     // PWA instalável: manifest, ícones e service worker servidos
     const manifestRes = await fetch(BASE + '/manifest.webmanifest');
@@ -463,6 +463,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       (apkRes.headers.get('content-type') || '').includes('android.package-archive'));
     const links = await (await fetch(BASE + '/.well-known/assetlinks.json')).json();
     check('assetlinks do APK íntegro', links[0].target.package_name === 'com.delfesta.app');
+    // push nativo Android (FCM): registro de token + boas-vindas no mock
+    r = await req('POST', '/api/push/fcm-register', { token: 'token-fcm-de-teste-1234567890' });
+    check('registro FCM do APK aceito com boas-vindas', r.status === 200 && r.data.welcomeSent === true, JSON.stringify(r.data));
+    r = await req('POST', '/api/push/fcm-register', { token: 'token-fcm-de-teste-1234567890' });
+    check('registro FCM repetido não duplica', r.data.already === true);
+    r = await req('POST', '/api/push/fcm-register', { token: 'x' });
+    check('token FCM inválido é recusado', r.status === 400);
     check('botão Baixar APK no frontend (só Android)', home.includes('Clique aqui para baixar') && home.includes('/delfesta.apk') && home.includes('chooseOs'));
     check('primeira tela do celular é baixar/instalar (Android APK, iPhone tela inicial)',
       home.includes('id="installGate"') && home.includes('Baixe o nosso') &&

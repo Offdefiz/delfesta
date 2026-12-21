@@ -32,7 +32,7 @@ function emptyState() {
     // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
     // (só a contagem, e só para o anfitrião). Persiste junto do estado
     // (Supabase), então a chave não troca a cada restart/deploy.
-    push: { vapid: null, subscriptions: [] }, // subs: { endpoint, keys, personId, role, at }
+    push: { vapid: null, subscriptions: [], fcmTokens: [] }, // subs web; fcmTokens: { token, personId, role, at }
     stateVersion: 0, // sobe a cada mutação persistida (cliente evita redesenhar à toa)
     processedOps: {}, // opId -> resultado (idempotência de reenvio/duplo toque)
   };
@@ -395,7 +395,7 @@ function publicState(role, personId) {
   if (role === 'host') {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
     out.pendingPoints = s.pendingPoints;
-    out.pushSubscribers = (s.push?.subscriptions || []).length; // só a contagem
+    out.pushSubscribers = (s.push?.subscriptions || []).length + (s.push?.fcmTokens || []).length; // só a contagem
   }
   if (me) {
     const mission = s.missions.find((m) => m.personId === me.id);
@@ -483,6 +483,7 @@ const webpush = require('web-push');
 function ensurePush() {
   if (!state.push || typeof state.push !== 'object') state.push = { vapid: null, subscriptions: [] };
   if (!Array.isArray(state.push.subscriptions)) state.push.subscriptions = [];
+  if (!Array.isArray(state.push.fcmTokens)) state.push.fcmTokens = [];
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     state.push.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
   } else if (!state.push.vapid) {
@@ -518,6 +519,74 @@ async function sendPush(sub, payload) {
     { TTL: 3600, urgency: 'high' }
   );
 }
+// ---------- push nativo Android (Firebase Cloud Messaging) ----------
+// O APK nao suporta Web Push (WebView); o aviso nativo vai pelo FCM.
+// Credencial: FCM_SERVICE_ACCOUNT_JSON (JSON da conta de servico, ou o
+// mesmo JSON em base64) nas variaveis de ambiente. Sem ela, FCM fica
+// desligado e so o Web Push funciona. A chave NUNCA vai para o repo.
+function fcmServiceAccount() {
+  const raw = process.env.FCM_SERVICE_ACCOUNT_JSON || '';
+  if (!raw) return null;
+  try {
+    const json = raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
+    const sa = JSON.parse(json);
+    return sa.project_id && sa.client_email && sa.private_key ? sa : null;
+  } catch { return null; }
+}
+let fcmAccessToken = null; // { token, exp }
+async function fcmToken(sa) {
+  if (fcmAccessToken && fcmAccessToken.exp > Date.now() + 60000) return fcmAccessToken.token;
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
+    iss: sa.client_email, sub: sa.client_email,
+    aud: 'https://oauth2.googleapis.com/token',
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    iat: now, exp: now + 3600,
+  });
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned)
+    .sign(sa.private_key.replace(/\\n/g, '\n'), 'base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: unsigned + '.' + sig,
+    }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.access_token) throw new Error('FCM auth falhou: ' + r.status);
+  fcmAccessToken = { token: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1000 };
+  return fcmAccessToken.token;
+}
+async function sendFcm(token, payload) {
+  if (process.env.PUSH_MOCK_FILE) {
+    fs.appendFileSync(process.env.PUSH_MOCK_FILE,
+      JSON.stringify({ fcmToken: token, payload }) + '\n');
+    return { statusCode: 200 };
+  }
+  const sa = fcmServiceAccount();
+  if (!sa) { const e = new Error('FCM nao configurado'); e.code = 'fcm-off'; throw e; }
+  const access = await fcmToken(sa);
+  const r = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: {
+        token,
+        notification: { title: payload.title, body: payload.body },
+        data: { url: payload.url || '/' },
+        android: { priority: 'high', notification: { channel_id: 'delfesta' } },
+      } }),
+    });
+  if (!r.ok) {
+    const data = await r.json().catch(() => ({}));
+    const status = data?.error?.status || '';
+    const err = new Error('FCM ' + r.status + ' ' + status);
+    if (r.status === 404 || status === 'UNREGISTERED' || status === 'INVALID_ARGUMENT') err.statusCode = 410;
+    throw err;
+  }
+  return { statusCode: 200 };
+}
 async function pushToAll(payload) {
   ensurePush();
   let sent = 0, failed = 0;
@@ -533,7 +602,23 @@ async function pushToAll(payload) {
     state.push.subscriptions = state.push.subscriptions.filter((s) => !dead.includes(s.endpoint));
     save();
   }
-  return { sent, failed, removed: dead.length, total: state.push.subscriptions.length };
+  // APK Android (FCM): mesmo aviso, canal nativo.
+  const deadFcm = [];
+  for (const rec of state.push.fcmTokens) {
+    try { await sendFcm(rec.token, payload); sent += 1; }
+    catch (e) {
+      if (e.code !== 'fcm-off') failed += 1;
+      if (e.statusCode === 410) deadFcm.push(rec.token);
+    }
+  }
+  if (deadFcm.length) {
+    state.push.fcmTokens = state.push.fcmTokens.filter((t) => !deadFcm.includes(t.token));
+    save();
+  }
+  return {
+    sent, failed, removed: dead.length + deadFcm.length,
+    total: state.push.subscriptions.length + state.push.fcmTokens.length,
+  };
 }
 
 app.get('/api/push/public-key', (req, res) => {
@@ -584,6 +669,43 @@ app.post('/api/push/subscribe', async (req, res) => {
     console.error('Push de boas-vindas falhou:', e.statusCode || e.message);
   }
   res.json({ ok: true, welcomeSent });
+});
+
+// Registro do token FCM do APK Android. O app chama isto (via ponte
+// JavaScript) ao abrir e quando o token gira; boas-vindas na primeira vez.
+app.post('/api/push/fcm-register', async (req, res) => {
+  ensurePush();
+  const token = String((req.body || {}).token || '');
+  if (!/^[A-Za-z0-9_\-:.]{20,512}$/.test(token)) {
+    return res.status(400).json({ error: 'Token de notificação inválido.' });
+  }
+  const a = auth(req);
+  const personId = a && a.role === 'participant' ? a.personId : null;
+  const existing = state.push.fcmTokens.find((t) => t.token === token);
+  if (existing) {
+    if (personId) existing.personId = personId;
+    save();
+    return res.json({ ok: true, already: true, fcmConfigured: !!fcmServiceAccount() || !!process.env.PUSH_MOCK_FILE });
+  }
+  const record = { token, personId, role: a ? a.role : 'guest', at: Date.now() };
+  state.push.fcmTokens.push(record);
+  save();
+  let welcomeSent = false;
+  try {
+    await sendFcm(token, {
+      title: 'Você entrou pro Delfesta 🎉',
+      body: 'Pronto! Os avisos da festa chegam por aqui. Até o dia 25!',
+      url: '/',
+    });
+    welcomeSent = true;
+  } catch (e) {
+    if (e.statusCode === 410) {
+      state.push.fcmTokens = state.push.fcmTokens.filter((t) => t.token !== token);
+      save();
+    }
+    if (e.code !== 'fcm-off') console.error('FCM boas-vindas falhou:', e.message);
+  }
+  res.json({ ok: true, welcomeSent, fcmConfigured: !!fcmServiceAccount() || !!process.env.PUSH_MOCK_FILE });
 });
 
 app.post('/api/push/unsubscribe', (req, res) => {
