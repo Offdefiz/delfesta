@@ -534,10 +534,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('links próprios do anfitrião e do telão servem o app',
       hostPage.includes('installGate') && telaoPage.includes('installGate'));
     // design system / movimento / responsivo / conexão
-    check('design system: tokens oficiais, sem gradiente decorativo',
-      home.includes('--paper:#faf3e7') && home.includes('--pine:#17453a') &&
-      home.includes('--terra:#c8553d') && !home.includes('linear-gradient') &&
-      !home.includes('radial-gradient') && !home.includes('backdrop-filter'));
+    check('design system: liquid glass, Inter, blur e movimento spring',
+      home.includes('LIQUID GLASS') && home.includes('backdrop-filter:blur(24px) saturate(180%)') &&
+      home.includes('family=Inter') && home.includes('--spring') &&
+      !home.includes('class="garland"'));
     check('microinterações e reduced-motion',
       home.includes('cardIn') && home.includes('mission-reveal') &&
       home.includes('prefers-reduced-motion') && home.includes('confetti') &&

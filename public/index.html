@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delfesta — festa da família</title>
 <meta name="description" content="Delfesta: a festa da família Delfino conduzida pelo celular — entrar pelo nome, missão secreta, quiz, votação, bugiganga e telão com o placar das casas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#17453a">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -14,426 +17,582 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Delfesta">
 <style>
-  /* ============ Delfesta — identidade ============
-     Festa da família: papel creme, verde-pinheiro, terracota e
-     vinho de festa. Aconchego feito à mão, sem dourado estourado.
-     Dois corpos, uma alma: celular (claro, toque) e TV (escuro,
-     leitura de longe). Quem decide é body[data-device]. */
-  :root{
-    --paper:#faf3e7; --paper2:#f3e7d3; --ink:#2e2118; --muted:#7a6753;
-    --pine:#17453a; --pine2:#1f5c4d; --terra:#c8553d; --terra2:#a83f2a;
-    --berry:#7c2d3e; --mustard:#d9a441; --card:#fffaf1; --line:#e7d8bf;
-    --ok:#2e7d5b; --bad:#b3372f; --radius:20px; --radius-s:14px;
-    --sp-1:6px; --sp-2:10px; --sp-3:14px; --sp-4:20px; --sp-5:28px;
-    --ease:cubic-bezier(.22,.8,.32,1); --t-fast:180ms; --t-med:240ms;
-    --shadow:0 10px 28px rgba(62,39,20,.14);
-    --shadow-s:0 3px 10px rgba(62,39,20,.12);
-    --font:ui-rounded,"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
-    /* Tipografia de identidade: serifada de convite impresso à mão,
-       só nos títulos e na marca; o corpo continua redondo e legível. */
-    --font-display:Georgia,"Palatino Linotype","Book Antiqua","Iowan Old Style",serif;
-  }
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
-  body{margin:0;font-family:var(--font);background:var(--paper);
-    color:var(--ink);min-height:100vh;font-variant-numeric:tabular-nums}
-  body[data-device="tv"]{background:#10231e;color:#fdf6ec}
-  button{font-family:inherit}
-  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
-    outline:3px solid var(--mustard);outline-offset:2px}
+ /* ============ Delfesta — identidade ============
+ Festa da família: papel creme, verde-pinheiro, terracota e
+ vinho de festa. Aconchego feito à mão, sem dourado estourado.
+ Dois corpos, uma alma: celular (claro, toque) e TV (escuro,
+ leitura de longe). Quem decide é body[data-device]. */
+ :root{
+ --paper:#faf3e7; --paper2:#f3e7d3; --ink:#2e2118; --muted:#7a6753;
+ --pine:#17453a; --pine2:#1f5c4d; --terra:#c8553d; --terra2:#a83f2a;
+ --berry:#7c2d3e; --mustard:#d9a441; --card:#fffaf1; --line:#e7d8bf;
+ --ok:#2e7d5b; --bad:#b3372f; --radius:20px; --radius-s:14px;
+ --sp-1:6px; --sp-2:10px; --sp-3:14px; --sp-4:20px; --sp-5:28px;
+ --ease:cubic-bezier(.22,.8,.32,1); --t-fast:180ms; --t-med:240ms;
+ --shadow:0 10px 28px rgba(62,39,20,.14);
+ --shadow-s:0 3px 10px rgba(62,39,20,.12);
+ --font:ui-rounded,"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+ /* Tipografia de identidade: serifada de convite impresso à mão,
+ só nos títulos e na marca; o corpo continua redondo e legível. */
+ --font-display:Georgia,"Palatino Linotype","Book Antiqua","Iowan Old Style",serif;
+ }
+ *{box-sizing:border-box}
+ html{-webkit-text-size-adjust:100%}
+ body{margin:0;font-family:var(--font);background:var(--paper);
+ color:var(--ink);min-height:100vh;font-variant-numeric:tabular-nums}
+ body[data-device="tv"]{background:#10231e;color:#fdf6ec}
+ button{font-family:inherit}
+ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+ outline:3px solid var(--mustard);outline-offset:2px}
 
-  /* ---------- topo ---------- */
-  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
-    padding:12px 18px;background:var(--paper);
-    border-bottom:2px dashed var(--line)}
-  body[data-device="tv"] header{background:#10231e;border-bottom-color:rgba(253,246,236,.18)}
-  .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);
-    font-weight:700;font-size:27px;letter-spacing:-.5px;color:var(--pine);white-space:nowrap}
-  body[data-device="tv"] .brand{color:#fdf6ec;font-size:34px}
-  .brand .mark{width:42px;height:42px;border-radius:10px;display:block;flex:none;
-    box-shadow:0 4px 12px rgba(62,39,20,.22)}
-  body[data-device="tv"] .brand .mark{width:54px;height:54px}
-  /* wordmark: Del (Delfino) em verde-pinheiro, festa em terracota,
-     pingo terracota e costura tracejada embaixo — igual ao ícone */
-  .wordmark{border-bottom:3px dashed var(--mustard);padding-bottom:1px}
-  .wordmark .w2{color:var(--terra)}
-  body[data-device="tv"] .wordmark .w2{color:#e88a6d}
-  .wordmark .dot{color:var(--terra)}
-  #partyName{color:var(--muted);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  body[data-device="tv"] #partyName{color:#d8c9ae;font-size:20px}
-  .device-badge{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--line);
-    background:var(--card);color:var(--pine);border-radius:999px;padding:8px 14px;
-    font-weight:800;font-size:14px;cursor:pointer;min-height:44px}
-  .device-badge small{font-weight:600;color:var(--muted)}
-  body[data-device="tv"] .device-badge{background:rgba(253,246,236,.1);border-color:rgba(253,246,236,.3);color:#fdf6ec;font-size:17px;padding:10px 18px}
-  body[data-device="tv"] .device-badge small{color:#d8c9ae}
-  .home-btn{border:0;background:transparent;color:var(--pine);font-weight:800;font-size:16px;
-    cursor:pointer;padding:10px 8px;min-height:44px}
-  body[data-device="tv"] .home-btn{color:#fdf6ec;font-size:19px}
+ /* ---------- topo ---------- */
+ header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
+ padding:12px 18px;background:var(--paper);
+ border-bottom:2px dashed var(--line)}
+ body[data-device="tv"] header{background:#10231e;border-bottom-color:rgba(253,246,236,.18)}
+ .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);
+ font-weight:700;font-size:27px;letter-spacing:-.5px;color:var(--pine);white-space:nowrap}
+ body[data-device="tv"] .brand{color:#fdf6ec;font-size:34px}
+ .brand .mark{width:42px;height:42px;border-radius:10px;display:block;flex:none;
+ box-shadow:0 4px 12px rgba(62,39,20,.22)}
+ body[data-device="tv"] .brand .mark{width:54px;height:54px}
+ /* wordmark: Del (Delfino) em verde-pinheiro, festa em terracota,
+ pingo terracota e costura tracejada embaixo — igual ao ícone */
+ .wordmark{border-bottom:3px dashed var(--mustard);padding-bottom:1px}
+ .wordmark .w2{color:var(--terra)}
+ body[data-device="tv"] .wordmark .w2{color:#e88a6d}
+ .wordmark .dot{color:var(--terra)}
+ #partyName{color:var(--muted);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ body[data-device="tv"] #partyName{color:#d8c9ae;font-size:20px}
+ .device-badge{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--line);
+ background:var(--card);color:var(--pine);border-radius:999px;padding:8px 14px;
+ font-weight:800;font-size:14px;cursor:pointer;min-height:44px}
+ .device-badge small{font-weight:600;color:var(--muted)}
+ body[data-device="tv"] .device-badge{background:rgba(253,246,236,.1);border-color:rgba(253,246,236,.3);color:#fdf6ec;font-size:17px;padding:10px 18px}
+ body[data-device="tv"] .device-badge small{color:#d8c9ae}
+ .home-btn{border:0;background:transparent;color:var(--pine);font-weight:800;font-size:16px;
+ cursor:pointer;padding:10px 8px;min-height:44px}
+ body[data-device="tv"] .home-btn{color:#fdf6ec;font-size:19px}
 
-  main{max-width:880px;margin:0 auto;padding:18px 16px 110px}
-  body[data-device="tv"] main{max-width:1560px;padding:26px 34px 60px}
+ main{max-width:880px;margin:0 auto;padding:18px 16px 110px}
+ body[data-device="tv"] main{max-width:1560px;padding:26px 34px 60px}
 
-  /* ---------- cartões e controles ---------- */
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:20px;margin:14px 0;box-shadow:var(--shadow)}
-  body[data-device="tv"] .card{background:rgba(253,246,236,.07);border-color:rgba(253,246,236,.16);box-shadow:none}
-  h1,h2{font-family:var(--font-display);letter-spacing:-.3px}
-  h2{margin:2px 0 12px;font-size:25px}
-  h3{margin:18px 0 8px;color:var(--terra2);font-size:18px}
-  body[data-device="tv"] h3{color:var(--mustard)}
-  button{background:var(--pine);color:#fff;border:0;border-radius:14px;padding:13px 18px;
-    font-weight:800;font-size:16px;cursor:pointer;margin:4px 4px 4px 0;min-height:52px;
-    transition:transform .08s ease,filter .15s ease}
-  button:hover{filter:brightness(1.08)} button:active{transform:scale(.98)}
-  button.secondary{background:var(--paper2);color:var(--pine)}
-  body[data-device="tv"] button.secondary{background:rgba(253,246,236,.14);color:#fdf6ec}
-  button.danger{background:var(--bad);color:#fff}
-  button:disabled{opacity:.45;cursor:default}
-  input,select,textarea{width:100%;padding:14px;border-radius:14px;border:2px solid var(--line);
-    background:#fff;color:var(--ink);font-size:17px;margin:4px 0 12px;font-family:inherit}
-  body[data-device="tv"] input,body[data-device="tv"] select,body[data-device="tv"] textarea{
-    background:rgba(253,246,236,.1);border-color:rgba(253,246,236,.3);color:#fdf6ec}
-  label{font-size:14px;font-weight:700;color:var(--muted)}
-  body[data-device="tv"] label{color:#d8c9ae}
-  .big{font-size:19px;padding:18px;width:100%;margin:8px 0;border-radius:16px;text-align:left;
-    display:flex;align-items:center;gap:14px}
-  a.big{background:var(--paper2);color:var(--pine);font-weight:800;box-sizing:border-box}
-  .big .ic{font-size:26px;flex:none}
-  .big small{display:block;font-weight:600;font-size:14px;opacity:.85;margin-top:2px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
-  .muted{color:var(--muted);font-size:14px}
-  body[data-device="tv"] .muted{color:#d8c9ae}
-  .warn{background:#fdf0d5;border:2px dashed var(--mustard);color:#6b4a08;padding:14px;border-radius:16px;margin:10px 0}
-  .err{background:#fbe3e0;border:2px solid var(--bad);color:#7c1d18;padding:14px;border-radius:16px;margin:10px 0}
-  .okmsg{background:#e2f2e7;border:2px solid var(--ok);color:#17452f;padding:14px;border-radius:16px;margin:10px 0}
-  body[data-device="tv"] .warn{background:rgba(217,164,65,.16);color:#ffe9bd}
-  body[data-device="tv"] .err{background:rgba(179,55,47,.25);color:#ffd9d4}
-  body[data-device="tv"] .okmsg{background:rgba(46,125,91,.3);color:#d7f5e3}
-  #msg{position:sticky;top:74px;z-index:15}
-  .team{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;
-    border-radius:16px;margin:8px 0;background:var(--paper);border:1px solid var(--line);border-left:10px solid #888}
-  body[data-device="tv"] .team{background:rgba(253,246,236,.08);border-color:rgba(253,246,236,.14)}
-  .team .pts{font-size:34px;font-weight:900;color:var(--pine)}
-  body[data-device="tv"] .team .pts{color:#fdf6ec}
-  .pill{display:inline-block;background:var(--paper2);border-radius:999px;padding:4px 10px;margin:2px;font-size:14px}
-  .code{font-size:52px;font-weight:900;letter-spacing:8px;text-align:center;color:var(--terra2);
-    background:var(--paper);border:2px dashed var(--mustard);border-radius:18px;padding:14px 6px;margin:10px 0}
-  body[data-device="tv"] .code{background:rgba(253,246,236,.08);color:var(--mustard)}
-  .feed div{padding:8px 0;border-bottom:1px dashed var(--line)}
-  body[data-device="tv"] .feed div{border-bottom-color:rgba(253,246,236,.16)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .host-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
-  .host-actions button{min-height:96px;font-size:20px;border-radius:18px}
-  .host-actions small{display:block;font-size:13px;font-weight:600;opacity:.85;margin-top:4px}
-  details.settings{margin-top:14px}
-  details.settings>summary{cursor:pointer;font-weight:800;padding:14px 4px;font-size:17px}
-  .moment-big{font-size:24px;line-height:1.35}
-  .hidden{display:none!important}
-  .bar{height:16px;background:var(--paper2);border-radius:9px;overflow:hidden}
-  .bar i{display:block;height:100%;background:var(--terra);transition:width .5s var(--ease)}
-  .option{width:100%;text-align:left;background:var(--paper);color:var(--ink);border:2px solid var(--line)}
-  body[data-device="tv"] .option{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2)}
-  .option.sel{outline:3px solid var(--terra);border-color:transparent}
-  img.photo{max-width:100%;border-radius:12px;margin:6px 0}
+ /* ---------- cartões e controles ---------- */
+ .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+ padding:20px;margin:14px 0;box-shadow:var(--shadow)}
+ body[data-device="tv"] .card{background:rgba(253,246,236,.07);border-color:rgba(253,246,236,.16);box-shadow:none}
+ h1,h2{font-family:var(--font-display);letter-spacing:-.3px}
+ h2{margin:2px 0 12px;font-size:25px}
+ h3{margin:18px 0 8px;color:var(--terra2);font-size:18px}
+ body[data-device="tv"] h3{color:var(--mustard)}
+ button{background:var(--pine);color:#fff;border:0;border-radius:14px;padding:13px 18px;
+ font-weight:800;font-size:16px;cursor:pointer;margin:4px 4px 4px 0;min-height:52px;
+ transition:transform .08s ease,filter .15s ease}
+ button:hover{filter:brightness(1.08)} button:active{transform:scale(.98)}
+ button.secondary{background:var(--paper2);color:var(--pine)}
+ body[data-device="tv"] button.secondary{background:rgba(253,246,236,.14);color:#fdf6ec}
+ button.danger{background:var(--bad);color:#fff}
+ button:disabled{opacity:.45;cursor:default}
+ input,select,textarea{width:100%;padding:14px;border-radius:14px;border:2px solid var(--line);
+ background:#fff;color:var(--ink);font-size:17px;margin:4px 0 12px;font-family:inherit}
+ body[data-device="tv"] input,body[data-device="tv"] select,body[data-device="tv"] textarea{
+ background:rgba(253,246,236,.1);border-color:rgba(253,246,236,.3);color:#fdf6ec}
+ label{font-size:14px;font-weight:700;color:var(--muted)}
+ body[data-device="tv"] label{color:#d8c9ae}
+ .big{font-size:19px;padding:18px;width:100%;margin:8px 0;border-radius:16px;text-align:left;
+ display:flex;align-items:center;gap:14px}
+ a.big{background:var(--paper2);color:var(--pine);font-weight:800;box-sizing:border-box}
+ .big .ic{font-size:26px;flex:none}
+ .big small{display:block;font-weight:600;font-size:14px;opacity:.85;margin-top:2px}
+ .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+ .muted{color:var(--muted);font-size:14px}
+ body[data-device="tv"] .muted{color:#d8c9ae}
+ .warn{background:#fdf0d5;border:2px dashed var(--mustard);color:#6b4a08;padding:14px;border-radius:16px;margin:10px 0}
+ .err{background:#fbe3e0;border:2px solid var(--bad);color:#7c1d18;padding:14px;border-radius:16px;margin:10px 0}
+ .okmsg{background:#e2f2e7;border:2px solid var(--ok);color:#17452f;padding:14px;border-radius:16px;margin:10px 0}
+ body[data-device="tv"] .warn{background:rgba(217,164,65,.16);color:#ffe9bd}
+ body[data-device="tv"] .err{background:rgba(179,55,47,.25);color:#ffd9d4}
+ body[data-device="tv"] .okmsg{background:rgba(46,125,91,.3);color:#d7f5e3}
+ #msg{position:sticky;top:74px;z-index:15}
+ .team{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;
+ border-radius:16px;margin:8px 0;background:var(--paper);border:1px solid var(--line);border-left:10px solid #888}
+ body[data-device="tv"] .team{background:rgba(253,246,236,.08);border-color:rgba(253,246,236,.14)}
+ .team .pts{font-size:34px;font-weight:900;color:var(--pine)}
+ body[data-device="tv"] .team .pts{color:#fdf6ec}
+ .pill{display:inline-block;background:var(--paper2);border-radius:999px;padding:4px 10px;margin:2px;font-size:14px}
+ .code{font-size:52px;font-weight:900;letter-spacing:8px;text-align:center;color:var(--terra2);
+ background:var(--paper);border:2px dashed var(--mustard);border-radius:18px;padding:14px 6px;margin:10px 0}
+ body[data-device="tv"] .code{background:rgba(253,246,236,.08);color:var(--mustard)}
+ .feed div{padding:8px 0;border-bottom:1px dashed var(--line)}
+ body[data-device="tv"] .feed div{border-bottom-color:rgba(253,246,236,.16)}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+ .host-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+ .host-actions button{min-height:96px;font-size:20px;border-radius:18px}
+ .host-actions small{display:block;font-size:13px;font-weight:600;opacity:.85;margin-top:4px}
+ details.settings{margin-top:14px}
+ details.settings>summary{cursor:pointer;font-weight:800;padding:14px 4px;font-size:17px}
+ .moment-big{font-size:24px;line-height:1.35}
+ .hidden{display:none!important}
+ .bar{height:16px;background:var(--paper2);border-radius:9px;overflow:hidden}
+ .bar i{display:block;height:100%;background:var(--terra);transition:width .5s var(--ease)}
+ .option{width:100%;text-align:left;background:var(--paper);color:var(--ink);border:2px solid var(--line)}
+ body[data-device="tv"] .option{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2)}
+ .option.sel{outline:3px solid var(--terra);border-color:transparent}
+ img.photo{max-width:100%;border-radius:12px;margin:6px 0}
 
-  /* ---------- entrada (home) ---------- */
-  .hero{padding:26px 22px}
-  .hero .kicker{font-weight:900;letter-spacing:2px;font-size:12px;text-transform:uppercase;color:var(--terra)}
-  .hero h1{font-size:clamp(32px,7vw,46px);margin:8px 0 6px;line-height:1.05}
-  .hero-brand{display:flex;align-items:center;gap:14px;margin:2px 0 14px}
-  .hero-brand img{width:72px;height:72px;border-radius:16px;box-shadow:0 8px 20px rgba(62,39,20,.22)}
-  .hero-brand .wordmark{font-family:var(--font-display);font-weight:700;
-    font-size:clamp(40px,9vw,58px);letter-spacing:-1.5px;color:var(--pine);line-height:1}
-  body[data-device="tv"] .hero-brand img{width:104px;height:104px;border-radius:22px}
-  body[data-device="tv"] .hero-brand .wordmark{color:#fdf6ec;font-size:84px}
-  .install-box{margin:14px 0 4px;padding:14px;border:2px dashed var(--mustard);
-    border-radius:16px;background:#fdf6e3}
-  body[data-device="tv"] .install-box{display:none}
-  .install-box b{font-family:var(--font-display);font-size:19px;color:var(--pine)}
-  .install-box p{color:var(--muted);font-size:15px;margin:6px 0 10px}
-  .install-box button{width:100%;justify-content:center}
-  .install-steps{display:flex;gap:8px;align-items:stretch;margin-top:8px}
-  .install-steps div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;
-    padding:10px 8px;text-align:center;font-size:14px;font-weight:700;color:var(--ink)}
-  .install-steps .ic{font-size:24px;display:block;margin-bottom:4px}
-  .hero p{color:var(--muted);font-size:17px;margin:0 0 14px}
-  .install-gate .steps{margin:14px 0;padding:0;list-style:none;counter-reset:passo}
-  .install-gate .steps li{counter-increment:passo;display:flex;gap:12px;align-items:flex-start;
-    background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;
-    font-size:16px;font-weight:700;color:var(--ink);text-align:left}
-  .install-gate .steps li::before{content:counter(passo);flex:none;width:30px;height:30px;border-radius:50%;
-    background:var(--pine);color:#fdf6ec;display:flex;align-items:center;justify-content:center;font-weight:900}
-  .install-gate .steps small{display:block;font-weight:600;color:var(--muted);margin-top:2px}
-  .os-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
-  .os-choice button{font:inherit;font-weight:900;font-size:19px;padding:20px 10px;border-radius:18px;
-    border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
-  .os-choice button small{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-top:4px}
-  .os-choice button.on{border-color:var(--pine);background:var(--pine);color:#fdf6ec}
-  .os-choice button.on small{color:#d8c9ae}
-  .ios-demo{background:#f2f2f7;border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;text-align:left}
-  .ios-demo .cap{font-weight:900;color:var(--pine);margin-bottom:10px}
-  .safari-bar{display:flex;justify-content:space-around;align-items:center;background:#fff;border:1px solid #ddd;
-    border-radius:12px;padding:10px 4px;font-size:22px;color:#8e8e93;position:relative}
-  .safari-bar .share{color:#007aff;font-weight:900;position:relative}
-  .arrow-down{display:block;text-align:center;font-size:30px;line-height:1;color:var(--terra);font-weight:900;animation:bob 1s infinite alternate}
-  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(5px)}}
-  .ios-menu{background:#fff;border:1px solid #ddd;border-radius:14px;overflow:hidden}
-  .ios-menu div{padding:13px 16px;border-bottom:1px solid #eee;font-weight:700;color:#333;display:flex;justify-content:space-between}
-  .ios-menu div:last-child{border-bottom:none}
-  .ios-menu .target{background:#e8f5ee;color:var(--pine);font-weight:900}
-  .skip-install{width:100%;margin-top:10px;background:none;border:none;color:var(--muted);
-    font:inherit;font-weight:800;text-decoration:underline;padding:12px;cursor:pointer}
-  .garland{display:flex;gap:6px;margin:4px 0 16px}
-  .garland i{width:16px;height:10px;border-radius:0 0 16px 16px;flex:none}
-  .garland i:nth-child(4n+1){background:var(--terra)} .garland i:nth-child(4n+2){background:var(--mustard)}
-  .garland i:nth-child(4n+3){background:var(--pine2)} .garland i:nth-child(4n+4){background:var(--berry)}
-  .join-qr{text-align:center}
-  .join-qr img{width:min(300px,70vw);height:auto;border-radius:18px;border:10px solid #fff;box-shadow:var(--shadow);background:#fff}
-  .join-url{font-size:clamp(20px,3.4vw,34px);font-weight:900;letter-spacing:.5px;word-break:break-all}
-  body[data-device="phone"] .tv-only{display:none!important}
-  body[data-device="tv"] .phone-only{display:none!important}
-  body[data-device="tv"] .home-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:22px;align-items:stretch}
-  body[data-device="tv"] .hero h1{font-size:64px}
-  body[data-device="tv"] .hero p{color:#d8c9ae;font-size:22px}
-  body[data-device="tv"] .big{font-size:26px;padding:26px;min-height:96px}
-  body[data-device="tv"] .big .ic{font-size:38px}
-  body[data-device="tv"] .big small{font-size:17px}
+ /* ---------- entrada (home) ---------- */
+ .hero{padding:26px 22px}
+ .hero .kicker{font-weight:900;letter-spacing:2px;font-size:12px;text-transform:uppercase;color:var(--terra)}
+ .hero h1{font-size:clamp(32px,7vw,46px);margin:8px 0 6px;line-height:1.05}
+ .hero-brand{display:flex;align-items:center;gap:14px;margin:2px 0 14px}
+ .hero-brand img{width:72px;height:72px;border-radius:16px;box-shadow:0 8px 20px rgba(62,39,20,.22)}
+ .hero-brand .wordmark{font-family:var(--font-display);font-weight:700;
+ font-size:clamp(40px,9vw,58px);letter-spacing:-1.5px;color:var(--pine);line-height:1}
+ body[data-device="tv"] .hero-brand img{width:104px;height:104px;border-radius:22px}
+ body[data-device="tv"] .hero-brand .wordmark{color:#fdf6ec;font-size:84px}
+ .install-box{margin:14px 0 4px;padding:14px;border:2px dashed var(--mustard);
+ border-radius:16px;background:#fdf6e3}
+ body[data-device="tv"] .install-box{display:none}
+ .install-box b{font-family:var(--font-display);font-size:19px;color:var(--pine)}
+ .install-box p{color:var(--muted);font-size:15px;margin:6px 0 10px}
+ .install-box button{width:100%;justify-content:center}
+ .install-steps{display:flex;gap:8px;align-items:stretch;margin-top:8px}
+ .install-steps div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;
+ padding:10px 8px;text-align:center;font-size:14px;font-weight:700;color:var(--ink)}
+ .install-steps .ic{font-size:24px;display:block;margin-bottom:4px}
+ .hero p{color:var(--muted);font-size:17px;margin:0 0 14px}
+ .install-gate .steps{margin:14px 0;padding:0;list-style:none;counter-reset:passo}
+ .install-gate .steps li{counter-increment:passo;display:flex;gap:12px;align-items:flex-start;
+ background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;
+ font-size:16px;font-weight:700;color:var(--ink);text-align:left}
+ .install-gate .steps li::before{content:counter(passo);flex:none;width:30px;height:30px;border-radius:50%;
+ background:var(--pine);color:#fdf6ec;display:flex;align-items:center;justify-content:center;font-weight:900}
+ .install-gate .steps small{display:block;font-weight:600;color:var(--muted);margin-top:2px}
+ .os-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+ .os-choice button{font:inherit;font-weight:900;font-size:19px;padding:20px 10px;border-radius:18px;
+ border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+ .os-choice button small{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-top:4px}
+ .os-choice button.on{border-color:var(--pine);background:var(--pine);color:#fdf6ec}
+ .os-choice button.on small{color:#d8c9ae}
+ .ios-demo{background:#f2f2f7;border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;text-align:left}
+ .ios-demo .cap{font-weight:900;color:var(--pine);margin-bottom:10px}
+ .safari-bar{display:flex;justify-content:space-around;align-items:center;background:#fff;border:1px solid #ddd;
+ border-radius:12px;padding:10px 4px;font-size:22px;color:#8e8e93;position:relative}
+ .safari-bar .share{color:#007aff;font-weight:900;position:relative}
+ .arrow-down{display:block;text-align:center;font-size:30px;line-height:1;color:var(--terra);font-weight:900;animation:bob 1s infinite alternate}
+ @keyframes bob{from{transform:translateY(0)}to{transform:translateY(5px)}}
+ .ios-menu{background:#fff;border:1px solid #ddd;border-radius:14px;overflow:hidden}
+ .ios-menu div{padding:13px 16px;border-bottom:1px solid #eee;font-weight:700;color:#333;display:flex;justify-content:space-between}
+ .ios-menu div:last-child{border-bottom:none}
+ .ios-menu .target{background:#e8f5ee;color:var(--pine);font-weight:900}
+ .skip-install{width:100%;margin-top:10px;background:none;border:none;color:var(--muted);
+ font:inherit;font-weight:800;text-decoration:underline;padding:12px;cursor:pointer}
+ .garland{display:flex;gap:6px;margin:4px 0 16px}
+ .garland i{width:16px;height:10px;border-radius:0 0 16px 16px;flex:none}
+ .garland i:nth-child(4n+1){background:var(--terra)} .garland i:nth-child(4n+2){background:var(--mustard)}
+ .garland i:nth-child(4n+3){background:var(--pine2)} .garland i:nth-child(4n+4){background:var(--berry)}
+ .join-qr{text-align:center}
+ .join-qr img{width:min(300px,70vw);height:auto;border-radius:18px;border:10px solid #fff;box-shadow:var(--shadow);background:#fff}
+ .join-url{font-size:clamp(20px,3.4vw,34px);font-weight:900;letter-spacing:.5px;word-break:break-all}
+ body[data-device="phone"] .tv-only{display:none!important}
+ body[data-device="tv"] .phone-only{display:none!important}
+ body[data-device="tv"] .home-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:22px;align-items:stretch}
+ body[data-device="tv"] .hero h1{font-size:64px}
+ body[data-device="tv"] .hero p{color:#d8c9ae;font-size:22px}
+ body[data-device="tv"] .big{font-size:26px;padding:26px;min-height:96px}
+ body[data-device="tv"] .big .ic{font-size:38px}
+ body[data-device="tv"] .big small{font-size:17px}
 
-  /* ---------- abas (celular: uma ação por tela) ---------- */
-  /* computador/TV: painel em grade ampla, tudo à vista */
+ /* ---------- abas (celular: uma ação por tela) ---------- */
+ /* computador/TV: painel em grade ampla, tudo à vista */
 
-  /* ---------- missão secreta: abrir/esconder ---------- */
-  .mission-cover{text-align:center;padding:8px 0}
-  .mission-cover .lock{font-size:40px}
-  .mission-text{font-size:20px;font-weight:700;line-height:1.4}
+ /* ---------- missão secreta: abrir/esconder ---------- */
+ .mission-cover{text-align:center;padding:8px 0}
+ .mission-cover .lock{font-size:40px}
+ .mission-text{font-size:20px;font-weight:700;line-height:1.4}
 
-  /* ---------- lista oficial de convidados ---------- */
-  .house-title{display:flex;align-items:center;gap:10px;margin:22px 0 8px;
-    font-family:var(--font-display);font-size:21px;color:var(--pine)}
-  body[data-device="tv"] .house-title{color:#fdf6ec;font-size:26px}
-  .house-title .count{font-family:var(--font);font-size:13px;font-weight:800;color:var(--muted);
-    background:var(--paper2);border-radius:999px;padding:3px 10px}
-  body[data-device="tv"] .house-title .count{background:rgba(253,246,236,.14);color:#d8c9ae}
-  .guest-grid{display:grid;grid-template-columns:1fr;gap:8px}
-  body[data-device="tv"] .guest-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
-  .guest{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0;
-    background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:16px;
-    padding:14px 16px;min-height:64px;font-size:18px}
-  body[data-device="tv"] .guest{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2);font-size:21px}
-  .guest .who{flex:1;min-width:0}
-  .guest .who b{display:block}
-  .guest .who small{display:block;font-weight:600;color:var(--muted);font-size:14px}
-  body[data-device="tv"] .guest .who small{color:#d8c9ae}
-  .guest .st{flex:none;font-size:13px;font-weight:800;border-radius:999px;padding:5px 11px;
-    background:var(--paper2);color:var(--muted)}
-  .guest.taken{opacity:.75}
-  .guest.taken .st{background:#e2f2e7;color:#17452f}
-  .guest.sel{outline:3px solid var(--terra);border-color:transparent;opacity:1}
-  .house-bar{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:17px}
-  .house-bar .hn{flex:none;width:86px;font-weight:800}
-  .house-bar .bar{flex:1}
-  .house-bar .hc{flex:none;font-weight:800;min-width:52px;text-align:right}
-  body[data-device="tv"] .house-bar{font-size:24px}
-  body[data-device="tv"] .house-bar .hn{width:120px}
+ /* ---------- lista oficial de convidados ---------- */
+ .house-title{display:flex;align-items:center;gap:10px;margin:22px 0 8px;
+ font-family:var(--font-display);font-size:21px;color:var(--pine)}
+ body[data-device="tv"] .house-title{color:#fdf6ec;font-size:26px}
+ .house-title .count{font-family:var(--font);font-size:13px;font-weight:800;color:var(--muted);
+ background:var(--paper2);border-radius:999px;padding:3px 10px}
+ body[data-device="tv"] .house-title .count{background:rgba(253,246,236,.14);color:#d8c9ae}
+ .guest-grid{display:grid;grid-template-columns:1fr;gap:8px}
+ body[data-device="tv"] .guest-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+ .guest{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0;
+ background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:16px;
+ padding:14px 16px;min-height:64px;font-size:18px}
+ body[data-device="tv"] .guest{background:rgba(253,246,236,.09);color:#fdf6ec;border-color:rgba(253,246,236,.2);font-size:21px}
+ .guest .who{flex:1;min-width:0}
+ .guest .who b{display:block}
+ .guest .who small{display:block;font-weight:600;color:var(--muted);font-size:14px}
+ body[data-device="tv"] .guest .who small{color:#d8c9ae}
+ .guest .st{flex:none;font-size:13px;font-weight:800;border-radius:999px;padding:5px 11px;
+ background:var(--paper2);color:var(--muted)}
+ .guest.taken{opacity:.75}
+ .guest.taken .st{background:#e2f2e7;color:#17452f}
+ .guest.sel{outline:3px solid var(--terra);border-color:transparent;opacity:1}
+ .house-bar{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:17px}
+ .house-bar .hn{flex:none;width:86px;font-weight:800}
+ .house-bar .bar{flex:1}
+ .house-bar .hc{flex:none;font-weight:800;min-width:52px;text-align:right}
+ body[data-device="tv"] .house-bar{font-size:24px}
+ body[data-device="tv"] .house-bar .hn{width:120px}
 
-  /* ---------- telão ---------- */
-  #telao h1{font-size:clamp(34px,5vw,64px);text-align:center;margin:6px 0 16px}
-  body[data-device="tv"] #telao .telao-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:22px;align-items:start}
-  body[data-device="tv"] #telao .team{font-size:30px;padding:20px 24px}
-  body[data-device="tv"] #telao .team .pts{font-size:72px}
-  body[data-device="tv"] #telao h2{font-size:36px}
-  body[data-device="tv"] #telao .feed{font-size:22px}
-  .winner{text-align:center;padding:30px 18px}
-  .winner .trophy{font-size:84px;line-height:1}
-  .winner .name{font-size:clamp(36px,6vw,58px);font-weight:900}
-  .winner .score{font-size:clamp(20px,3vw,30px);color:var(--muted)}
-  body[data-device="tv"] .winner .score{color:#d8c9ae}
+ /* ---------- telão ---------- */
+ #telao h1{font-size:clamp(34px,5vw,64px);text-align:center;margin:6px 0 16px}
+ body[data-device="tv"] #telao .telao-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:22px;align-items:start}
+ body[data-device="tv"] #telao .team{font-size:30px;padding:20px 24px}
+ body[data-device="tv"] #telao .team .pts{font-size:72px}
+ body[data-device="tv"] #telao h2{font-size:36px}
+ body[data-device="tv"] #telao .feed{font-size:22px}
+ .winner{text-align:center;padding:30px 18px}
+ .winner .trophy{font-size:84px;line-height:1}
+ .winner .name{font-size:clamp(36px,6vw,58px);font-weight:900}
+ .winner .score{font-size:clamp(20px,3vw,30px);color:var(--muted)}
+ body[data-device="tv"] .winner .score{color:#d8c9ae}
 
-  /* ---------- refinamento: sistema, movimento, estados ---------- */
-  .card{animation:cardIn var(--t-med) var(--ease) both}
-  @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  @keyframes popIn{0%{opacity:0;transform:scale(.96)}60%{transform:scale(1.015)}100%{opacity:1;transform:scale(1)}}
-  @keyframes scoreFlash{0%{background:#fdf0d5}100%{background:transparent}}
-  @keyframes stitchPulse{0%,100%{opacity:1}50%{opacity:.45}}
-  .team.flash{animation:scoreFlash 1.6s var(--ease)}
-  .team .pts{font-variant-numeric:tabular-nums;letter-spacing:-1px}
-  .code,.hc,.count{font-variant-numeric:tabular-nums}
-  button{transition:transform var(--t-fast) var(--ease),filter var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease)}
-  button[aria-busy="true"]{opacity:.65;pointer-events:none}
-  .option.sel::after{content:" ✓ registrado";font-weight:900;color:var(--ok)}
-  body[data-device="tv"] .option.sel::after{color:#9fe3bd}
-  .mission-reveal{animation:popIn 420ms var(--ease) both;border:2px dashed var(--mustard)}
-  .status-strip{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
-  .status-strip .pill{background:var(--paper);border:1px solid var(--line);font-weight:800}
-  .conn-banner{display:none;position:sticky;top:74px;z-index:16}
-  .conn-banner.on{display:block}
-  .tv-state{display:inline-block;font-weight:900;letter-spacing:2px;text-transform:uppercase;
-    font-size:14px;color:var(--mustard);border:2px dashed rgba(217,164,65,.55);
-    border-radius:999px;padding:6px 16px;margin-bottom:10px}
-  body[data-device="tv"] .tv-state{font-size:19px}
-  .winner{animation:popIn 600ms var(--ease) both}
-  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
-  .confetti i{position:absolute;top:-14px;width:10px;height:16px;border-radius:2px;
-    animation:fall 2.8s ease-in forwards}
-  @keyframes fall{to{transform:translateY(108vh) rotate(640deg);opacity:.15}}
-  details.settings>summary{min-height:52px;display:flex;align-items:center}
-  .settings h3{border-top:2px dashed var(--line);padding-top:16px}
-  .history-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
-  @media (max-width:480px){
-    header{flex-wrap:wrap;padding:10px 12px;gap:8px}
-    .brand{font-size:23px}.brand .mark{width:36px;height:36px}
-    #partyName{order:3;flex-basis:100%}
-    main{padding:12px 12px 90px}
-    .card{padding:16px;border-radius:18px}
-    .host-actions{grid-template-columns:1fr 1fr;gap:10px}
-    .host-actions button{min-height:88px;font-size:18px;padding:12px}
-    .code{font-size:38px;letter-spacing:5px}
-    .team{padding:12px}.team .pts{font-size:28px}
-    .guest{font-size:17px;padding:13px 14px}
-    .hero{padding:20px 16px}
-  }
-  @media (max-width:340px){
-    .host-actions{grid-template-columns:1fr}
-    .device-badge small{display:none}
-    .big{font-size:17px;padding:15px}
-  }
-  @media (min-width:768px) and (max-width:1024px){
-    body[data-device="tv"] main{padding:20px 22px 50px}
-    body[data-device="tv"] #telao .team .pts{font-size:52px}
-    body[data-device="tv"] .home-grid{grid-template-columns:1fr}
-  }
-  @media (min-width:1600px){
-    body[data-device="tv"] #telao .team .pts{font-size:84px}
-    body[data-device="tv"] #telao h1{font-size:72px}
-  }
-  @media (prefers-reduced-motion:reduce){
-    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-    .confetti{display:none!important}
-  }
+ /* ---------- refinamento: sistema, movimento, estados ---------- */
+ .card{animation:cardIn var(--t-med) var(--ease) both}
+ @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+ @keyframes popIn{0%{opacity:0;transform:scale(.96)}60%{transform:scale(1.015)}100%{opacity:1;transform:scale(1)}}
+ @keyframes scoreFlash{0%{background:#fdf0d5}100%{background:transparent}}
+ @keyframes stitchPulse{0%,100%{opacity:1}50%{opacity:.45}}
+ .team.flash{animation:scoreFlash 1.6s var(--ease)}
+ .team .pts{font-variant-numeric:tabular-nums;letter-spacing:-1px}
+ .code,.hc,.count{font-variant-numeric:tabular-nums}
+ button{transition:transform var(--t-fast) var(--ease),filter var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease)}
+ button[aria-busy="true"]{opacity:.65;pointer-events:none}
+ .option.sel::after{content:" registrado";font-weight:900;color:var(--ok)}
+ body[data-device="tv"] .option.sel::after{color:#9fe3bd}
+ .mission-reveal{animation:popIn 420ms var(--ease) both;border:2px dashed var(--mustard)}
+ .status-strip{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+ .status-strip .pill{background:var(--paper);border:1px solid var(--line);font-weight:800}
+ .conn-banner{display:none;position:sticky;top:74px;z-index:16}
+ .conn-banner.on{display:block}
+ .tv-state{display:inline-block;font-weight:900;letter-spacing:2px;text-transform:uppercase;
+ font-size:14px;color:var(--mustard);border:2px dashed rgba(217,164,65,.55);
+ border-radius:999px;padding:6px 16px;margin-bottom:10px}
+ body[data-device="tv"] .tv-state{font-size:19px}
+ .winner{animation:popIn 600ms var(--ease) both}
+ .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+ .confetti i{position:absolute;top:-14px;width:10px;height:16px;border-radius:2px;
+ animation:fall 2.8s ease-in forwards}
+ @keyframes fall{to{transform:translateY(108vh) rotate(640deg);opacity:.15}}
+ details.settings>summary{min-height:52px;display:flex;align-items:center}
+ .settings h3{border-top:2px dashed var(--line);padding-top:16px}
+ .history-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
+ @media (max-width:480px){
+ header{flex-wrap:wrap;padding:10px 12px;gap:8px}
+ .brand{font-size:23px}.brand .mark{width:36px;height:36px}
+ #partyName{order:3;flex-basis:100%}
+ main{padding:12px 12px 90px}
+ .card{padding:16px;border-radius:18px}
+ .host-actions{grid-template-columns:1fr 1fr;gap:10px}
+ .host-actions button{min-height:88px;font-size:18px;padding:12px}
+ .code{font-size:38px;letter-spacing:5px}
+ .team{padding:12px}.team .pts{font-size:28px}
+ .guest{font-size:17px;padding:13px 14px}
+ .hero{padding:20px 16px}
+ }
+ @media (max-width:340px){
+ .host-actions{grid-template-columns:1fr}
+ .device-badge small{display:none}
+ .big{font-size:17px;padding:15px}
+ }
+ @media (min-width:768px) and (max-width:1024px){
+ body[data-device="tv"] main{padding:20px 22px 50px}
+ body[data-device="tv"] #telao .team .pts{font-size:52px}
+ body[data-device="tv"] .home-grid{grid-template-columns:1fr}
+ }
+ @media (min-width:1600px){
+ body[data-device="tv"] #telao .team .pts{font-size:84px}
+ body[data-device="tv"] #telao h1{font-size:72px}
+ }
+ @media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .confetti{display:none!important}
+ }
+ /* ============================================================
+ LIQUID GLASS — redesign 21/12/2026 (pedido do Daniel)
+ Referências: Apple Liquid Glass / iOS 26, Material 3 Expressive,
+ Fluent Acrylic. Vidro translúcido, blur + saturação, brilho de
+ borda, sombra profunda e suave, movimento por transform/opacity
+ (compositor, 120fps). Sem emoji decorativo, sem enfeite de IA.
+ ============================================================ */
+ :root{
+ --font:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+ --font-display:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
+ --ink:#101613; --muted:rgba(16,22,19,.62);
+ --pine:#0d3b2e; --terra:#d92b2b; --mustard:#e8c476;
+ --glass:rgba(255,255,255,.58);
+ --glass-strong:rgba(255,255,255,.74);
+ --glass-border:rgba(255,255,255,.65);
+ --glass-shadow:0 24px 60px rgba(6,32,24,.20),0 4px 16px rgba(6,32,24,.10),inset 0 1px 0 rgba(255,255,255,.75);
+ --radius:28px; --radius-s:20px;
+ --spring:cubic-bezier(.32,1.4,.36,1);
+ --ease:cubic-bezier(.22,1,.36,1);
+ }
+ body{
+ background:
+ radial-gradient(1100px 700px at 85% -10%,rgba(217,43,43,.34),transparent 60%),
+ radial-gradient(1000px 800px at -10% 15%,rgba(232,196,118,.42),transparent 55%),
+ radial-gradient(1200px 900px at 50% 115%,rgba(13,59,46,.55),transparent 60%),
+ linear-gradient(160deg,#0d3b2e 0%,#14503d 42%,#e9e2d0 130%);
+ background-attachment:fixed;
+ color:var(--ink);
+ -webkit-font-smoothing:antialiased;
+ text-rendering:optimizeLegibility;
+ letter-spacing:-.01em;
+ }
+ body[data-device="tv"]{
+ background:
+ radial-gradient(1400px 900px at 88% -15%,rgba(217,43,43,.30),transparent 60%),
+ radial-gradient(1200px 900px at -10% 20%,rgba(232,196,118,.22),transparent 55%),
+ linear-gradient(155deg,#07231b,#0d3b2e 55%,#123f30);
+ color:#f5f1e6;
+ }
+ header{
+ position:sticky;top:12px;z-index:30;margin:12px auto 0;max-width:920px;width:calc(100% - 24px);
+ border-radius:999px;padding:10px 18px;
+ background:var(--glass);border:1px solid var(--glass-border);
+ -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+ box-shadow:var(--glass-shadow);
+ }
+ body[data-device="tv"] header{max-width:1600px;background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22)}
+ .brand{font-weight:800;letter-spacing:-.04em;color:var(--pine)}
+ body[data-device="tv"] .brand{color:#f5f1e6}
+ .brand .mark{border-radius:12px;box-shadow:0 8px 24px rgba(6,32,24,.35)}
+ .wordmark{border-bottom:0}
+ .wordmark .w2{color:var(--terra)}
+ .device-badge,.home-btn{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.6);
+ border-radius:999px;color:var(--pine);font-weight:700;
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+ transition:transform .25s var(--spring),background .2s var(--ease)}
+ .device-badge:active,.home-btn:active{transform:scale(.96)}
+ main{padding-top:22px}
+ .card{
+ background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius);
+ -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+ box-shadow:var(--glass-shadow);
+ padding:26px;margin:16px 0;
+ }
+ body[data-device="tv"] .card{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.20);
+ box-shadow:0 30px 80px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+ section:not(.hidden){animation:viewIn .55s var(--ease) both}
+ @keyframes viewIn{from{opacity:0;transform:translateY(18px) scale(.992)}to{opacity:1;transform:none}}
+ h1,h2{font-weight:800;letter-spacing:-.035em}
+ h2{font-size:27px}
+ h3{color:var(--pine);font-weight:750;letter-spacing:-.02em}
+ body[data-device="tv"] h3{color:var(--mustard)}
+ button{
+ border-radius:999px;font-weight:700;letter-spacing:-.01em;
+ background:linear-gradient(180deg,#175c46,#0d3b2e);
+ box-shadow:0 14px 34px rgba(13,59,46,.35),inset 0 1px 0 rgba(255,255,255,.35);
+ transition:transform .28s var(--spring),box-shadow .25s var(--ease),filter .2s var(--ease);
+ will-change:transform;
+ }
+ button:hover{filter:brightness(1.07);transform:translateY(-1px)}
+ button:active{transform:scale(.965);box-shadow:0 6px 18px rgba(13,59,46,.30),inset 0 1px 0 rgba(255,255,255,.3)}
+ button.secondary{background:rgba(255,255,255,.55);color:var(--pine);
+ border:1px solid rgba(255,255,255,.7);
+ -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+ box-shadow:0 10px 28px rgba(6,32,24,.14),inset 0 1px 0 rgba(255,255,255,.8)}
+ button.danger{background:linear-gradient(180deg,#e04444,#b91f1f)}
+ .big{border-radius:24px;padding:20px 22px;font-size:20px}
+ a.big{background:linear-gradient(180deg,#e04444,#c81f1f);color:#fff;
+ box-shadow:0 18px 42px rgba(200,31,31,.40),inset 0 1px 0 rgba(255,255,255,.4)}
+ .big small{font-weight:550;opacity:.82}
+ input,select,textarea{
+ border-radius:18px;border:1px solid rgba(255,255,255,.7);
+ background:rgba(255,255,255,.62);color:var(--ink);
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 20px rgba(6,32,24,.08);
+ transition:box-shadow .25s var(--ease),background .2s var(--ease);
+ }
+ input:focus,select:focus,textarea:focus{outline:none;background:rgba(255,255,255,.85);
+ box-shadow:0 0 0 4px rgba(232,196,118,.55),inset 0 1px 0 #fff}
+ label{font-weight:650;color:var(--muted)}
+ .muted{color:var(--muted)}
+ .pill{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.65);
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ padding:7px 14px;font-weight:650;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+ .team{background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6);
+ border-radius:22px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+ box-shadow:0 12px 32px rgba(6,32,24,.12),inset 0 1px 0 rgba(255,255,255,.75)}
+ .team .pts{font-weight:850;letter-spacing:-.04em;color:var(--pine)}
+ body[data-device="tv"] .team{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18)}
+ body[data-device="tv"] .team .pts{color:#f5f1e6}
+ .code{background:rgba(13,59,46,.88);color:#f3e3b3;border:1px solid rgba(255,255,255,.25);
+ border-radius:24px;letter-spacing:.14em;font-weight:850;
+ box-shadow:0 24px 55px rgba(6,32,24,.40),inset 0 1px 0 rgba(255,255,255,.25)}
+ .warn,.err,.okmsg{border-radius:22px;border:1px solid rgba(255,255,255,.65);
+ -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+ box-shadow:0 16px 40px rgba(6,32,24,.16),inset 0 1px 0 rgba(255,255,255,.8)}
+ .warn{background:rgba(255,241,205,.72);color:#5c4303}
+ .err{background:rgba(255,222,218,.78);color:#7c1d18}
+ .okmsg{background:rgba(214,245,226,.78);color:#0d3b2e}
+ #msg{top:92px}
+ #msg>div{animation:popIn .5s var(--spring) both}
+ @keyframes popIn{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+ .option{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.65);color:var(--ink);
+ border-radius:20px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+ box-shadow:0 8px 24px rgba(6,32,24,.10),inset 0 1px 0 rgba(255,255,255,.8)}
+ .option.sel{background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;outline:none;
+ box-shadow:0 16px 38px rgba(13,59,46,.40),inset 0 1px 0 rgba(255,255,255,.35)}
+ .bar{background:rgba(16,22,19,.12);border-radius:999px;height:12px}
+ .bar i{background:linear-gradient(90deg,#e8c476,#d92b2b);border-radius:999px;
+ transition:width .7s var(--ease)}
+ .host-actions{gap:14px}
+ .host-actions button{border-radius:26px;min-height:108px;text-align:left;padding:20px 22px}
+ .hero{padding:34px 28px}
+ .hero .kicker{color:var(--terra);letter-spacing:.18em}
+ .hero h1{letter-spacing:-.045em}
+ .hero-brand img{border-radius:20px;box-shadow:0 20px 48px rgba(6,32,24,.38)}
+ .hero-brand .wordmark{font-weight:850;letter-spacing:-.05em;color:var(--pine)}
+ .os-choice button{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.65);
+ border-radius:24px;color:var(--ink);
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+ box-shadow:0 12px 32px rgba(6,32,24,.12),inset 0 1px 0 rgba(255,255,255,.8)}
+ .os-choice button.on{background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;border-color:transparent}
+ .os-choice button.on small{color:rgba(255,255,255,.78)}
+ .install-gate .steps li{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.6);
+ border-radius:20px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+ .install-box{background:rgba(255,241,205,.66);border:1px solid rgba(255,255,255,.65);border-radius:22px;
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+ .garland{display:none}
+ .mission-cover .lock{font-size:0}
+ .mission-text{font-size:22px;font-weight:750;letter-spacing:-.02em}
+ .feed div{border-bottom:1px solid rgba(16,22,19,.08)}
+ body[data-device="tv"] .feed div{border-bottom-color:rgba(255,255,255,.12)}
+ .join-qr img{border:0;border-radius:28px;box-shadow:0 30px 70px rgba(0,0,0,.40)}
+ @media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+ }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img class="mark" src="/icon-192.png" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
-  <span id="partyName"></span>
-  <button id="deviceBadge" class="device-badge hidden" onclick="cycleDevice()" aria-label="Trocar tipo de tela (celular ou computador/TV)"></button>
-  <button id="homeBtn" class="home-btn hidden" onclick="goHome()">Início</button>
+ <div class="brand"><img class="mark" src="/icon-192.png" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
+ <span id="partyName"></span>
+ <button id="deviceBadge" class="device-badge hidden" onclick="cycleDevice()" aria-label="Trocar tipo de tela (celular ou computador/TV)"></button>
+ <button id="homeBtn" class="home-btn hidden" onclick="goHome()">Início</button>
 </header>
 <main>
-  <div id="connBanner" class="conn-banner warn" role="status">📡 Sem conexão com o servidor — mostrando a última tela conhecida e tentando de novo automaticamente.</div>
-  <div id="msg" aria-live="polite"></div>
+ <div id="connBanner" class="conn-banner warn" role="status"> Sem conexão com o servidor — mostrando a última tela conhecida e tentando de novo automaticamente.</div>
+ <div id="msg" aria-live="polite"></div>
 
-  <!-- PRIMEIRA E UNICA TELA DO PARTICIPANTE: Android ou iPhone -->
-  <section id="installGate" class="hidden">
-    <div class="card hero install-gate">
-      <div class="garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="hero-brand"><img src="/icon-192.png" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
-      <h1>Baixe o nosso<br>aplicativo</h1>
-      <p>Seu celular é Android ou iPhone?</p>
-      <div class="os-choice">
-        <button id="osAndroid" onclick="chooseOs('android')">🤖 Android<small>Baixar o aplicativo</small></button>
-        <button id="osIos" onclick="chooseOs('ios')">🍎 iPhone<small>Adicionar à tela inicial</small></button>
-      </div>
-      <div id="gateAndroid" class="hidden">
-        <a id="gateDownloadApk" class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span class="ic">⬇️</span><span>Clique aqui para baixar<small>Uma vez só: depois abra o arquivo baixado e toque em Instalar</small></span></a>
-        <ol class="steps">
-          <li><span>Abra o arquivo que baixou<small>Ele fica nos downloads do celular.</small></span></li>
-          <li><span>Toque em Instalar<small>Se o Android perguntar, permita instalar deste navegador. É o aplicativo oficial da festa da família.</small></span></li>
-          <li><span>Abra o Delfesta pelo ícone novo<small>Aí é só colocar o código da festa e tocar no seu nome.</small></span></li>
-        </ol>
-        <button id="gateInstallPwa" class="big secondary hidden" onclick="installApp()"><span class="ic">📲</span><span>Instalar sem baixar arquivo<small>Opção do navegador, com notificações da festa</small></span></button>
-      </div>
-      <div id="gateIos" class="hidden">
-        <div class="ios-demo">
-          <div class="cap">1. Toque em Compartilhar, aqui embaixo no Safari:</div>
-          <span class="arrow-down">⬇</span>
-          <div class="safari-bar"><span>‹</span><span>›</span><span class="share">⎙</span><span>📖</span><span>▦</span></div>
-          <p class="muted" style="margin:8px 0 0">É o botão com a setinha para cima. Se você chegou pelo WhatsApp, copie o link e abra no Safari primeiro.</p>
-        </div>
-        <div class="ios-demo">
-          <div class="cap">2. Na lista que abrir, toque nesta opção:</div>
-          <span class="arrow-down">⬇</span>
-          <div class="ios-menu">
-            <div><span>Copiar</span><span>⧉</span></div>
-            <div class="target"><span>Adicionar à Tela de Início</span><span>➕</span></div>
-            <div><span>Adicionar aos Favoritos</span><span>☆</span></div>
-          </div>
-          <p class="muted" style="margin:8px 0 0">Depois toque em <b>Adicionar</b> e abra o Delfesta pelo ícone novo na tela inicial.</p>
-        </div>
-      </div>
-      <button class="big" onclick="skipInstallGate()"><span class="ic">✅</span><span>Pronto, fiz isso<small>Continuar para o código da festa</small></span></button>
-      <button class="skip-install" onclick="skipInstallGate()">Continuar sem instalar</button>
-    </div>
-  </section>
+ <!-- PRIMEIRA E UNICA TELA DO PARTICIPANTE: Android ou iPhone -->
+ <section id="installGate" class="hidden">
+ <div class="card hero install-gate">
+ 
+ <div class="hero-brand"><img src="/icon-192.png" alt="Logotipo do Delfesta"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
+ <h1>Baixe o nosso<br>aplicativo</h1>
+ <p>Seu celular é Android ou iPhone?</p>
+ <div class="os-choice">
+ <button id="osAndroid" onclick="chooseOs('android')"> Android<small>Baixar o aplicativo</small></button>
+ <button id="osIos" onclick="chooseOs('ios')"> iPhone<small>Adicionar à tela inicial</small></button>
+ </div>
+ <div id="gateAndroid" class="hidden">
+ <a id="gateDownloadApk" class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span class="ic">⬇</span><span>Clique aqui para baixar<small>Uma vez só: depois abra o arquivo baixado e toque em Instalar</small></span></a>
+ <ol class="steps">
+ <li><span>Abra o arquivo que baixou<small>Ele fica nos downloads do celular.</small></span></li>
+ <li><span>Toque em Instalar<small>Se o Android perguntar, permita instalar deste navegador. É o aplicativo oficial da festa da família.</small></span></li>
+ <li><span>Abra o Delfesta pelo ícone novo<small>Aí é só colocar o código da festa e tocar no seu nome.</small></span></li>
+ </ol>
+ <button id="gateInstallPwa" class="big secondary hidden" onclick="installApp()"><span class="ic"></span><span>Instalar sem baixar arquivo<small>Opção do navegador, com notificações da festa</small></span></button>
+ </div>
+ <div id="gateIos" class="hidden">
+ <div class="ios-demo">
+ <div class="cap">1. Toque em Compartilhar, aqui embaixo no Safari:</div>
+ <span class="arrow-down">⬇</span>
+ <div class="safari-bar"><span>‹</span><span>›</span><span class="share">⎙</span><span></span><span>▦</span></div>
+ <p class="muted" style="margin:8px 0 0">É o botão com a setinha para cima. Se você chegou pelo WhatsApp, copie o link e abra no Safari primeiro.</p>
+ </div>
+ <div class="ios-demo">
+ <div class="cap">2. Na lista que abrir, toque nesta opção:</div>
+ <span class="arrow-down">⬇</span>
+ <div class="ios-menu">
+ <div><span>Copiar</span><span>⧉</span></div>
+ <div class="target"><span>Adicionar à Tela de Início</span><span></span></div>
+ <div><span>Adicionar aos Favoritos</span><span></span></div>
+ </div>
+ <p class="muted" style="margin:8px 0 0">Depois toque em <b>Adicionar</b> e abra o Delfesta pelo ícone novo na tela inicial.</p>
+ </div>
+ </div>
+ <button class="big" onclick="skipInstallGate()"><span class="ic"></span><span>Pronto, fiz isso<small>Continuar para o código da festa</small></span></button>
+ <button class="skip-install" onclick="skipInstallGate()">Continuar sem instalar</button>
+ </div>
+ </section>
 
-  <!-- HOST AUTH -->
-  <section id="hostAuth" class="hidden">
-    <div class="card" id="setupBox">
-      <h2>👑 Criar a festa</h2>
-      <label for="setupName">Nome da festa</label><input id="setupName" placeholder="Natal da família Delfino 2026" autocomplete="off">
-      <label for="setupPin">Crie seu PIN de anfitrião (4 a 8 dígitos)</label>
-      <input id="setupPin" type="password" inputmode="numeric" autocomplete="new-password">
-      <label for="setupPin2">Repita o PIN para confirmar</label>
-      <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password"
-             onkeydown="if(event.key==='Enter')hostSetup()">
-      <button class="big" onclick="hostSetup()"><span class="ic">🎉</span><span>Criar festa</span></button>
-      <p class="muted">Guarde esse PIN: é ele que comanda a festa. A confirmação dupla evita criar com PIN errado e ficar trancado para fora.</p>
-    </div>
-    <div class="card" id="loginBox">
-      <h2>👑 Anfitrião — entrar</h2>
-      <label for="loginPin">Seu PIN</label>
-      <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password"
-             onkeydown="if(event.key==='Enter')hostLogin()">
-      <button class="big" onclick="hostLogin()"><span class="ic">🔑</span><span>Entrar</span></button>
-    </div>
-  </section>
+ <!-- HOST AUTH -->
+ <section id="hostAuth" class="hidden">
+ <div class="card" id="setupBox">
+ <h2> Criar a festa</h2>
+ <label for="setupName">Nome da festa</label><input id="setupName" placeholder="Natal da família Delfino 2026" autocomplete="off">
+ <label for="setupPin">Crie seu PIN de anfitrião (4 a 8 dígitos)</label>
+ <input id="setupPin" type="password" inputmode="numeric" autocomplete="new-password">
+ <label for="setupPin2">Repita o PIN para confirmar</label>
+ <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password"
+ onkeydown="if(event.key==='Enter')hostSetup()">
+ <button class="big" onclick="hostSetup()"><span class="ic"></span><span>Criar festa</span></button>
+ <p class="muted">Guarde esse PIN: é ele que comanda a festa. A confirmação dupla evita criar com PIN errado e ficar trancado para fora.</p>
+ </div>
+ <div class="card" id="loginBox">
+ <h2> Anfitrião — entrar</h2>
+ <label for="loginPin">Seu PIN</label>
+ <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password"
+ onkeydown="if(event.key==='Enter')hostLogin()">
+ <button class="big" onclick="hostLogin()"><span class="ic"></span><span>Entrar</span></button>
+ </div>
+ </section>
 
-  <!-- HOST PANEL -->
-  <section id="host" class="hidden"></section>
+ <!-- HOST PANEL -->
+ <section id="host" class="hidden"></section>
 
-  <!-- JOIN -->
-  <section id="join" class="hidden">
-    <div class="card hero">
-      <div class="kicker">Bem-vindo à festa</div>
-      <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa 🎉</h1>
-      <label for="joinCode">Código da festa (o anfitrião mostra)</label>
-      <input id="joinCode" maxlength="12" placeholder="código da festa" autocomplete="off" autocapitalize="none"
-             style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
-             onkeydown="if(event.key==='Enter')loadRoster()">
-      <div id="pushBox" class="install-box phone-only hidden"></div>
-      <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic">👥</span><span>Ver a lista e escolher meu nome</span></button>
-      <div id="rosterBox" class="hidden">
-        <label for="guestSearch">Quem é você? Toque no seu nome</label>
-        <input id="guestSearch" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()">
-        <div id="rosterList"></div>
-        <div id="selectedBox" class="hidden">
-          <div id="selectedInfo" class="okmsg"></div>
-          <div id="personalBox" class="hidden">
-            <label for="joinPersonal">Código pessoal de 4 dígitos</label>
-            <input id="joinPersonal" inputmode="numeric" placeholder="Seu código pessoal"
-                   onkeydown="if(event.key==='Enter')joinParty()">
-          </div>
-          <button class="big" onclick="joinParty()"><span class="ic">🎉</span><span id="joinBtnLabel">Entrar</span></button>
-        </div>
-      </div>
-      <button type="button" class="secondary" style="width:100%" onclick="document.getElementById('freeNameBox').classList.toggle('hidden')">Meu nome não está na lista</button>
-      <div id="freeNameBox" class="hidden">
-        <label for="joinName">Seu nome (como aparece no placar)</label>
-        <input id="joinName" placeholder="Ex.: Tia Marta" autocomplete="name">
-        <label for="joinType">Você é</label>
-        <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
-        <button class="big" onclick="joinFreeName()"><span class="ic">🎉</span><span>Entrar com esse nome</span></button>
-      </div>
-      <p class="muted">A lista oficial já tem todo mundo, casa por casa: é só tocar no seu nome. Sem criar conta, sem baixar nada.</p>
-    </div>
-  </section>
+ <!-- JOIN -->
+ <section id="join" class="hidden">
+ <div class="card hero">
+ <div class="kicker">Bem-vindo à festa</div>
+ <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa </h1>
+ <label for="joinCode">Código da festa (o anfitrião mostra)</label>
+ <input id="joinCode" maxlength="12" placeholder="código da festa" autocomplete="off" autocapitalize="none"
+ style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
+ onkeydown="if(event.key==='Enter')loadRoster()">
+ <div id="pushBox" class="install-box phone-only hidden"></div>
+ <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic"></span><span>Ver a lista e escolher meu nome</span></button>
+ <div id="rosterBox" class="hidden">
+ <label for="guestSearch">Quem é você? Toque no seu nome</label>
+ <input id="guestSearch" placeholder=" Buscar meu nome…" autocomplete="off" oninput="renderRoster()">
+ <div id="rosterList"></div>
+ <div id="selectedBox" class="hidden">
+ <div id="selectedInfo" class="okmsg"></div>
+ <div id="personalBox" class="hidden">
+ <label for="joinPersonal">Código pessoal de 4 dígitos</label>
+ <input id="joinPersonal" inputmode="numeric" placeholder="Seu código pessoal"
+ onkeydown="if(event.key==='Enter')joinParty()">
+ </div>
+ <button class="big" onclick="joinParty()"><span class="ic"></span><span id="joinBtnLabel">Entrar</span></button>
+ </div>
+ </div>
+ <button type="button" class="secondary" style="width:100%" onclick="document.getElementById('freeNameBox').classList.toggle('hidden')">Meu nome não está na lista</button>
+ <div id="freeNameBox" class="hidden">
+ <label for="joinName">Seu nome (como aparece no placar)</label>
+ <input id="joinName" placeholder="Ex.: Tia Marta" autocomplete="name">
+ <label for="joinType">Você é</label>
+ <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
+ <button class="big" onclick="joinFreeName()"><span class="ic"></span><span>Entrar com esse nome</span></button>
+ </div>
+ <p class="muted">A lista oficial já tem todo mundo, casa por casa: é só tocar no seu nome. Sem criar conta, sem baixar nada.</p>
+ </div>
+ </section>
 
-  <!-- PARTICIPANT -->
-  <section id="participant" class="hidden"></section>
+ <!-- PARTICIPANT -->
+ <section id="participant" class="hidden"></section>
 
-  <!-- TELÃO -->
-  <section id="telao" class="hidden"></section>
+ <!-- TELÃO -->
+ <section id="telao" class="hidden"></section>
 </main>
 
 <script>
@@ -447,83 +606,83 @@ const ROUTE=location.pathname.replace(/\/+$/,'').split('/').pop();
 const IS_HOST_ROUTE=ROUTE==='anfitriao';
 const IS_TELAO_ROUTE=ROUTE==='telao';
 function goHome(){
-  if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
-  else if(IS_TELAO_ROUTE) show('telao');
-  else show(partToken?'participant':'join');
+ if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
+ else if(IS_TELAO_ROUTE) show('telao');
+ else show(partToken?'participant':'join');
 }
 async function api(path,opts={},token){
-  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),12000);
-  let r;
-  try{
-    r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},signal:ctrl.signal,...opts});
-  }finally{ clearTimeout(timer); }
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(data.error||('Erro '+r.status));
-  return data;
+ const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),12000);
+ let r;
+ try{
+ r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},signal:ctrl.signal,...opts});
+ }finally{ clearTimeout(timer); }
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok) throw new Error(data.error||('Erro '+r.status));
+ return data;
 }
 const post=(path,body,token)=>api(path,{method:'POST',body:JSON.stringify(body)},token);
 
 let lastStateJson='', pollDelay=2500, pollTimer=null, refreshing=false;
 async function refresh(force){
-  if(refreshing) return; refreshing=true;
-  try{
-    const token = view==='host'?hostToken : view==='participant'?partToken : '';
-    const fresh=await api('/api/state',{},token||undefined);
-    pollDelay=2500;
-    if(window.__offline){ window.__offline=false; $('connBanner').classList.remove('on'); msg('✅ Conexão de volta — tela atualizada!'); }
-    const json=JSON.stringify(fresh);
-    const changed=force||json!==lastStateJson;
-    const prevHouses=S&&S.houses?Object.fromEntries(S.houses.map(h=>[h.house,h.points])):{};
-    S=fresh; lastStateJson=json;
-    $('partyName').textContent=S.party?S.party.name:'';
-    if(changed){
-      if(view==='host') preserveRender(renderHost);
-      if(view==='participant') preserveRender(renderParticipant);
-      if(view==='telao') renderTelao();
-      flashChangedHouses(prevHouses);
-      maybeConfetti();
-    }
-    if(view==='hostAuth'){
-      const st=await api('/api/status');
-      $('setupBox').classList.toggle('hidden',st.partyExists);
-      $('loginBox').classList.toggle('hidden',!st.partyExists);
-    }
-  }catch(e){
-    pollDelay=Math.min(pollDelay*1.6,15000);
-    if(!window.__offline){ window.__offline=true; $('connBanner').classList.add('on'); }
-  }finally{
-    refreshing=false;
-    clearTimeout(pollTimer); pollTimer=setTimeout(()=>refresh(),pollDelay);
-  }
+ if(refreshing) return; refreshing=true;
+ try{
+ const token = view==='host'?hostToken : view==='participant'?partToken : '';
+ const fresh=await api('/api/state',{},token||undefined);
+ pollDelay=2500;
+ if(window.__offline){ window.__offline=false; $('connBanner').classList.remove('on'); msg(' Conexão de volta — tela atualizada!'); }
+ const json=JSON.stringify(fresh);
+ const changed=force||json!==lastStateJson;
+ const prevHouses=S&&S.houses?Object.fromEntries(S.houses.map(h=>[h.house,h.points])):{};
+ S=fresh; lastStateJson=json;
+ $('partyName').textContent=S.party?S.party.name:'';
+ if(changed){
+ if(view==='host') preserveRender(renderHost);
+ if(view==='participant') preserveRender(renderParticipant);
+ if(view==='telao') renderTelao();
+ flashChangedHouses(prevHouses);
+ maybeConfetti();
+ }
+ if(view==='hostAuth'){
+ const st=await api('/api/status');
+ $('setupBox').classList.toggle('hidden',st.partyExists);
+ $('loginBox').classList.toggle('hidden',!st.partyExists);
+ }
+ }catch(e){
+ pollDelay=Math.min(pollDelay*1.6,15000);
+ if(!window.__offline){ window.__offline=true; $('connBanner').classList.add('on'); }
+ }finally{
+ refreshing=false;
+ clearTimeout(pollTimer); pollTimer=setTimeout(()=>refresh(),pollDelay);
+ }
 }
 function flashChangedHouses(prev){
-  if(!S||!S.houses) return;
-  for(const h of S.houses){
-    if(prev[h.house]!==undefined&&prev[h.house]!==h.points){
-      document.querySelectorAll(`[data-house="${h.house}"]`).forEach(el=>el.classList.add('flash'));
-    }
-  }
+ if(!S||!S.houses) return;
+ for(const h of S.houses){
+ if(prev[h.house]!==undefined&&prev[h.house]!==h.points){
+ document.querySelectorAll(`[data-house="${h.house}"]`).forEach(el=>el.classList.add('flash'));
+ }
+ }
 }
 let confettiFor='';
 function maybeConfetti(){
-  if(view!=='telao'||!S||!S.party) return;
-  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const key=S.party.phase==='premiacao'?'premiacao'
-    :(S.moment&&(S.moment.kind==='poll'||S.moment.kind==='quiz')?S.moment.kind+':'+S.moment.id+':'+((S.polls[0]||S.rounds[0]||{}).status||''):'');
-  const celebrate=S.party.phase==='premiacao'||/:(revealed|closed)$/.test(key);
-  if(!celebrate||confettiFor===key) return;
-  confettiFor=key;
-  const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
-  const colors=['#c8553d','#d9a441','#1f5c4d','#7c2d3e','#faf3e7'];
-  for(let i=0;i<70;i++){
-    const piece=document.createElement('i');
-    piece.style.left=(Math.random()*100)+'vw';
-    piece.style.background=colors[i%colors.length];
-    piece.style.animationDelay=(Math.random()*0.7)+'s';
-    piece.style.transform='rotate('+(Math.random()*360)+'deg)';
-    box.appendChild(piece);
-  }
-  document.body.appendChild(box); setTimeout(()=>box.remove(),4200);
+ if(view!=='telao'||!S||!S.party) return;
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+ const key=S.party.phase==='premiacao'?'premiacao'
+ :(S.moment&&(S.moment.kind==='poll'||S.moment.kind==='quiz')?S.moment.kind+':'+S.moment.id+':'+((S.polls[0]||S.rounds[0]||{}).status||''):'');
+ const celebrate=S.party.phase==='premiacao'||/:(revealed|closed)$/.test(key);
+ if(!celebrate||confettiFor===key) return;
+ confettiFor=key;
+ const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
+ const colors=['#c8553d','#d9a441','#1f5c4d','#7c2d3e','#faf3e7'];
+ for(let i=0;i<70;i++){
+ const piece=document.createElement('i');
+ piece.style.left=(Math.random()*100)+'vw';
+ piece.style.background=colors[i%colors.length];
+ piece.style.animationDelay=(Math.random()*0.7)+'s';
+ piece.style.transform='rotate('+(Math.random()*360)+'deg)';
+ box.appendChild(piece);
+ }
+ document.body.appendChild(box); setTimeout(()=>box.remove(),4200);
 }
 window.addEventListener('online',()=>refresh(true));
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(true); });
@@ -531,498 +690,498 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(
 
 /* ---------- autenticação ---------- */
 async function hostSetup(){
-  try{
-    const r=await post('/api/host/setup',{partyName:$('setupName').value,pin:$('setupPin').value,pinConfirm:$('setupPin2').value});
-    hostToken=r.token; localStorage.setItem('delfesta_host',hostToken);
-    msg('Festa criada! Código da festa: '+r.partyCode); show('host');
-  }catch(e){ msg(e.message,'err'); }
+ try{
+ const r=await post('/api/host/setup',{partyName:$('setupName').value,pin:$('setupPin').value,pinConfirm:$('setupPin2').value});
+ hostToken=r.token; localStorage.setItem('delfesta_host',hostToken);
+ msg('Festa criada! Código da festa: '+r.partyCode); show('host');
+ }catch(e){ msg(e.message,'err'); }
 }
 async function hostLogin(){
-  try{
-    const r=await post('/api/host/login',{pin:$('loginPin').value});
-    hostToken=r.token; localStorage.setItem('delfesta_host',hostToken); show('host');
-  }catch(e){ msg(e.message,'err'); }
+ try{
+ const r=await post('/api/host/login',{pin:$('loginPin').value});
+ hostToken=r.token; localStorage.setItem('delfesta_host',hostToken); show('host');
+ }catch(e){ msg(e.message,'err'); }
 }
 /* ---------- entrada pela lista oficial ---------- */
 let rosterGuests=[], selectedGuest=null;
 async function loadRoster(){
-  try{
-    const r=await post('/api/roster',{partyCode:$('joinCode').value});
-    rosterGuests=r.guests; selectedGuest=null;
-    $('rosterBox').classList.remove('hidden');
-    $('selectedBox').classList.add('hidden');
-    renderRoster();
-    $('guestSearch').focus({preventScroll:true});
-  }catch(e){ msg(e.message,'err'); }
+ try{
+ const r=await post('/api/roster',{partyCode:$('joinCode').value});
+ rosterGuests=r.guests; selectedGuest=null;
+ $('rosterBox').classList.remove('hidden');
+ $('selectedBox').classList.add('hidden');
+ renderRoster();
+ $('guestSearch').focus({preventScroll:true});
+ }catch(e){ msg(e.message,'err'); }
 }
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function renderRoster(){
-  const q=norm(($('guestSearch')||{}).value||'');
-  let html='';
-  const maxHouse=Math.max(7,...rosterGuests.map(g=>g.house||1));
-  for(let h=1;h<=maxHouse;h++){
-    const guests=rosterGuests.filter(g=>g.house===h&&(!q||norm(g.name+' '+(g.note||'')).includes(q)));
-    if(!guests.length) continue;
-    const present=rosterGuests.filter(g=>g.house===h&&g.present).length;
-    const total=rosterGuests.filter(g=>g.house===h).length;
-    html+=`<div class="house-title">🏠 Casa ${h} <span class="count">${present}/${total} já entraram</span></div><div class="guest-grid">`;
-    html+=guests.map(g=>g.noApp
-      ?`<div class="guest taken" aria-disabled="true">
-        <span class="who"><b>${esc(g.name)} 👶</b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
-        <span class="st">com a família</span></div>`
-      :`<button type="button" class="guest ${g.present?'taken':''} ${selectedGuest&&selectedGuest.id===g.id?'sel':''}" onclick="selectGuest('${g.id}')">
-        <span class="who"><b>${esc(g.name)}${g.type==='crianca'?' 🧸':''}</b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
-        <span class="st">${g.present?'🟢 já entrou':'tocar p/ entrar'}</span></button>`).join('');
-    html+='</div>';
-  }
-  $('rosterList').innerHTML=html||'<p class="muted">Nenhum nome com essa busca. Confira a grafia ou use “Meu nome não está na lista”.</p>';
+ const q=norm(($('guestSearch')||{}).value||'');
+ let html='';
+ const maxHouse=Math.max(7,...rosterGuests.map(g=>g.house||1));
+ for(let h=1;h<=maxHouse;h++){
+ const guests=rosterGuests.filter(g=>g.house===h&&(!q||norm(g.name+' '+(g.note||'')).includes(q)));
+ if(!guests.length) continue;
+ const present=rosterGuests.filter(g=>g.house===h&&g.present).length;
+ const total=rosterGuests.filter(g=>g.house===h).length;
+ html+=`<div class="house-title"> Casa ${h} <span class="count">${present}/${total} já entraram</span></div><div class="guest-grid">`;
+ html+=guests.map(g=>g.noApp
+ ?`<div class="guest taken" aria-disabled="true">
+ <span class="who"><b>${esc(g.name)} </b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
+ <span class="st">com a família</span></div>`
+ :`<button type="button" class="guest ${g.present?'taken':''} ${selectedGuest&&selectedGuest.id===g.id?'sel':''}" onclick="selectGuest('${g.id}')">
+ <span class="who"><b>${esc(g.name)}${g.type==='crianca'?' ':''}</b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
+ <span class="st">${g.present?'🟢 já entrou':'tocar p/ entrar'}</span></button>`).join('');
+ html+='</div>';
+ }
+ $('rosterList').innerHTML=html||'<p class="muted">Nenhum nome com essa busca. Confira a grafia ou use “Meu nome não está na lista”.</p>';
 }
 function selectGuest(id){
-  selectedGuest=rosterGuests.find(g=>g.id===id)||null;
-  renderRoster();
-  if(!selectedGuest) return;
-  $('selectedBox').classList.remove('hidden');
-  $('personalBox').classList.toggle('hidden',!selectedGuest.present);
-  $('selectedInfo').className=selectedGuest.present?'warn':'okmsg';
-  $('selectedInfo').innerHTML=selectedGuest.present
-    ?`⚠️ <b>${esc(selectedGuest.name)}</b> (Casa ${selectedGuest.house}) já entrou na festa. Se é você voltando, informe seu código pessoal. Se não é você, toque no seu nome de verdade.`
-    :`Você é <b>${esc(selectedGuest.name)}</b>${selectedGuest.note?' ('+esc(selectedGuest.note)+')':''}, da Casa ${selectedGuest.house}. Toque em Entrar!`;
-  $('joinBtnLabel').textContent='Entrar como '+selectedGuest.name;
-  $('selectedBox').scrollIntoView({behavior:'smooth',block:'center'});
+ selectedGuest=rosterGuests.find(g=>g.id===id)||null;
+ renderRoster();
+ if(!selectedGuest) return;
+ $('selectedBox').classList.remove('hidden');
+ $('personalBox').classList.toggle('hidden',!selectedGuest.present);
+ $('selectedInfo').className=selectedGuest.present?'warn':'okmsg';
+ $('selectedInfo').innerHTML=selectedGuest.present
+ ?` <b>${esc(selectedGuest.name)}</b> (Casa ${selectedGuest.house}) já entrou na festa. Se é você voltando, informe seu código pessoal. Se não é você, toque no seu nome de verdade.`
+ :`Você é <b>${esc(selectedGuest.name)}</b>${selectedGuest.note?' ('+esc(selectedGuest.note)+')':''}, da Casa ${selectedGuest.house}. Toque em Entrar!`;
+ $('joinBtnLabel').textContent='Entrar como '+selectedGuest.name;
+ $('selectedBox').scrollIntoView({behavior:'smooth',block:'center'});
 }
 async function joinParty(){
-  if(!selectedGuest){ msg('Toque no seu nome na lista primeiro.','warn'); return; }
-  try{
-    const r=await post('/api/join',{partyCode:$('joinCode').value,rosterId:selectedGuest.id,personalCode:$('joinPersonal').value});
-    partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
-    msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
-    show('participant');
-  }catch(e){
-    if(/código pessoal/i.test(e.message)) $('personalBox').classList.remove('hidden');
-    msg(e.message,'err'); loadRosterQuiet();
-  }
+ if(!selectedGuest){ msg('Toque no seu nome na lista primeiro.','warn'); return; }
+ try{
+ const r=await post('/api/join',{partyCode:$('joinCode').value,rosterId:selectedGuest.id,personalCode:$('joinPersonal').value});
+ partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
+ msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
+ show('participant');
+ }catch(e){
+ if(/código pessoal/i.test(e.message)) $('personalBox').classList.remove('hidden');
+ msg(e.message,'err'); loadRosterQuiet();
+ }
 }
 async function loadRosterQuiet(){
-  try{ const r=await post('/api/roster',{partyCode:$('joinCode').value});
-    rosterGuests=r.guests;
-    if(selectedGuest) selectedGuest=rosterGuests.find(g=>g.id===selectedGuest.id)||selectedGuest;
-    renderRoster();
-  }catch(e){}
+ try{ const r=await post('/api/roster',{partyCode:$('joinCode').value});
+ rosterGuests=r.guests;
+ if(selectedGuest) selectedGuest=rosterGuests.find(g=>g.id===selectedGuest.id)||selectedGuest;
+ renderRoster();
+ }catch(e){}
 }
 async function joinFreeName(){
-  try{
-    const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value,personalCode:($('joinPersonal')||{}).value||''});
-    partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
-    msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
-    show('participant');
-  }catch(e){ msg(e.message,'err'); }
+ try{
+ const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value,personalCode:($('joinPersonal')||{}).value||''});
+ partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
+ msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
+ show('participant');
+ }catch(e){ msg(e.message,'err'); }
 }
 const opId=()=> (crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));
 let actionBusy=false;
 const HOST_FEEDBACK={
-  createRound:'🧠 Quiz aberto no celular de todo mundo!', closeRound:'🧠 Quiz fechado e pontos lançados pra casa de quem acertou.',
-  createPoll:'👉 Votação aberta! Resultado só quando você revelar.',
-  closePoll:'👉 Votação encerrada e resultado no telão.',
-  addPoints:'⭐ Ponto registrado no placar.', distributeMissions:'🕶️ Missões distribuídas em silêncio.',
-  markMissionDone:'✅ Missão confirmada e ponto lançado pra casa.',
-  bugigangaStart:'🎁 Bugiganga começou — ordem sorteada!', bugigangaAddGift:'🎁 Presente cadastrado.',
-  bugigangaPick:'🎁 Presente aberto!', bugigangaSteal:'🎁 Roubo registrado!',
-  clearMoment:'Momento encerrado — celular volta pra missão secreta.',
-  releaseGuest:'Nome liberado: a pessoa certa já pode entrar de novo.',
-  addGuest:'➕ Convidado adicionado à lista oficial.', removeGuest:'Convidado removido da lista.',
-  setGuestName:'✏️ Nome corrigido.', setGuestType:'Marcação adulto/criança salva.',
-  applyPendingPoints:'⭐ Ponto pendente aplicado à casa.',
-  setPartyCode:'🔑 Código da festa trocado e salvo!',
+ createRound:' Quiz aberto no celular de todo mundo!', closeRound:' Quiz fechado e pontos lançados pra casa de quem acertou.',
+ createPoll:' Votação aberta! Resultado só quando você revelar.',
+ closePoll:' Votação encerrada e resultado no telão.',
+ addPoints:'⭐ Ponto registrado no placar.', distributeMissions:' Missões distribuídas em silêncio.',
+ markMissionDone:' Missão confirmada e ponto lançado pra casa.',
+ bugigangaStart:' Bugiganga começou — ordem sorteada!', bugigangaAddGift:' Presente cadastrado.',
+ bugigangaPick:' Presente aberto!', bugigangaSteal:' Roubo registrado!',
+ clearMoment:'Momento encerrado — celular volta pra missão secreta.',
+ releaseGuest:'Nome liberado: a pessoa certa já pode entrar de novo.',
+ addGuest:' Convidado adicionado à lista oficial.', removeGuest:'Convidado removido da lista.',
+ setGuestName:' Nome corrigido.', setGuestType:'Marcação adulto/criança salva.',
+ applyPendingPoints:'⭐ Ponto pendente aplicado à casa.',
+ setPartyCode:' Código da festa trocado e salvo!',
 };
 async function guardedAction(fn){
-  if(actionBusy) return; actionBusy=true;
-  const btn=document.activeElement;
-  if(btn&&btn.tagName==='BUTTON') btn.setAttribute('aria-busy','true');
-  try{ return await fn(); }
-  finally{ actionBusy=false; if(btn&&btn.removeAttribute) btn.removeAttribute('aria-busy'); }
+ if(actionBusy) return; actionBusy=true;
+ const btn=document.activeElement;
+ if(btn&&btn.tagName==='BUTTON') btn.setAttribute('aria-busy','true');
+ try{ return await fn(); }
+ finally{ actionBusy=false; if(btn&&btn.removeAttribute) btn.removeAttribute('aria-busy'); }
 }
 async function hostAction(action,payload={}){
-  return guardedAction(async()=>{
-    try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); clearInputsOnce=true;
-      if(r.warning) msg(r.warning,'warn'); else msg(HOST_FEEDBACK[action]||'Salvo! ✅');
-      await refresh(true); return r;
-    }catch(e){ msg(e.message,'err'); }
-  });
+ return guardedAction(async()=>{
+ try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); clearInputsOnce=true;
+ if(r.warning) msg(r.warning,'warn'); else msg(HOST_FEEDBACK[action]||'Salvo! ');
+ await refresh(true); return r;
+ }catch(e){ msg(e.message,'err'); }
+ });
 }
-const PART_FEEDBACK={vote:'👉 Voto registrado! Pode trocar até fechar.',answerRound:'🧠 Resposta registrada! Boa sorte.'};
+const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.'};
 async function partAction(action,payload={}){
-  return guardedAction(async()=>{
-    try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); clearInputsOnce=true;
-      if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message);
-      else msg(PART_FEEDBACK[action]||'Registrado! ✅');
-      await refresh(true); return r;
-    }catch(e){ msg(e.message,'err'); }
-  });
+ return guardedAction(async()=>{
+ try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); clearInputsOnce=true;
+ if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message);
+ else msg(PART_FEEDBACK[action]||'Registrado! ');
+ await refresh(true); return r;
+ }catch(e){ msg(e.message,'err'); }
+ });
 }
 
 /* ---------- peças comuns ---------- */
 function housesScoreHtml(big=false){
-  const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
-  if(!houses.length) return '<p class="muted">Casas ainda não carregadas.</p>';
-  const colors=['#b3392e','#1f5c46','#b7791f','#5b4a8a','#2e6f8e','#8a4a6b','#4a7a2e'];
-  return houses.map(h=>`<div class="team" data-house="${h.house}" style="border-left:8px solid ${colors[(h.house-1)%colors.length]}">
-    <div><b>🏠 Casa ${h.house}</b><div class="muted">${big?esc((h.members||[]).join(', ')):`${h.present}/${h.total} já entraram`}</div></div>
-    <div class="pts">${h.points}</div></div>`).join('');
+ const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
+ if(!houses.length) return '<p class="muted">Casas ainda não carregadas.</p>';
+ const colors=['#b3392e','#1f5c46','#b7791f','#5b4a8a','#2e6f8e','#8a4a6b','#4a7a2e'];
+ return houses.map(h=>`<div class="team" data-house="${h.house}" style="border-left:8px solid ${colors[(h.house-1)%colors.length]}">
+ <div><b> Casa ${h.house}</b><div class="muted">${big?esc((h.members||[]).join(', ')):`${h.present}/${h.total} já entraram`}</div></div>
+ <div class="pts">${h.points}</div></div>`).join('');
 }
 function teamsScoreHtml(big=false){
-  const t=S.teams||{points:{vermelho:0,verde:0},members:{vermelho:[],verde:[]}};
-  if(!t.drawnAt) return '<p class="muted">Grupos ainda não sorteados. O anfitrião sorteia quando a festa começar 🎲</p>';
-  const row=(key,label,color)=>`<div class="team" style="border-left:8px solid ${color}">
-    <div><b>${label}</b><div class="muted">${esc((t.members[key]||[]).join(', '))}</div></div>
-    <div class="pts">${t.points[key]||0}</div></div>`;
-  return row('vermelho','🔴 Grupo Vermelho','#b3392e')+row('verde','🟢 Grupo Verde','#1f5c46');
+ const t=S.teams||{points:{vermelho:0,verde:0},members:{vermelho:[],verde:[]}};
+ if(!t.drawnAt) return '<p class="muted">Grupos ainda não sorteados. O anfitrião sorteia quando a festa começar </p>';
+ const row=(key,label,color)=>`<div class="team" style="border-left:8px solid ${color}">
+ <div><b>${label}</b><div class="muted">${esc((t.members[key]||[]).join(', '))}</div></div>
+ <div class="pts">${t.points[key]||0}</div></div>`;
+ return row('vermelho','🔴 Grupo Vermelho','#b3392e')+row('verde','🟢 Grupo Verde','#1f5c46');
 }
 function instructionHtml(){
-  let text='Aguarde o anfitrião começar o próximo jogo. Fique de olho no telão 👀';
-  if(S.moment&&S.moment.kind==='quiz') text='🧠 Quiz aberto: toque na sua resposta. Acerto vale ponto pro seu grupo!';
-  else if(S.moment&&S.moment.kind==='poll') text='👉 Votação aberta: toque em um nome. Sem pensar demais!';
-  else if(S.moment&&S.moment.kind==='bugiganga') text='🎁 Bugiganga rolando: olhe o telão e espere sua vez.';
-  else if(S.missionWave&&S.missionWave.active) text='🕶️ Alguém aqui tem uma missão secreta… ou é você? Toque no cartão abaixo, longe de olhos curiosos.';
-  else if(S.teams&&S.teams.drawnAt) text='🎲 Grupos sorteados! Você joga pelo seu grupo a noite toda.';
-  return `<div class="card" style="border:3px solid var(--mustard)"><b style="font-size:19px">👉 O que fazer agora</b><p style="margin:6px 0 0;font-size:17px">${text}</p></div>`;
+ let text='Aguarde o anfitrião começar o próximo jogo. Fique de olho no telão ';
+ if(S.moment&&S.moment.kind==='quiz') text=' Quiz aberto: toque na sua resposta. Acerto vale ponto pro seu grupo!';
+ else if(S.moment&&S.moment.kind==='poll') text=' Votação aberta: toque em um nome. Sem pensar demais!';
+ else if(S.moment&&S.moment.kind==='bugiganga') text=' Bugiganga rolando: olhe o telão e espere sua vez.';
+ else if(S.missionWave&&S.missionWave.active) text=' Alguém aqui tem uma missão secreta… ou é você? Toque no cartão abaixo, longe de olhos curiosos.';
+ else if(S.teams&&S.teams.drawnAt) text=' Grupos sorteados! Você joga pelo seu grupo a noite toda.';
+ return `<div class="card" style="border:3px solid var(--mustard)"><b style="font-size:19px"> O que fazer agora</b><p style="margin:6px 0 0;font-size:17px">${text}</p></div>`;
 }
 function missionRevealHtml(){
-  const w=S.missionWave;
-  if(!w||w.active||!w.results||!w.results.length) return '';
-  return `<div class="card"><h2>🕶️ Revelação: as missões secretas</h2>${
-    w.results.map(r=>`<div class="team"><div><b>${esc(r.name||'?')}</b><div class="muted">${esc(r.text)}</div></div><div class="pts">${r.done?'✅':'❌'}</div></div>`).join('')
-  }</div>`;
+ const w=S.missionWave;
+ if(!w||w.active||!w.results||!w.results.length) return '';
+ return `<div class="card"><h2> Revelação: as missões secretas</h2>${
+ w.results.map(r=>`<div class="team"><div><b>${esc(r.name||'?')}</b><div class="muted">${esc(r.text)}</div></div><div class="pts">${r.done?'':''}</div></div>`).join('')
+ }</div>`;
 }
 function momentHtml(interactive){
-  const m=S.moment; if(!m) return '';
-  if(m.kind==='poll'){
-    const poll=(S.polls||[]).find(x=>x.id===m.id); if(!poll) return '';
-    const max=Math.max(1,...poll.counts);
-    const winner=poll.status!=='open'?Math.max(...poll.counts):null;
-    return `<div class="card"><h2>👉 Quem é mais provável?</h2>
-      <p class="moment-big">${esc(poll.question)}</p>
-      <p class="muted">${poll.status==='open'?'Toque em um nome para votar':poll.status==='revealed'?'Resultado':'Votação fechada'} · ${poll.totalVotes} voto(s)</p>
-      ${poll.options.map((o,i)=> interactive&&poll.status==='open'
-        ?`<button class="option ${poll.myVote===o.id?'sel':''}" onclick="partAction('vote',{pollId:'${poll.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
-        :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${winner!==null&&poll.counts[i]===winner&&winner>0?' 🏆':''} — ${poll.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${poll.counts[i]}" aria-valuemin="0" aria-valuemax="${poll.totalVotes||1}"><i style="width:${poll.counts[i]/max*100}%"></i></div></div>`).join('')}
-    </div>`;
-  }
-  if(m.kind==='quiz'){
-    const r=(S.rounds||[]).find(x=>x.id===m.id); if(!r) return '';
-    const max=Math.max(1,...r.counts);
-    return `<div class="card"><h2>🧠 Quiz da Família</h2>
-      <p class="moment-big">${esc(r.question||r.title)}</p>
-      <p class="muted">${r.status==='open'?'Toque na sua resposta':r.status==='closed'?'Resultado':'Quiz'} · ${r.totalAnswers} resposta(s)${r.status==='open'?'':' · vale '+r.points+' ponto(s) por acerto, pro seu grupo'}</p>
-      ${r.options.map((o,i)=> interactive&&r.status==='open'
-        ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
-        :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${r.correctOption===o.id?' ✅':''} — ${r.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${r.counts[i]}" aria-valuemin="0" aria-valuemax="${r.totalAnswers||1}"><i style="width:${r.counts[i]/max*100}%"></i></div></div>`).join('')}
-    </div>`;
-  }
-  if(m.kind==='bugiganga'&&S.bugiganga&&(S.bugiganga.started||S.bugiganga.gifts.length)){
-    return `<div class="card"><h2>🎁 Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`;
-  }
-  return '';
+ const m=S.moment; if(!m) return '';
+ if(m.kind==='poll'){
+ const poll=(S.polls||[]).find(x=>x.id===m.id); if(!poll) return '';
+ const max=Math.max(1,...poll.counts);
+ const winner=poll.status!=='open'?Math.max(...poll.counts):null;
+ return `<div class="card"><h2> Quem é mais provável?</h2>
+ <p class="moment-big">${esc(poll.question)}</p>
+ <p class="muted">${poll.status==='open'?'Toque em um nome para votar':poll.status==='revealed'?'Resultado':'Votação fechada'} · ${poll.totalVotes} voto(s)</p>
+ ${poll.options.map((o,i)=> interactive&&poll.status==='open'
+ ?`<button class="option ${poll.myVote===o.id?'sel':''}" onclick="partAction('vote',{pollId:'${poll.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
+ :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${winner!==null&&poll.counts[i]===winner&&winner>0?' ':''} — ${poll.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${poll.counts[i]}" aria-valuemin="0" aria-valuemax="${poll.totalVotes||1}"><i style="width:${poll.counts[i]/max*100}%"></i></div></div>`).join('')}
+ </div>`;
+ }
+ if(m.kind==='quiz'){
+ const r=(S.rounds||[]).find(x=>x.id===m.id); if(!r) return '';
+ const max=Math.max(1,...r.counts);
+ return `<div class="card"><h2> Quiz da Família</h2>
+ <p class="moment-big">${esc(r.question||r.title)}</p>
+ <p class="muted">${r.status==='open'?'Toque na sua resposta':r.status==='closed'?'Resultado':'Quiz'} · ${r.totalAnswers} resposta(s)${r.status==='open'?'':' · vale '+r.points+' ponto(s) por acerto, pro seu grupo'}</p>
+ ${r.options.map((o,i)=> interactive&&r.status==='open'
+ ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
+ :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${r.correctOption===o.id?' ':''} — ${r.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${r.counts[i]}" aria-valuemin="0" aria-valuemax="${r.totalAnswers||1}"><i style="width:${r.counts[i]/max*100}%"></i></div></div>`).join('')}
+ </div>`;
+ }
+ if(m.kind==='bugiganga'&&S.bugiganga&&(S.bugiganga.started||S.bugiganga.gifts.length)){
+ return `<div class="card"><h2> Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`;
+ }
+ return '';
 }
 function feedHtml(){ return '<div class="feed">'+(S.feed.map(f=>`<div>${esc(f.text)}</div>`).join('')||'<div class="muted">Nada ainda.</div>')+'</div>'; }
 function bugigangaHtml(){
-  const b=S.bugiganga; if(!b.gifts.length) return '<p class="muted">Nenhum presente cadastrado ainda (teto de R$ 20, crianças em pool separado).</p>';
-  const name=id=>{const p=S.people.find(x=>x.id===id);return p?esc(p.name):'?';};
-  return ['adultos','criancas'].map(pool=>{
-    const gifts=b.gifts.filter(g=>g.pool===pool); if(!gifts.length) return '';
-    const turnPerson=b.order[pool][b.turn[pool]];
-    return `<h3>${pool==='adultos'?'🎁 Adultos':'🧸 Crianças'}</h3>`+
-      (b.started?`<p class="muted">Vez de: <b>${turnPerson?name(turnPerson):'fim da fila'}</b></p>`:'')+
-      gifts.map(g=>`<div class="team"><div>${g.opened?esc(g.description):'🎁 Presente fechado'}<div class="muted">trouxe: ${name(g.broughtBy)}${g.ownerId?' · dono atual: '+name(g.ownerId):''} · roubos: ${g.steals}/2${g.steals>=2?' (travado)':''}</div></div></div>`).join('');
-  }).join('');
+ const b=S.bugiganga; if(!b.gifts.length) return '<p class="muted">Nenhum presente cadastrado ainda (teto de R$ 20, crianças em pool separado).</p>';
+ const name=id=>{const p=S.people.find(x=>x.id===id);return p?esc(p.name):'?';};
+ return ['adultos','criancas'].map(pool=>{
+ const gifts=b.gifts.filter(g=>g.pool===pool); if(!gifts.length) return '';
+ const turnPerson=b.order[pool][b.turn[pool]];
+ return `<h3>${pool==='adultos'?' Adultos':' Crianças'}</h3>`+
+ (b.started?`<p class="muted">Vez de: <b>${turnPerson?name(turnPerson):'fim da fila'}</b></p>`:'')+
+ gifts.map(g=>`<div class="team"><div>${g.opened?esc(g.description):' Presente fechado'}<div class="muted">trouxe: ${name(g.broughtBy)}${g.ownerId?' · dono atual: '+name(g.ownerId):''} · roubos: ${g.steals}/2${g.steals>=2?' (travado)':''}</div></div></div>`).join('');
+ }).join('');
 }
 
 /* ---------- anfitrião ---------- */
 let hostPanel='';
 function toggleHostPanel(panel){ hostPanel=hostPanel===panel?'':panel; refresh(); }
 function renderHost(){
-  if(!S.party){ $('host').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'hostAuth\')">Entrar de novo</button></div>'; return; }
-  const peopleOptions=S.people.map(p=>`<option value="${p.id}">${esc(p.name)}${p.house?' (Casa '+p.house+')':''}</option>`).join('');
-  const houseOptions=`<option value="vermelho">🔴 Grupo Vermelho — ${(S.teams&&S.teams.points.vermelho)||0} ponto(s)</option><option value="verde">🟢 Grupo Verde — ${(S.teams&&S.teams.points.verde)||0} ponto(s)</option>`;
-  const openPoll=(S.polls||[]).find(x=>x.status==='open');
-  const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
-  const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
-  $('host').innerHTML=`
-  <div class="card"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
-    <div class="status-strip">
-      <span class="pill">👥 ${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram</span>
-      <span class="pill">${S.moment?'▶️ momento aberto':'🕶️ sem momento aberto'}</span>
-      <span class="pill">🔔 ${S.pushSubscribers||0} com notificação</span>
-      ${(S.pendingPoints||[]).length?`<span class="pill">⚠️ ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
-    </div>
-    <p class="muted">Mostre esse código para os convidados entrarem pelo celular e tocarem no próprio nome.</p>
-    <h3>🏆 Placar dos grupos</h3>${teamsScoreHtml()}
-  </div>
-  ${S.pendingPoints&&S.pendingPoints.length?`<div class="warn"><b>⚠️ Pontos pendentes (pessoa sem casa — nada foi descartado):</b>
-    ${S.pendingPoints.map(pp=>`<div>${esc(pp.personName)}: ${pp.points} pt — ${esc(pp.reason)}
-      <button onclick="hostAction('applyPendingPoints',{pendingId:'${pp.id}'})">Aplicar à casa</button>
-      <button class="danger" onclick="hostAction('discardPendingPoints',{pendingId:'${pp.id}'})">Descartar</button></div>`).join('')}
-    <p class="muted">Atribua uma casa à pessoa em Configurações e depois aplique.</p></div>`:''}
-  <div class="card"><h2>🎉 Conduzir a festa</h2>
-    <div class="host-actions">
-      <button onclick="hostAction('drawTeams')">🎲 Sortear grupos<small>2 grupos equilibrados, anúncio no telão</small></button>
-      <button onclick="hostAction('startMissionWave')">🕶️ Missão secreta<small>notifica todo mundo, só alguns têm missão</small></button>
-      <button onclick="hostAction('revealMissionWave')">👀 Revelar missões<small>pontua quem cumpriu, mostra no telão</small></button>
-      <button onclick="toggleHostPanel('quiz')">🧠 Abrir quiz<small>pergunta com opções, ponto pro grupo</small></button>
-      <button onclick="toggleHostPanel('poll')">👉 Abrir votação<small>quem é mais provável?</small></button>
-      <button onclick="toggleHostPanel('bugiganga')">🎁 Bugiganga<small>ordem e roubos (máx. 2)</small></button>
-      <button onclick="toggleHostPanel('points')">⭐ Dar ponto<small>pro grupo ou pessoa</small></button>
-    </div>
-    ${momentOpen?`<p class="okmsg">▶️ Momento aberto agora: <b>${S.moment.kind==='quiz'?'Quiz da Família':S.moment.kind==='poll'?'Quem é mais provável?':'Amigo da Bugiganga'}</b>
-      ${openQuiz?`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`:''}
-      ${openPoll?`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`:''}
-      <button class="secondary" onclick="hostAction('clearMoment')">Encerrar momento</button></p>`:''}
-    ${hostPanel==='quiz'?`<div>
-      <label>Pergunta do quiz</label><input id="quizQ" placeholder="Ex.: Em que ano a família se mudou para BH?">
-      <label>Opções, uma por linha</label><textarea id="quizOpts" rows="4" placeholder="1998&#10;2005&#10;2012"></textarea>
-      <div class="row"><input id="quizCorrect" type="number" placeholder="Nº da opção certa (1, 2, 3...)">
-      <input id="quizPoints" type="number" value="10" placeholder="Pontos por acerto"></div>
-      <button class="big" style="justify-content:center" onclick="openQuiz()">🧠 Abrir quiz no celular de todo mundo</button></div>`:''}
-    ${hostPanel==='poll'?`<div>
-      <label>Quem é mais provável de…?</label><input id="pollQ" placeholder="Ex.: dormir no sofá depois da ceia?">
-      <p class="muted">As opções são os nomes de quem já entrou na festa. Resultado aparece no telão ao revelar.</p>
-      <button class="big" style="justify-content:center" onclick="hostAction('createPoll',{question:document.getElementById('pollQ').value})">👉 Abrir votação</button></div>`:''}
-    ${hostPanel==='points'?`<div>
-      <label>Para quem?</label>
-      <div class="row"><select id="ptsHouse">${houseOptions}</select>
-      <input id="ptsValue" type="number" placeholder="Pontos (pode ser negativo)"></div>
-      <input id="ptsReason" placeholder="Motivo (ex.: mímica, karaokê, prenda)">
-      <button onclick="hostAction('addPoints',{team:document.getElementById('ptsHouse').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">⭐ Dar ponto ao grupo</button>
-      <label>Ou ponto para uma pessoa (soma pro grupo dela)</label>
-      <div class="row"><select id="ptsPerson">${peopleOptions}</select>
-      <input id="ptsPersonValue" type="number" placeholder="Pontos"></div>
-      <button class="secondary" onclick="hostAction('addPoints',{personId:document.getElementById('ptsPerson').value,value:document.getElementById('ptsPersonValue').value,reason:document.getElementById('ptsReason').value})">Dar ponto à pessoa</button></div>`:''}
-    ${hostPanel==='bugiganga'?`<div>
-      <div class="row"><select id="giftBy">${peopleOptions}</select>
-      <input id="giftDesc" placeholder="Descrição (só aparece ao abrir)"></div>
-      <button onclick="hostAction('bugigangaAddGift',{broughtBy:document.getElementById('giftBy').value,description:document.getElementById('giftDesc').value})">Cadastrar presente</button>
-      <button onclick="hostAction('bugigangaStart')">🎲 Sortear ordem e começar</button>
-      ${bugigangaHtml()}
-      <h3>Ação da vez</h3>
-      <div class="row"><select id="giftPerson">${peopleOptions}</select>
-      <select id="giftPick">${S.bugiganga.gifts.map(g=>`<option value="${g.id}">${g.opened?esc(g.description):'Presente fechado'} (${g.pool}, roubos ${g.steals}/2)</option>`).join('')}</select></div>
-      <button onclick="hostAction('bugigangaPick',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Abrir escolhido</button>
-      <button class="secondary" onclick="hostAction('bugigangaSteal',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Roubar</button>
-      <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'adultos'})">Próximo (adultos)</button>
-      <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button></div>`:''}
-  </div>
-  ${momentHtml(false)}
-  <details class="card settings"><summary>⚙️ Configurações — pessoas, missões, avisos</summary>
-    <h3>🔑 Código da festa</h3>
-    <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
-    <div class="row"><input id="newPartyCode" inputmode="numeric" maxlength="8" placeholder="Novo código (4 a 8 dígitos)" aria-label="Novo código da festa">
-    <button onclick="changePartyCode()">Trocar código</button></div>
-    <h3>🕶️ Missões secretas</h3>
-    <p class="muted">Distribui em silêncio para quem já entrou e ainda não tem missão. Nada aparece no telão.</p>
-    ${(S.missions||[]).map(m=>`<div class="team"><div><b>${esc(m.personName||'?')}</b><div class="muted">${esc(m.text)}</div></div>
-      ${m.done?'<span>✅ cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10 pra casa)</button>`}</div>`).join('')}
-    <h3>Pessoas — lista oficial (${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram)</h3>
-    <p class="muted">Quem já entrou 🟢 e quem falta ⚪, casa por casa. As casas são os times. Se alguém pegou o nome errado, <b>libere o nome</b>.</p>
-    ${[...new Set((S.roster||[]).map(g=>g.house))].sort((a,b)=>a-b).map(h=>{
-      const guests=(S.roster||[]).filter(g=>g.house===h);
-      if(!guests.length) return '';
-      return `<div class="house-title">🏠 Casa ${h} <span class="count">${guests.filter(g=>g.present).length}/${guests.length}</span></div>`+
-      guests.map(g=>{
-        const p=S.people.find(x=>x.id===g.personId);
-        return `<div class="team"><div><b>${esc(g.name)}</b>${g.note?` <span class="muted">(${esc(g.note)})</span>`:''} ${g.type==='crianca'?'🧸':''} ${g.noApp?(g.inGames?'👶 nas brincadeiras (com os pais)':'👶 com a família, sem app'):g.present?'🟢 entrou':'⚪ falta entrar'}
-          <div class="muted">${p?'código pessoal: '+esc(p.personalCode||''):'ainda não entrou no app'}</div></div>
-          <div>
-            <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
-              <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
-              <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança 🧸</option></select>
-            ${p?`<button class="secondary" onclick="if(confirm('Liberar o nome ${esc(g.name)}? A entrada atual é apagada e a pessoa entra de novo com código novo.'))hostAction('releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
-            <button class="secondary" onclick="renameGuest('${g.id}','${esc(g.name)}')">✏️ Nome</button>
-            ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':'🧸 Incluir nas brincadeiras'}</button>`:''}
-            <button class="danger" onclick="if(confirm('Remover ${esc(g.name)} da lista oficial?'))hostAction('removeGuest',{rosterId:'${g.id}'})">Remover da lista</button>
-          </div></div>`;
-      }).join('');
-    }).join('')}
-    ${S.people.filter(p=>!p.rosterId).length?`<div class="house-title">➕ Fora da lista</div>`+
-      S.people.filter(p=>!p.rosterId).map(p=>`<div class="team"><div><b>${esc(p.name)}</b> ${p.type==='crianca'?'🧸':''} ${p.present?'🟢':'⚪'}
-        <div class="muted">código pessoal: ${esc(p.personalCode||'')} · ${p.house?'Casa '+p.house:'sem casa'}</div></div>
-        <div><select aria-label="Casa de ${esc(p.name)}" onchange="hostAction('setGuestHouse',{personId:'${p.id}',house:this.value})">
-          <option value="">sem casa</option>${(S.houses||[]).map(h=>`<option value="${h.house}" ${p.house===h.house?'selected':''}>Casa ${h.house}</option>`).join('')}</select>
-        <select onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
-          <option value="adulto" ${p.type!=='crianca'?'selected':''}>Adulto</option>
-          <option value="crianca" ${p.type==='crianca'?'selected':''}>Criança 🧸</option></select>
-        <button class="danger" onclick="if(confirm('Remover esta pessoa da festa?'))hostAction('removePerson',{personId:'${p.id}'})">✕</button></div></div>`).join(''):''}
-    <h3>Adicionar convidado à lista oficial</h3>
-    <div class="row"><input id="newGuestName" placeholder="Nome do convidado">
-    <input id="newGuestHouse" type="number" min="1" max="99" value="1" aria-label="Casa"></div>
-    <div class="row"><select id="newGuestType"><option value="adulto">Adulto</option><option value="crianca">Criança 🧸</option></select>
-    <input id="newGuestNote" placeholder="Identificador (ex.: marido da... / tia...)"></div>
-    <button onclick="hostAction('addGuest',{name:document.getElementById('newGuestName').value,house:document.getElementById('newGuestHouse').value,type:document.getElementById('newGuestType').value,note:document.getElementById('newGuestNote').value})">➕ Adicionar à lista</button>
-    <h3>🔔 Avisos no celular</h3>
-    <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada.</p>
-    <input id="pushTitle" placeholder="Título (ex.: Delfesta 🎉)" maxlength="80">
-    <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! 👉)" maxlength="240"></textarea>
-    <button onclick="sendBroadcast()">📣 Enviar aviso para todos</button>
-    ${pushCardInner()}
-    <h3>🧾 Histórico de pontos</h3>
-    ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span>🏠 Casa ${e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
-    <h3>Festa</h3>
-    <div class="row">
-      <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
-      <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})">🏆 Premiação</button>
-      <button class="secondary" onclick="hostAction('setPhase',{phase:'encerrada'})">Encerrar</button>
-    </div>
-    <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
-  </details>
-  <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>`;
+ if(!S.party){ $('host').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'hostAuth\')">Entrar de novo</button></div>'; return; }
+ const peopleOptions=S.people.map(p=>`<option value="${p.id}">${esc(p.name)}${p.house?' (Casa '+p.house+')':''}</option>`).join('');
+ const houseOptions=`<option value="vermelho">🔴 Grupo Vermelho — ${(S.teams&&S.teams.points.vermelho)||0} ponto(s)</option><option value="verde">🟢 Grupo Verde — ${(S.teams&&S.teams.points.verde)||0} ponto(s)</option>`;
+ const openPoll=(S.polls||[]).find(x=>x.status==='open');
+ const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
+ const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
+ $('host').innerHTML=`
+ <div class="card"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
+ <div class="status-strip">
+ <span class="pill"> ${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram</span>
+ <span class="pill">${S.moment?'▶ momento aberto':' sem momento aberto'}</span>
+ <span class="pill"> ${S.pushSubscribers||0} com notificação</span>
+ ${(S.pendingPoints||[]).length?`<span class="pill"> ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
+ </div>
+ <p class="muted">Mostre esse código para os convidados entrarem pelo celular e tocarem no próprio nome.</p>
+ <h3> Placar dos grupos</h3>${teamsScoreHtml()}
+ </div>
+ ${S.pendingPoints&&S.pendingPoints.length?`<div class="warn"><b> Pontos pendentes (pessoa sem casa — nada foi descartado):</b>
+ ${S.pendingPoints.map(pp=>`<div>${esc(pp.personName)}: ${pp.points} pt — ${esc(pp.reason)}
+ <button onclick="hostAction('applyPendingPoints',{pendingId:'${pp.id}'})">Aplicar à casa</button>
+ <button class="danger" onclick="hostAction('discardPendingPoints',{pendingId:'${pp.id}'})">Descartar</button></div>`).join('')}
+ <p class="muted">Atribua uma casa à pessoa em Configurações e depois aplique.</p></div>`:''}
+ <div class="card"><h2> Conduzir a festa</h2>
+ <div class="host-actions">
+ <button onclick="hostAction('drawTeams')"> Sortear grupos<small>2 grupos equilibrados, anúncio no telão</small></button>
+ <button onclick="hostAction('startMissionWave')"> Missão secreta<small>notifica todo mundo, só alguns têm missão</small></button>
+ <button onclick="hostAction('revealMissionWave')"> Revelar missões<small>pontua quem cumpriu, mostra no telão</small></button>
+ <button onclick="toggleHostPanel('quiz')"> Abrir quiz<small>pergunta com opções, ponto pro grupo</small></button>
+ <button onclick="toggleHostPanel('poll')"> Abrir votação<small>quem é mais provável?</small></button>
+ <button onclick="toggleHostPanel('bugiganga')"> Bugiganga<small>ordem e roubos (máx. 2)</small></button>
+ <button onclick="toggleHostPanel('points')">⭐ Dar ponto<small>pro grupo ou pessoa</small></button>
+ </div>
+ ${momentOpen?`<p class="okmsg">▶ Momento aberto agora: <b>${S.moment.kind==='quiz'?'Quiz da Família':S.moment.kind==='poll'?'Quem é mais provável?':'Amigo da Bugiganga'}</b>
+ ${openQuiz?`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`:''}
+ ${openPoll?`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`:''}
+ <button class="secondary" onclick="hostAction('clearMoment')">Encerrar momento</button></p>`:''}
+ ${hostPanel==='quiz'?`<div>
+ <label>Pergunta do quiz</label><input id="quizQ" placeholder="Ex.: Em que ano a família se mudou para BH?">
+ <label>Opções, uma por linha</label><textarea id="quizOpts" rows="4" placeholder="1998&#10;2005&#10;2012"></textarea>
+ <div class="row"><input id="quizCorrect" type="number" placeholder="Nº da opção certa (1, 2, 3...)">
+ <input id="quizPoints" type="number" value="10" placeholder="Pontos por acerto"></div>
+ <button class="big" style="justify-content:center" onclick="openQuiz()"> Abrir quiz no celular de todo mundo</button></div>`:''}
+ ${hostPanel==='poll'?`<div>
+ <label>Quem é mais provável de…?</label><input id="pollQ" placeholder="Ex.: dormir no sofá depois da ceia?">
+ <p class="muted">As opções são os nomes de quem já entrou na festa. Resultado aparece no telão ao revelar.</p>
+ <button class="big" style="justify-content:center" onclick="hostAction('createPoll',{question:document.getElementById('pollQ').value})"> Abrir votação</button></div>`:''}
+ ${hostPanel==='points'?`<div>
+ <label>Para quem?</label>
+ <div class="row"><select id="ptsHouse">${houseOptions}</select>
+ <input id="ptsValue" type="number" placeholder="Pontos (pode ser negativo)"></div>
+ <input id="ptsReason" placeholder="Motivo (ex.: mímica, karaokê, prenda)">
+ <button onclick="hostAction('addPoints',{team:document.getElementById('ptsHouse').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">⭐ Dar ponto ao grupo</button>
+ <label>Ou ponto para uma pessoa (soma pro grupo dela)</label>
+ <div class="row"><select id="ptsPerson">${peopleOptions}</select>
+ <input id="ptsPersonValue" type="number" placeholder="Pontos"></div>
+ <button class="secondary" onclick="hostAction('addPoints',{personId:document.getElementById('ptsPerson').value,value:document.getElementById('ptsPersonValue').value,reason:document.getElementById('ptsReason').value})">Dar ponto à pessoa</button></div>`:''}
+ ${hostPanel==='bugiganga'?`<div>
+ <div class="row"><select id="giftBy">${peopleOptions}</select>
+ <input id="giftDesc" placeholder="Descrição (só aparece ao abrir)"></div>
+ <button onclick="hostAction('bugigangaAddGift',{broughtBy:document.getElementById('giftBy').value,description:document.getElementById('giftDesc').value})">Cadastrar presente</button>
+ <button onclick="hostAction('bugigangaStart')"> Sortear ordem e começar</button>
+ ${bugigangaHtml()}
+ <h3>Ação da vez</h3>
+ <div class="row"><select id="giftPerson">${peopleOptions}</select>
+ <select id="giftPick">${S.bugiganga.gifts.map(g=>`<option value="${g.id}">${g.opened?esc(g.description):'Presente fechado'} (${g.pool}, roubos ${g.steals}/2)</option>`).join('')}</select></div>
+ <button onclick="hostAction('bugigangaPick',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Abrir escolhido</button>
+ <button class="secondary" onclick="hostAction('bugigangaSteal',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Roubar</button>
+ <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'adultos'})">Próximo (adultos)</button>
+ <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button></div>`:''}
+ </div>
+ ${momentHtml(false)}
+ <details class="card settings"><summary> Configurações — pessoas, missões, avisos</summary>
+ <h3> Código da festa</h3>
+ <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
+ <div class="row"><input id="newPartyCode" inputmode="numeric" maxlength="8" placeholder="Novo código (4 a 8 dígitos)" aria-label="Novo código da festa">
+ <button onclick="changePartyCode()">Trocar código</button></div>
+ <h3> Missões secretas</h3>
+ <p class="muted">Distribui em silêncio para quem já entrou e ainda não tem missão. Nada aparece no telão.</p>
+ ${(S.missions||[]).map(m=>`<div class="team"><div><b>${esc(m.personName||'?')}</b><div class="muted">${esc(m.text)}</div></div>
+ ${m.done?'<span> cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10 pra casa)</button>`}</div>`).join('')}
+ <h3>Pessoas — lista oficial (${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram)</h3>
+ <p class="muted">Quem já entrou 🟢 e quem falta , casa por casa. As casas são os times. Se alguém pegou o nome errado, <b>libere o nome</b>.</p>
+ ${[...new Set((S.roster||[]).map(g=>g.house))].sort((a,b)=>a-b).map(h=>{
+ const guests=(S.roster||[]).filter(g=>g.house===h);
+ if(!guests.length) return '';
+ return `<div class="house-title"> Casa ${h} <span class="count">${guests.filter(g=>g.present).length}/${guests.length}</span></div>`+
+ guests.map(g=>{
+ const p=S.people.find(x=>x.id===g.personId);
+ return `<div class="team"><div><b>${esc(g.name)}</b>${g.note?` <span class="muted">(${esc(g.note)})</span>`:''} ${g.type==='crianca'?'':''} ${g.noApp?(g.inGames?' nas brincadeiras (com os pais)':' com a família, sem app'):g.present?'🟢 entrou':' falta entrar'}
+ <div class="muted">${p?'código pessoal: '+esc(p.personalCode||''):'ainda não entrou no app'}</div></div>
+ <div>
+ <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
+ <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
+ <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança </option></select>
+ ${p?`<button class="secondary" onclick="if(confirm('Liberar o nome ${esc(g.name)}? A entrada atual é apagada e a pessoa entra de novo com código novo.'))hostAction('releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
+ <button class="secondary" onclick="renameGuest('${g.id}','${esc(g.name)}')"> Nome</button>
+ ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':' Incluir nas brincadeiras'}</button>`:''}
+ <button class="danger" onclick="if(confirm('Remover ${esc(g.name)} da lista oficial?'))hostAction('removeGuest',{rosterId:'${g.id}'})">Remover da lista</button>
+ </div></div>`;
+ }).join('');
+ }).join('')}
+ ${S.people.filter(p=>!p.rosterId).length?`<div class="house-title"> Fora da lista</div>`+
+ S.people.filter(p=>!p.rosterId).map(p=>`<div class="team"><div><b>${esc(p.name)}</b> ${p.type==='crianca'?'':''} ${p.present?'🟢':''}
+ <div class="muted">código pessoal: ${esc(p.personalCode||'')} · ${p.house?'Casa '+p.house:'sem casa'}</div></div>
+ <div><select aria-label="Casa de ${esc(p.name)}" onchange="hostAction('setGuestHouse',{personId:'${p.id}',house:this.value})">
+ <option value="">sem casa</option>${(S.houses||[]).map(h=>`<option value="${h.house}" ${p.house===h.house?'selected':''}>Casa ${h.house}</option>`).join('')}</select>
+ <select onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
+ <option value="adulto" ${p.type!=='crianca'?'selected':''}>Adulto</option>
+ <option value="crianca" ${p.type==='crianca'?'selected':''}>Criança </option></select>
+ <button class="danger" onclick="if(confirm('Remover esta pessoa da festa?'))hostAction('removePerson',{personId:'${p.id}'})"></button></div></div>`).join(''):''}
+ <h3>Adicionar convidado à lista oficial</h3>
+ <div class="row"><input id="newGuestName" placeholder="Nome do convidado">
+ <input id="newGuestHouse" type="number" min="1" max="99" value="1" aria-label="Casa"></div>
+ <div class="row"><select id="newGuestType"><option value="adulto">Adulto</option><option value="crianca">Criança </option></select>
+ <input id="newGuestNote" placeholder="Identificador (ex.: marido da... / tia...)"></div>
+ <button onclick="hostAction('addGuest',{name:document.getElementById('newGuestName').value,house:document.getElementById('newGuestHouse').value,type:document.getElementById('newGuestType').value,note:document.getElementById('newGuestNote').value})"> Adicionar à lista</button>
+ <h3> Avisos no celular</h3>
+ <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada.</p>
+ <input id="pushTitle" placeholder="Título (ex.: Delfesta )" maxlength="80">
+ <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! )" maxlength="240"></textarea>
+ <button onclick="sendBroadcast()"> Enviar aviso para todos</button>
+ ${pushCardInner()}
+ <h3> Histórico de pontos</h3>
+ ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span> Casa ${e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
+ <h3>Festa</h3>
+ <div class="row">
+ <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
+ <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})"> Premiação</button>
+ <button class="secondary" onclick="hostAction('setPhase',{phase:'encerrada'})">Encerrar</button>
+ </div>
+ <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
+ </details>
+ <div class="card"><h2> Acontecendo</h2>${feedHtml()}</div>`;
 }
 function openQuiz(){
-  const correct=parseInt(document.getElementById('quizCorrect').value,10);
-  hostAction('createRound',{
-    question:document.getElementById('quizQ').value,
-    options:document.getElementById('quizOpts').value.split('\n').filter(Boolean),
-    correctIndex:isNaN(correct)?null:correct-1,
-    points:document.getElementById('quizPoints').value,
-  });
+ const correct=parseInt(document.getElementById('quizCorrect').value,10);
+ hostAction('createRound',{
+ question:document.getElementById('quizQ').value,
+ options:document.getElementById('quizOpts').value.split('\n').filter(Boolean),
+ correctIndex:isNaN(correct)?null:correct-1,
+ points:document.getElementById('quizPoints').value,
+ });
 }
 
 function changePartyCode(){
-  const code=document.getElementById('newPartyCode').value.trim();
-  if(!/^[a-zA-Z0-9]{4,12}$/.test(code)){ msg('Código da festa deve ter de 4 a 12 letras ou números.','err'); return; }
-  if(confirm('Trocar o código da festa para '+code+'? Quem ainda não entrou só entra com o código novo.'))
-    hostAction('setPartyCode',{code});
+ const code=document.getElementById('newPartyCode').value.trim();
+ if(!/^[a-zA-Z0-9]{4,12}$/.test(code)){ msg('Código da festa deve ter de 4 a 12 letras ou números.','err'); return; }
+ if(confirm('Trocar o código da festa para '+code+'? Quem ainda não entrou só entra com o código novo.'))
+ hostAction('setPartyCode',{code});
 }
 function renameGuest(rosterId,current){
-  const name=prompt('Nome de exibição deste convidado:',current);
-  if(name&&name.trim()&&name.trim()!==current) hostAction('setGuestName',{rosterId,name:name.trim()});
+ const name=prompt('Nome de exibição deste convidado:',current);
+ if(name&&name.trim()&&name.trim()!==current) hostAction('setGuestName',{rosterId,name:name.trim()});
 }
 function housesHtml(){
-  if(!S.houses||!S.houses.length) return '';
-  const total=S.houses.reduce((a,h)=>a+h.total,0), present=S.houses.reduce((a,h)=>a+h.present,0);
-  return `<p class="muted"><b>${present} de ${total}</b> convidados já entraram no app.</p>`+
-    S.houses.map(h=>`<div class="house-bar"><span class="hn">🏠 Casa ${h.house}</span>
-      <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
-      <span class="hc">${h.present}/${h.total}</span></div>`).join('');
+ if(!S.houses||!S.houses.length) return '';
+ const total=S.houses.reduce((a,h)=>a+h.total,0), present=S.houses.reduce((a,h)=>a+h.present,0);
+ return `<p class="muted"><b>${present} de ${total}</b> convidados já entraram no app.</p>`+
+ S.houses.map(h=>`<div class="house-bar"><span class="hn"> Casa ${h.house}</span>
+ <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
+ <span class="hc">${h.present}/${h.total}</span></div>`).join('');
 }
 /* ---------- participante ---------- */
 function renderParticipant(){
-  if(!S.me){ $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
-  const myHouse=(S.houses||[]).find(h=>h.house===S.me.house);
-  const moment=momentHtml(true);
-  const missionCard=S.me.mission?(missionRevealed
-      ?(S.me.mission.role==='observador'
-        ?`<div class="card"><div class="warn mission-reveal">👀 <b>Você é observador nesta onda</b>
-            <div class="mission-text">Alguém aqui tem uma missão secreta. Descubra quem é e o que a pessoa está tentando fazer — e avise o anfitrião em segredo.</div>
-            <p class="muted">Todo mundo recebeu a mesma notificação. Se alguém falar "fui sorteado", não quer dizer nada. 🕶️</p>
-            <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div></div>`
-        :`<div class="card"><div class="warn mission-reveal">🕶️ <b>Você foi sorteado!</b> Só você sabe disso.
-            <div class="mission-text">${esc(S.me.mission.text)}</div>
-            <p class="muted">Vale ${S.me.mission.points||10} pontos pro seu grupo na revelação. Se alguém descobrir que é você, perde. Todo mundo recebeu a mesma notificação — ninguém sabe quem tem missão.</p>
-            ${S.me.mission.done||S.me.mission.claimed?'✅ Cumprida! O ponto entra na revelação.':'<button onclick="partAction(\'missionDone\')">Cumpri! ✅</button>'}
-            <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div></div>`)
-      :`<div class="card"><div class="warn mission-cover"><div class="lock">👀</div>
-          <b>Você foi sorteado</b>
-          <p class="muted">Toque para ver — longe de olhos curiosos. Só você pode ver o que é.</p>
-          <button class="big" style="justify-content:center" onclick="toggleMission()">Clique aqui</button></div></div>`)
-      :'<div class="card"><p class="muted">Nenhuma notificação por enquanto. Fica de olho no celular… 👀</p></div>';
-  $('participant').innerHTML=`
-  <div class="card"><h2>Olá, ${esc(S.me.name)}! 🎉</h2>
-    <p>${S.me.team?`<span class="pill">${S.me.team==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde'} · ${(S.teams&&S.teams.points[S.me.team])||0} ponto(s)</span>`:'<span class="pill">🎲 Grupos ainda não sorteados</span>'}${S.me.type==='crianca'?'<span class="pill">🧸 criança</span>':''}</p>
-    ${localStorage.getItem('delfesta_personal')?`<p class="muted">Seu código pessoal: <b>${esc(localStorage.getItem('delfesta_personal'))}</b> (para voltar se trocar de celular)</p>`:''}
-  </div>
-  ${instructionHtml()}
-  ${moment||''}
-  ${missionCard}
-  ${missionRevealHtml()}
-  ${pushCardHtml()}
-  <div class="card"><h2>🏆 Placar dos grupos</h2>${teamsScoreHtml()}</div>`;
+ if(!S.me){ $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
+ const myHouse=(S.houses||[]).find(h=>h.house===S.me.house);
+ const moment=momentHtml(true);
+ const missionCard=S.me.mission?(missionRevealed
+ ?(S.me.mission.role==='observador'
+ ?`<div class="card"><div class="warn mission-reveal"> <b>Você é observador nesta onda</b>
+ <div class="mission-text">Alguém aqui tem uma missão secreta. Descubra quem é e o que a pessoa está tentando fazer — e avise o anfitrião em segredo.</div>
+ <p class="muted">Todo mundo recebeu a mesma notificação. Se alguém falar "fui sorteado", não quer dizer nada. </p>
+ <button class="secondary" onclick="toggleMission()"> Esconder</button></div></div>`
+ :`<div class="card"><div class="warn mission-reveal"> <b>Você foi sorteado!</b> Só você sabe disso.
+ <div class="mission-text">${esc(S.me.mission.text)}</div>
+ <p class="muted">Vale ${S.me.mission.points||10} pontos pro seu grupo na revelação. Se alguém descobrir que é você, perde. Todo mundo recebeu a mesma notificação — ninguém sabe quem tem missão.</p>
+ ${S.me.mission.done||S.me.mission.claimed?' Cumprida! O ponto entra na revelação.':'<button onclick="partAction(\'missionDone\')">Cumpri! </button>'}
+ <button class="secondary" onclick="toggleMission()"> Esconder</button></div></div>`)
+ :`<div class="card"><div class="warn mission-cover"><div class="lock"></div>
+ <b>Você foi sorteado</b>
+ <p class="muted">Toque para ver — longe de olhos curiosos. Só você pode ver o que é.</p>
+ <button class="big" style="justify-content:center" onclick="toggleMission()">Clique aqui</button></div></div>`)
+ :'<div class="card"><p class="muted">Nenhuma notificação por enquanto. Fica de olho no celular… </p></div>';
+ $('participant').innerHTML=`
+ <div class="card"><h2>Olá, ${esc(S.me.name)}! </h2>
+ <p>${S.me.team?`<span class="pill">${S.me.team==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde'} · ${(S.teams&&S.teams.points[S.me.team])||0} ponto(s)</span>`:'<span class="pill"> Grupos ainda não sorteados</span>'}${S.me.type==='crianca'?'<span class="pill"> criança</span>':''}</p>
+ ${localStorage.getItem('delfesta_personal')?`<p class="muted">Seu código pessoal: <b>${esc(localStorage.getItem('delfesta_personal'))}</b> (para voltar se trocar de celular)</p>`:''}
+ </div>
+ ${instructionHtml()}
+ ${moment||''}
+ ${missionCard}
+ ${missionRevealHtml()}
+ ${pushCardHtml()}
+ <div class="card"><h2> Placar dos grupos</h2>${teamsScoreHtml()}</div>`;
 }
 
 /* ---------- telão ---------- */
 function renderTelao(){
-  const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
-  const winnerKey=tp.vermelho===tp.verde?null:(tp.vermelho>tp.verde?'vermelho':'verde');
-  const winner=winnerKey?{label:winnerKey==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde',points:tp[winnerKey]}:null;
-  const presentTotal=(S.houses||[]).reduce((a,h)=>a+h.present,0);
-  const tvState=!S.party?'Aguardando o anfitrião criar a festa'
-    :S.party.phase==='premiacao'?'🏆 Premiação'
-    :S.moment&&S.moment.kind==='quiz'?(((S.rounds[0]||{}).status==='open')?'🧠 Quiz aberto — respondam no celular':'🧠 Resultado do quiz')
-    :S.moment&&S.moment.kind==='poll'?(((S.polls[0]||{}).status==='open')?'👉 Votação aberta — votem no celular':'👉 Resultado da votação')
-    :S.moment&&S.moment.kind==='bugiganga'?'🎁 Amigo da Bugiganga'
-    :presentTotal===0?'Esperando a família chegar — entrem pelo celular'
-    :S.missionWave&&S.missionWave.active?'🕶️ Missão secreta rolando… quem será?':'🏆 Placar ao vivo';
-  $('telao').innerHTML=`
-    <div style="text-align:center"><span class="tv-state">${tvState}</span></div>
-    <h1>🎉 ${esc(S.party?S.party.name:'Delfesta')}</h1>
-    ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy">🏆</div>
-      <div class="name">${winner.label}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
-    <div class="telao-grid">
-      <div>
-        <div class="card"><h2>🏆 🔴 Vermelho × Verde 🟢</h2>${teamsScoreHtml(true)}</div>
-        ${momentHtml(false)}
-        ${missionRevealHtml()}
-      </div>
-      <div>
-        <div class="card join-qr tv-only"><h2>Entre pelo celular 📱</h2>
-          <img src="${qrUrl()}" alt="QR code para abrir o Delfesta no celular">
-          <div class="join-url">${esc(location.host)}</div>
-          <p class="muted">Aponte a câmera, abra o link, peça o código da festa ao anfitrião e toque no seu nome.</p></div>
-        <div class="card"><h2>👥 Quem já chegou</h2><p class="muted" style="font-size:20px">${presentTotal} na festa · código da festa com o anfitrião</p></div>
-        <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>
-      </div>
-    </div>
-    <p class="muted" style="text-align:center">Delfesta · placar ao vivo
-      <button class="secondary tv-only" onclick="toggleFullscreen()">⛶ Tela cheia (F)</button></p>`;
+ const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
+ const winnerKey=tp.vermelho===tp.verde?null:(tp.vermelho>tp.verde?'vermelho':'verde');
+ const winner=winnerKey?{label:winnerKey==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde',points:tp[winnerKey]}:null;
+ const presentTotal=(S.houses||[]).reduce((a,h)=>a+h.present,0);
+ const tvState=!S.party?'Aguardando o anfitrião criar a festa'
+ :S.party.phase==='premiacao'?' Premiação'
+ :S.moment&&S.moment.kind==='quiz'?(((S.rounds[0]||{}).status==='open')?' Quiz aberto — respondam no celular':' Resultado do quiz')
+ :S.moment&&S.moment.kind==='poll'?(((S.polls[0]||{}).status==='open')?' Votação aberta — votem no celular':' Resultado da votação')
+ :S.moment&&S.moment.kind==='bugiganga'?' Amigo da Bugiganga'
+ :presentTotal===0?'Esperando a família chegar — entrem pelo celular'
+ :S.missionWave&&S.missionWave.active?' Missão secreta rolando… quem será?':' Placar ao vivo';
+ $('telao').innerHTML=`
+ <div style="text-align:center"><span class="tv-state">${tvState}</span></div>
+ <h1> ${esc(S.party?S.party.name:'Delfesta')}</h1>
+ ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy"></div>
+ <div class="name">${winner.label}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
+ <div class="telao-grid">
+ <div>
+ <div class="card"><h2> 🔴 Vermelho × Verde 🟢</h2>${teamsScoreHtml(true)}</div>
+ ${momentHtml(false)}
+ ${missionRevealHtml()}
+ </div>
+ <div>
+ <div class="card join-qr tv-only"><h2>Entre pelo celular </h2>
+ <img src="${qrUrl()}" alt="QR code para abrir o Delfesta no celular">
+ <div class="join-url">${esc(location.host)}</div>
+ <p class="muted">Aponte a câmera, abra o link, peça o código da festa ao anfitrião e toque no seu nome.</p></div>
+ <div class="card"><h2> Quem já chegou</h2><p class="muted" style="font-size:20px">${presentTotal} na festa · código da festa com o anfitrião</p></div>
+ <div class="card"><h2> Acontecendo</h2>${feedHtml()}</div>
+ </div>
+ </div>
+ <p class="muted" style="text-align:center">Delfesta · placar ao vivo
+ <button class="secondary tv-only" onclick="toggleFullscreen()"> Tela cheia (F)</button></p>`;
 }
 
 /* ===
-   UX por dispositivo — celular x computador/TV
-   Detecção por combinação de sinais (não só user agent):
-   largura da tela, ponteiro touch (coarse), hover, toque,
-   orientação e UA de celular/Smart TV. O selo no topo mostra
-   o modo atual e permite trocar na mão se a detecção errar
-   (fica salvo neste aparelho). body[data-device] comanda o CSS.
-   ============================================================ */
+ UX por dispositivo — celular x computador/TV
+ Detecção por combinação de sinais (não só user agent):
+ largura da tela, ponteiro touch (coarse), hover, toque,
+ orientação e UA de celular/Smart TV. O selo no topo mostra
+ o modo atual e permite trocar na mão se a detecção errar
+ (fica salvo neste aparelho). body[data-device] comanda o CSS.
+ ============================================================ */
 function detectDevice(){
-  const override=localStorage.getItem('delfesta_device_override');
-  if(override==='phone'||override==='tv') return {device:override,manual:true};
-  const ua=navigator.userAgent||'';
-  const tvUA=/smarttv|smart-tv|tizen|web0s|webos|android tv|googletv|google tv|appletv|hbbtv|netcast|viera|bravia/i.test(ua);
-  if(tvUA) return {device:'tv',manual:false};
-  const mobileUA=/android|iphone|ipod|windows phone|blackberry|opera mini|iemobile/i.test(ua)
-    || (/ipad/i.test(ua)===false && /mobile/i.test(ua));
-  const width=Math.min(window.innerWidth||9999, (window.screen&&screen.width)||9999);
-  const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
-  const hoverNone=window.matchMedia&&matchMedia('(hover:none)').matches;
-  const touch=(navigator.maxTouchPoints||0)>0;
-  if(mobileUA) return {device:'phone',manual:false};
-  if(width<=820) return {device:'phone',manual:false};
-  if(coarse&&touch&&width<=1180) return {device:'phone',manual:false}; /* tablet na mão = toque */
-  if(hoverNone&&width<=1024) return {device:'phone',manual:false};
-  return {device:'tv',manual:false};
+ const override=localStorage.getItem('delfesta_device_override');
+ if(override==='phone'||override==='tv') return {device:override,manual:true};
+ const ua=navigator.userAgent||'';
+ const tvUA=/smarttv|smart-tv|tizen|web0s|webos|android tv|googletv|google tv|appletv|hbbtv|netcast|viera|bravia/i.test(ua);
+ if(tvUA) return {device:'tv',manual:false};
+ const mobileUA=/android|iphone|ipod|windows phone|blackberry|opera mini|iemobile/i.test(ua)
+ || (/ipad/i.test(ua)===false && /mobile/i.test(ua));
+ const width=Math.min(window.innerWidth||9999, (window.screen&&screen.width)||9999);
+ const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+ const hoverNone=window.matchMedia&&matchMedia('(hover:none)').matches;
+ const touch=(navigator.maxTouchPoints||0)>0;
+ if(mobileUA) return {device:'phone',manual:false};
+ if(width<=820) return {device:'phone',manual:false};
+ if(coarse&&touch&&width<=1180) return {device:'phone',manual:false}; /* tablet na mão = toque */
+ if(hoverNone&&width<=1024) return {device:'phone',manual:false};
+ return {device:'tv',manual:false};
 }
 function qrUrl(){
-  const link=location.origin+'/';
-  return 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data='+encodeURIComponent(link);
+ const link=location.origin+'/';
+ return 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data='+encodeURIComponent(link);
 }
 function applyDevice(){
-  const {device,manual}=detectDevice();
-  document.body.dataset.device=device;
-  document.body.dataset.deviceSource=manual?'manual':'auto';
-  const badge=$('deviceBadge');
-  if(badge) badge.innerHTML=(device==='phone'?'📱 Celular':'📺 Computador/TV')
-    +' <small>'+(manual?'manual':'automático')+' · trocar</small>';
-  const qr=$('joinQr'); if(qr&&!qr.src) qr.src=qrUrl();
-  const url=$('joinUrl'); if(url) url.textContent=location.host;
-  return device;
+ const {device,manual}=detectDevice();
+ document.body.dataset.device=device;
+ document.body.dataset.deviceSource=manual?'manual':'auto';
+ const badge=$('deviceBadge');
+ if(badge) badge.innerHTML=(device==='phone'?' Celular':' Computador/TV')
+ +' <small>'+(manual?'manual':'automático')+' · trocar</small>';
+ const qr=$('joinQr'); if(qr&&!qr.src) qr.src=qrUrl();
+ const url=$('joinUrl'); if(url) url.textContent=location.host;
+ return device;
 }
 function cycleDevice(){
-  const cur=localStorage.getItem('delfesta_device_override');
-  const next=!cur?'phone':cur==='phone'?'tv':null;
-  if(next) localStorage.setItem('delfesta_device_override',next);
-  else localStorage.removeItem('delfesta_device_override');
-  const device=applyDevice();
-  renderInstall();
-  renderPushBox();
-  msg('Tela em modo '+(device==='phone'?'celular 📱':'computador/TV 📺')+(next?' (manual)':' (automático)')+'. Toque no selo para trocar de novo.');
+ const cur=localStorage.getItem('delfesta_device_override');
+ const next=!cur?'phone':cur==='phone'?'tv':null;
+ if(next) localStorage.setItem('delfesta_device_override',next);
+ else localStorage.removeItem('delfesta_device_override');
+ const device=applyDevice();
+ renderInstall();
+ renderPushBox();
+ msg('Tela em modo '+(device==='phone'?'celular ':'computador/TV ')+(next?' (manual)':' (automático)')+'. Toque no selo para trocar de novo.');
 }
 let resizeTimer=null;
 window.addEventListener('resize',()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(applyDevice,180); });
@@ -1030,37 +1189,37 @@ window.addEventListener('orientationchange',()=>setTimeout(applyDevice,180));
 
 /* Teclado/controle na TV: 1/2/3 na entrada, F = tela cheia no telão */
 document.addEventListener('keydown',e=>{
-  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||'')) return;
-  if(view==='telao'&&(e.key==='f'||e.key==='F')) toggleFullscreen();
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||'')) return;
+ if(view==='telao'&&(e.key==='f'||e.key==='F')) toggleFullscreen();
 });
 function toggleFullscreen(){
-  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
+ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+ else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
 }
 
 /* ---------- preservar o que a pessoa está fazendo entre atualizações ----------
-   O polling redesenha a tela a cada 2,5s; sem isto, texto digitado e o
-   texto some no meio. Guardamos os campos digitados. */
+ O polling redesenha a tela a cada 2,5s; sem isto, texto digitado e o
+ texto some no meio. Guardamos os campos digitados. */
 let clearInputsOnce=false;
 function preserveRender(renderFn){
-  const settingsOpen=!!document.querySelector('details.settings[open]');
-  const saved={};
-  document.querySelectorAll('#host input,#host textarea,#participant input,#participant textarea').forEach(el=>{
-    if(el.id&&el.type!=='file') saved[el.id]=el.value;
-  });
-  const focused=document.activeElement;
-  const focusId=focused&&focused.id?focused.id:null;
-  const selStart=focused&&typeof focused.selectionStart==='number'?focused.selectionStart:null;
-  renderFn();
-  if(settingsOpen){ const d=document.querySelector('details.settings'); if(d) d.open=true; }
-  if(clearInputsOnce){ clearInputsOnce=false; }
-  else{
-    Object.entries(saved).forEach(([id,value])=>{ const el=$(id); if(el&&value) el.value=value; });
-  }
-  if(focusId&&$(focusId)&&document.body.dataset.device==='phone'){
-    const el=$(focusId); el.focus({preventScroll:true});
-    if(selStart!==null&&el.setSelectionRange){ try{el.setSelectionRange(selStart,selStart);}catch(e){} }
-  }
+ const settingsOpen=!!document.querySelector('details.settings[open]');
+ const saved={};
+ document.querySelectorAll('#host input,#host textarea,#participant input,#participant textarea').forEach(el=>{
+ if(el.id&&el.type!=='file') saved[el.id]=el.value;
+ });
+ const focused=document.activeElement;
+ const focusId=focused&&focused.id?focused.id:null;
+ const selStart=focused&&typeof focused.selectionStart==='number'?focused.selectionStart:null;
+ renderFn();
+ if(settingsOpen){ const d=document.querySelector('details.settings'); if(d) d.open=true; }
+ if(clearInputsOnce){ clearInputsOnce=false; }
+ else{
+ Object.entries(saved).forEach(([id,value])=>{ const el=$(id); if(el&&value) el.value=value; });
+ }
+ if(focusId&&$(focusId)&&document.body.dataset.device==='phone'){
+ const el=$(focusId); el.focus({preventScroll:true});
+ if(selStart!==null&&el.setSelectionRange){ try{el.setSelectionRange(selStart,selStart);}catch(e){} }
+ }
 }
 
 /* ---------- missão secreta: coberta até a pessoa abrir ---------- */
@@ -1068,133 +1227,133 @@ let missionRevealed=false;
 function toggleMission(){ missionRevealed=!missionRevealed; refresh(); }
 
 /* ---------- instalar o aplicativo (PWA) ----------
-   Android/Chrome: beforeinstallprompt dispara a instalação nativa.
-   iPhone: sem prompt programático — instrução Compartilhar → Tela de Início.
-   Já instalado (standalone) ou TV/computador: nada aparece. */
+ Android/Chrome: beforeinstallprompt dispara a instalação nativa.
+ iPhone: sem prompt programático — instrução Compartilhar → Tela de Início.
+ Já instalado (standalone) ou TV/computador: nada aparece. */
 let deferredInstall=null;
 const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
 const isIos=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||
-  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isAndroid=()=>/android/i.test(navigator.userAgent);
 let gateOs=null;
 function chooseOs(os){
-  gateOs=os;
-  $('osAndroid').classList.toggle('on',os==='android');
-  $('osIos').classList.toggle('on',os==='ios');
-  $('gateAndroid').classList.toggle('hidden',os!=='android');
-  $('gateIos').classList.toggle('hidden',os!=='ios');
-  $('gateInstallPwa').classList.toggle('hidden',!(os==='android'&&deferredInstall));
+ gateOs=os;
+ $('osAndroid').classList.toggle('on',os==='android');
+ $('osIos').classList.toggle('on',os==='ios');
+ $('gateAndroid').classList.toggle('hidden',os!=='android');
+ $('gateIos').classList.toggle('hidden',os!=='ios');
+ $('gateInstallPwa').classList.toggle('hidden',!(os==='android'&&deferredInstall));
 }
 function renderInstall(){
-  chooseOs(gateOs||(isIos()?'ios':'android'));
+ chooseOs(gateOs||(isIos()?'ios':'android'));
 }
 /* Primeira tela do celular: baixar (Android) ou adicionar à tela inicial
-   (iPhone) ANTES de entrar. Não aparece para quem já instalou (standalone
-   ou dentro do APK), já entrou na festa, já pulou uma vez, ou está na
-   TV/computador. Pular é sempre possível: ninguém fica preso na tela. */
+ (iPhone) ANTES de entrar. Não aparece para quem já instalou (standalone
+ ou dentro do APK), já entrou na festa, já pulou uma vez, ou está na
+ TV/computador. Pular é sempre possível: ninguém fica preso na tela. */
 const isInApk=()=>/;\s*wv\)|DelfestaApp/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('app')==='android';
 function shouldShowInstallGate(){
-  return !IS_HOST_ROUTE&&!IS_TELAO_ROUTE
-    &&document.body.dataset.device==='phone'&&!isStandalone()&&!isInApk()
-    &&!partToken&&!localStorage.getItem('delfesta_install_skipped')
-    &&new URLSearchParams(location.search).get('entrar')!=='1';
+ return !IS_HOST_ROUTE&&!IS_TELAO_ROUTE
+ &&document.body.dataset.device==='phone'&&!isStandalone()&&!isInApk()
+ &&!partToken&&!localStorage.getItem('delfesta_install_skipped')
+ &&new URLSearchParams(location.search).get('entrar')!=='1';
 }
 let apkClicked=false;
 function apkDownloadClicked(el){
-  if(apkClicked){ return false; }
-  apkClicked=true;
-  setTimeout(()=>{ el.innerHTML='<span class="ic">✅</span><span>Baixando o aplicativo<small>Agora abra o arquivo nos downloads e toque em Instalar. Não precisa baixar de novo.</small></span>'; el.style.pointerEvents='none'; el.style.opacity='.75'; },50);
+ if(apkClicked){ return false; }
+ apkClicked=true;
+ setTimeout(()=>{ el.innerHTML='<span class="ic"></span><span>Baixando o aplicativo<small>Agora abra o arquivo nos downloads e toque em Instalar. Não precisa baixar de novo.</small></span>'; el.style.pointerEvents='none'; el.style.opacity='.75'; },50);
 }
 function skipInstallGate(){
-  localStorage.setItem('delfesta_install_skipped','1');
-  show('join');
+ localStorage.setItem('delfesta_install_skipped','1');
+ show('join');
 }
 window.addEventListener('beforeinstallprompt',(e)=>{
-  e.preventDefault(); deferredInstall=e; renderInstall();
+ e.preventDefault(); deferredInstall=e; renderInstall();
 });
 window.addEventListener('appinstalled',()=>{ deferredInstall=null; renderInstall(); });
 async function installApp(){
-  if(!deferredInstall) return;
-  deferredInstall.prompt();
-  const choice=await deferredInstall.userChoice.catch(()=>null);
-  if(choice&&choice.outcome==='accepted') deferredInstall=null;
-  renderInstall();
+ if(!deferredInstall) return;
+ deferredInstall.prompt();
+ const choice=await deferredInstall.userChoice.catch(()=>null);
+ if(choice&&choice.outcome==='accepted') deferredInstall=null;
+ renderInstall();
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+ window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 }
 
 /* ---------- notificações push ----------
-   Android/Chrome: funciona no navegador e no app instalado.
-   iPhone: só com o app na tela inicial (iOS 16.4+) — fora disso,
-   mostramos o caminho em vez de prometer o que o Safari não faz. */
+ Android/Chrome: funciona no navegador e no app instalado.
+ iPhone: só com o app na tela inicial (iOS 16.4+) — fora disso,
+ mostramos o caminho em vez de prometer o que o Safari não faz. */
 let pushState='checking'; /* checking|unsupported|ios-install|default|denied|subscribed */
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 async function refreshPushState(){
-  if(!pushSupported()){ pushState=(isIos()&&!isStandalone())?'ios-install':'unsupported'; }
-  else if(Notification.permission==='denied') pushState='denied';
-  else{
-    try{
-      const reg=await navigator.serviceWorker.ready;
-      const sub=await reg.pushManager.getSubscription();
-      pushState=sub?'subscribed':'default';
-    }catch{ pushState='default'; }
-  }
-  renderPushBox();
+ if(!pushSupported()){ pushState=(isIos()&&!isStandalone())?'ios-install':'unsupported'; }
+ else if(Notification.permission==='denied') pushState='denied';
+ else{
+ try{
+ const reg=await navigator.serviceWorker.ready;
+ const sub=await reg.pushManager.getSubscription();
+ pushState=sub?'subscribed':'default';
+ }catch{ pushState='default'; }
+ }
+ renderPushBox();
 }
 function pushCardInner(){
-  if(pushState==='subscribed') return '<p class="okmsg">🔔 Notificações ativadas neste aparelho. Os avisos da festa chegam por aqui!</p>';
-  if(pushState==='denied') return '<p class="muted">🔕 Notificações bloqueadas neste aparelho. Para liberar, abra as configurações do navegador/app e permita notificações do Delfesta.</p>';
-  if(pushState==='ios-install') return '<p class="muted">🔔 No iPhone, as notificações funcionam com o Delfesta na tela inicial: toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui dentro.</p>';
-  if(pushState==='unsupported') return '<p class="muted">🔕 Este navegador não suporta notificações do Delfesta.</p>';
-  if(pushState==='checking') return '';
-  return `<p class="muted">Receba os avisos da festa neste celular (votação aberta, hora da bugiganga...).</p>
-    <button class="big" style="justify-content:center" onclick="enableNotifications()"><span class="ic">🔔</span><span>Ativar notificações</span></button>`;
+ if(pushState==='subscribed') return '<p class="okmsg"> Notificações ativadas neste aparelho. Os avisos da festa chegam por aqui!</p>';
+ if(pushState==='denied') return '<p class="muted"> Notificações bloqueadas neste aparelho. Para liberar, abra as configurações do navegador/app e permita notificações do Delfesta.</p>';
+ if(pushState==='ios-install') return '<p class="muted"> No iPhone, as notificações funcionam com o Delfesta na tela inicial: toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui dentro.</p>';
+ if(pushState==='unsupported') return '<p class="muted"> Este navegador não suporta notificações do Delfesta.</p>';
+ if(pushState==='checking') return '';
+ return `<p class="muted">Receba os avisos da festa neste celular (votação aberta, hora da bugiganga...).</p>
+ <button class="big" style="justify-content:center" onclick="enableNotifications()"><span class="ic"></span><span>Ativar notificações</span></button>`;
 }
 function pushCardHtml(){
-  const inner=pushCardInner();
-  return inner?`<div class="card"><h2>🔔 Avisos da festa</h2>${inner}</div>`:'';
+ const inner=pushCardInner();
+ return inner?`<div class="card"><h2> Avisos da festa</h2>${inner}</div>`:'';
 }
 function renderPushBox(){
-  const box=$('pushBox'); if(!box) return;
-  const phone=document.body.dataset.device==='phone';
-  const inner=pushCardInner();
-  box.innerHTML=inner?`<b>🔔 Avisos da festa</b>${inner}`:'';
-  box.classList.toggle('hidden',!(phone&&inner));
+ const box=$('pushBox'); if(!box) return;
+ const phone=document.body.dataset.device==='phone';
+ const inner=pushCardInner();
+ box.innerHTML=inner?`<b> Avisos da festa</b>${inner}`:'';
+ box.classList.toggle('hidden',!(phone&&inner));
 }
 const urlB64ToUint8=(s)=>{
-  const pad='='.repeat((4-s.length%4)%4);
-  const raw=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));
-  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+ const pad='='.repeat((4-s.length%4)%4);
+ const raw=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));
+ return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
 };
 async function enableNotifications(){
-  try{
-    if(!pushSupported()){ msg('Este aparelho/navegador não suporta notificações aqui.','warn'); return; }
-    const permission=await Notification.requestPermission();
-    if(permission!=='granted'){ pushState=permission==='denied'?'denied':'default'; renderPushBox(); refresh();
-      msg('Sem permissão, sem notificação — você pode ativar depois nas configurações.','warn'); return; }
-    const reg=await navigator.serviceWorker.ready;
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub){
-      const {publicKey}=await api('/api/push/public-key');
-      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(publicKey)});
-    }
-    const token=view==='host'?hostToken:partToken;
-    const r=await post('/api/push/subscribe',{subscription:sub.toJSON()},token||undefined);
-    pushState='subscribed'; renderPushBox(); refresh();
-    msg(r.welcomeSent?'🔔 Pronto! A notificação de boas-vindas já está a caminho deste celular.'
-      :'🔔 Notificações ativadas neste aparelho!');
-  }catch(e){ msg('Não consegui ativar: '+e.message,'err'); }
+ try{
+ if(!pushSupported()){ msg('Este aparelho/navegador não suporta notificações aqui.','warn'); return; }
+ const permission=await Notification.requestPermission();
+ if(permission!=='granted'){ pushState=permission==='denied'?'denied':'default'; renderPushBox(); refresh();
+ msg('Sem permissão, sem notificação — você pode ativar depois nas configurações.','warn'); return; }
+ const reg=await navigator.serviceWorker.ready;
+ let sub=await reg.pushManager.getSubscription();
+ if(!sub){
+ const {publicKey}=await api('/api/push/public-key');
+ sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(publicKey)});
+ }
+ const token=view==='host'?hostToken:partToken;
+ const r=await post('/api/push/subscribe',{subscription:sub.toJSON()},token||undefined);
+ pushState='subscribed'; renderPushBox(); refresh();
+ msg(r.welcomeSent?' Pronto! A notificação de boas-vindas já está a caminho deste celular.'
+ :' Notificações ativadas neste aparelho!');
+ }catch(e){ msg('Não consegui ativar: '+e.message,'err'); }
 }
 async function sendBroadcast(){
-  const title=$('pushTitle').value.trim(), body=$('pushBody').value.trim();
-  if(!body){ msg('Escreva o texto do aviso primeiro.','warn'); return; }
-  if(!confirm(`Enviar este aviso para todos os aparelhos inscritos?\n\n${title||'Delfesta 🎉'}\n${body}`)) return;
-  try{
-    const r=await post('/api/host/push-broadcast',{title,body},hostToken);
-    msg(`📣 Aviso enviado para ${r.sent} aparelho(s)${r.removed?` · ${r.removed} inscrição(ões) morta(s) removida(s)`:''}.`);
-    refresh();
-  }catch(e){ msg(e.message,'err'); }
+ const title=$('pushTitle').value.trim(), body=$('pushBody').value.trim();
+ if(!body){ msg('Escreva o texto do aviso primeiro.','warn'); return; }
+ if(!confirm(`Enviar este aviso para todos os aparelhos inscritos?\n\n${title||'Delfesta '}\n${body}`)) return;
+ try{
+ const r=await post('/api/host/push-broadcast',{title,body},hostToken);
+ msg(` Aviso enviado para ${r.sent} aparelho(s)${r.removed?` · ${r.removed} inscrição(ões) morta(s) removida(s)`:''}.`);
+ refresh();
+ }catch(e){ msg(e.message,'err'); }
 }
 refreshPushState();
 
@@ -1203,17 +1362,17 @@ renderInstall();
 renderPushBox();
 
 (function init(){
-  const code=new URLSearchParams(location.search).get('code');
-  if(code) $('joinCode').value=code;
-  if(IS_HOST_ROUTE||IS_TELAO_ROUTE){
-    $('deviceBadge').classList.remove('hidden');
-    $('homeBtn').classList.remove('hidden');
-  }
-  if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
-  else if(IS_TELAO_ROUTE) show('telao');
-  else if(partToken) show('participant');
-  else if(shouldShowInstallGate()){ renderInstall(); show('installGate'); }
-  else show('join');
+ const code=new URLSearchParams(location.search).get('code');
+ if(code) $('joinCode').value=code;
+ if(IS_HOST_ROUTE||IS_TELAO_ROUTE){
+ $('deviceBadge').classList.remove('hidden');
+ $('homeBtn').classList.remove('hidden');
+ }
+ if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
+ else if(IS_TELAO_ROUTE) show('telao');
+ else if(partToken) show('participant');
+ else if(shouldShowInstallGate()){ renderInstall(); show('installGate'); }
+ else show('join');
 })();
 </script>
 </body>
