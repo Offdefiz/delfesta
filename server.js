@@ -20,7 +20,9 @@ function emptyState() {
     // ele editar sem código: names/types/houses/notes por convidado,
     // added = convidados novos, removed = ids retirados da lista.
     roster: { types: {}, names: {}, houses: {}, notes: {}, added: [], removed: [] },
-    housePoints: {}, // { '1': 0, ... } — as CASAS são os times
+    housePoints: {}, // legado: casas NÃO são times (lista é só quem é quem)
+    teams: { drawnAt: null, assignments: {}, points: { vermelho: 0, verde: 0 } }, // 2 grupos sorteados
+    missionWave: null, // onda de missão secreta: só alguns têm missão
     scoreEntries: [],
     pendingPoints: [], // ponto de quem não tem casa: NÃO descartado, aguarda o anfitrião
     moment: null, // { kind: 'quiz'|'poll'|'bugiganga', id } — um momento por vez
@@ -128,8 +130,11 @@ function normalizeState() {
       if (house) state.housePoints[house] = (state.housePoints[house] || 0) + (Number(e.value) || 0);
     }
   }
-  for (const person of state.people) { delete person.teamId; delete person.isImpostor; }
-  delete state.teams; delete state.impostor; delete state.truths;
+  for (const person of state.people) { delete person.isImpostor; }
+  delete state.impostor; delete state.truths;
+  if (!state.teams || typeof state.teams !== 'object') state.teams = { drawnAt: null, assignments: {}, points: { vermelho: 0, verde: 0 } };
+  if (!state.teams.assignments) state.teams.assignments = {};
+  if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
   state.rounds = state.rounds.filter((r) => r.type === 'quiz');
   // Um momento por vez: se o estado antigo tinha vários abertos, fica o mais recente.
   const openRound = state.rounds.find((r) => r.status === 'open');
@@ -332,7 +337,23 @@ const MISSION_POOL = [
   { text: 'Esconda um guardanapo dobrado no bolso de alguém sem ser pego.', audience: 'todos' },
 ];
 
+const TEAM_LABEL = { vermelho: 'Grupo Vermelho 🔴', verde: 'Grupo Verde 🟢' };
+function teamOf(person) { return person && state.teams ? state.teams.assignments[person.id] || null : null; }
+function awardTeamPoints(team, points, reason, origin, opts = {}) {
+  if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
+  state.teams.points[team] = Number(state.teams.points[team] || 0) + points;
+  const person = opts.person || null;
+  state.scoreEntries.unshift({ id: id(), team, personId: person ? person.id : null, value: points, reason, origin, at: Date.now() });
+  const who = person ? `${person.name} fez` : TEAM_LABEL[team] + ':';
+  if (opts.secret) {
+    feed(`${who} ${points} ponto(s) para o ${TEAM_LABEL[team]} — ${reason}`, 'host');
+    feed(`${TEAM_LABEL[team]} ganhou ${points} ponto(s) — conquista da festa 🎉`);
+  } else feed(`${who} ${points} ponto(s) para o ${TEAM_LABEL[team]} — ${reason}`);
+  return { pending: false, team, points: state.teams.points[team] };
+}
 function awardPoints(person, points, reason, origin, opts = {}) {
+  const team = teamOf(person);
+  if (team) return awardTeamPoints(team, points, reason, origin, { ...opts, person });
   const house = houseOf(person);
   if (!house) {
     const pending = { id: id(), personId: person.id, personName: person.name, points, reason, origin, at: Date.now() };
@@ -379,6 +400,20 @@ function publicState(role, personId) {
     // Telão/participante: só a contagem de presentes por casa (sem lista
     // de quem falta, sem nada privado). Anfitrião recebe a lista inteira.
     houses: housesView(),
+    teams: {
+      drawnAt: s.teams?.drawnAt || null,
+      points: s.teams?.points || { vermelho: 0, verde: 0 },
+      members: {
+        vermelho: s.people.filter((x) => s.teams?.assignments?.[x.id] === 'vermelho').map((x) => x.name),
+        verde: s.people.filter((x) => s.teams?.assignments?.[x.id] === 'verde').map((x) => x.name),
+      },
+    },
+    missionWave: s.missionWave ? {
+      active: !s.missionWave.revealedAt, revealedAt: s.missionWave.revealedAt || null,
+      results: s.missionWave.revealedAt ? Object.entries(s.missionWave.assignments)
+        .filter(([, a]) => a.role === 'missao')
+        .map(([pid, a]) => ({ name: personById(pid)?.name, text: a.text, done: !!a.done, points: a.points })) : [],
+    } : null,
     ...(role === 'host' ? { roster: rosterView() } : {}),
     moment: s.moment || null,
     // Motivo de missão secreta nunca sai para telão/participante (inclusive
@@ -417,11 +452,14 @@ function publicState(role, personId) {
     out.pushSubscribers = (s.push?.subscriptions || []).length + (s.push?.fcmTokens || []).length; // só a contagem
   }
   if (me) {
+    const wave = s.missionWave && !s.missionWave.revealedAt ? s.missionWave.assignments[me.id] : null;
     const mission = s.missions.find((m) => m.personId === me.id);
     out.me = {
       id: me.id, name: me.name, type: me.type,
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
-      mission: mission ? { text: mission.text, done: mission.done } : null,
+      team: s.teams?.assignments?.[me.id] || null,
+      mission: wave ? { role: wave.role, text: wave.text || null, done: !!wave.done, claimed: !!wave.claimed, points: wave.points || 10 }
+        : mission ? { role: 'missao', text: mission.text, done: mission.done } : null,
     };
   }
   return out;
@@ -1054,8 +1092,9 @@ app.post('/api/host/action', async (req, res) => {
         if (!person) return fail('Pessoa não encontrada.');
         return done(awardPoints(person, value, reason, 'anfitriao'));
       }
+      if (p.team === 'vermelho' || p.team === 'verde') return done(awardTeamPoints(p.team, value, reason, 'anfitriao'));
       const house = Math.trunc(Number(p.house) || 0);
-      if (!house) return fail('Escolha uma casa ou uma pessoa.');
+      if (!house) return fail('Escolha um grupo ou uma pessoa.');
       return done(awardHousePoints(house, value, reason, 'anfitriao'));
     }
     case 'applyPendingPoints': {
@@ -1070,6 +1109,57 @@ app.post('/api/host/action', async (req, res) => {
     case 'discardPendingPoints': {
       state.pendingPoints = state.pendingPoints.filter((x) => x.id !== p.pendingId);
       return done();
+    }
+    case 'drawTeams': {
+      const present = state.people.filter((x) => x.present);
+      if (present.length < 2) return fail('Precisa de pelo menos 2 pessoas na festa para sortear os grupos.');
+      const assignments = {};
+      for (const type of ['adulto', 'crianca']) {
+        shuffle(present.filter((x) => x.type === type)).forEach((person, i) => {
+          assignments[person.id] = i % 2 === 0 ? 'vermelho' : 'verde';
+        });
+      }
+      state.teams = { drawnAt: Date.now(), assignments, points: { vermelho: 0, verde: 0 } };
+      feed('🎲 Grupos sorteados! 🔴 Grupo Vermelho × 🟢 Grupo Verde — olhem no celular de vocês!');
+      pushToAll({ title: 'Grupos sorteados! 🎲', body: 'Toque aqui para ver de qual grupo você é.', url: '/' }).catch(() => {});
+      return done({ teams: state.teams });
+    }
+    case 'startMissionWave': {
+      const present = state.people.filter((x) => x.present);
+      if (present.length < 3) return fail('Precisa de pelo menos 3 pessoas na festa para a missão secreta.');
+      const shuffled = shuffle(present);
+      const missionCount = Math.max(1, Math.round(present.length / 3));
+      const chosen = new Set(shuffled.slice(0, missionCount).map((x) => x.id));
+      const used = new Set();
+      const assignments = {};
+      for (const person of present) {
+        if (chosen.has(person.id)) {
+          const pool = shuffle(MISSION_POOL.filter((m) => (m.audience === 'todos' || m.audience === person.type) && !used.has(m.text)));
+          const pick = pool[0] || shuffle(MISSION_POOL)[0];
+          used.add(pick.text);
+          assignments[person.id] = { role: 'missao', text: pick.text, points: 10, done: false, claimed: false };
+        } else {
+          assignments[person.id] = { role: 'observador', text: null, points: 5, done: false, claimed: false };
+        }
+      }
+      state.missionWave = { id: id(), startedAt: Date.now(), revealedAt: null, assignments };
+      // Todo mundo recebe a MESMA notificação: comentar não entrega quem tem missão.
+      pushToAll({ title: 'Você foi sorteado 👀', body: 'Clique aqui. Só você pode ver o que é.', url: '/' }).catch(() => {});
+      feed('🔔 Todo mundo recebeu uma notificação… 👀');
+      return done({ missionCount, total: present.length });
+    }
+    case 'revealMissionWave': {
+      if (!state.missionWave || state.missionWave.revealedAt) return fail('Nenhuma onda de missão ativa para revelar.');
+      state.missionWave.revealedAt = Date.now();
+      let awarded = 0;
+      for (const [pid, a] of Object.entries(state.missionWave.assignments)) {
+        if (a.role === 'missao' && (a.done || a.claimed)) {
+          const person = personById(pid);
+          if (person) { awardPoints(person, a.points || 10, 'Missão secreta cumprida', 'anfitriao'); awarded += 1; }
+        }
+      }
+      feed('🕶️ Revelação das missões secretas no telão!');
+      return done({ awarded });
     }
     case 'distributeMissions': {
       const targets = state.people.filter((x) => x.present && !state.missions.some((m) => m.personId === x.id));
@@ -1288,6 +1378,14 @@ app.post('/api/participant/action', async (req, res) => {
       return done();
     }
     case 'missionDone': {
+      const wave = state.missionWave && !state.missionWave.revealedAt ? state.missionWave.assignments[me.id] : null;
+      if (wave) {
+        if (wave.role !== 'missao') return fail('Nesta onda você é observador: descubra quem tem a missão!');
+        if (wave.claimed) return done({ message: 'Já avisado! O ponto entra na revelação. 🕶️', already: true });
+        wave.claimed = true;
+        feed(`🕶️ ${me.name} diz que cumpriu a missão secreta.`, 'host');
+        return done({ message: 'Avisado! O ponto entra na revelação. 🕶️' });
+      }
       const mission = state.missions.find((m) => m.personId === me.id);
       if (!mission) return fail('Você não tem missão (ainda).');
       if (mission.done) return done({ message: 'Missão já confirmada pelo anfitrião. ✅', already: true });

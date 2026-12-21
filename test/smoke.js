@@ -77,12 +77,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'addPoints', house: 1, value: 10, reason: 'Mímica ao vivo' }, host);
     check('dar ponto direto à casa', r.status === 200 && r.data.house === 1 && r.data.points === 10, JSON.stringify(r.data));
     r = await req('GET', '/api/state'); // telão, sem token
-    check('telão lê placar das casas (Casa 1 = 10)',
-      r.data.houses.find((h) => h.house === 1).points === 10 && r.data.teams === undefined);
+    check('telão lê placar (grupos existem, ainda não sorteados)',
+      r.data.teams && r.data.teams.drawnAt === null);
     check('telão não vê código da festa nem códigos pessoais',
       !JSON.stringify(r.data).includes(code) && !r.data.people[0].personalCode);
     // o que foi cortado não existe mais como ação
-    for (const cut of ['createTeams', 'drawTeams', 'startImpostor', 'revealImpostor', 'revealTruth']) {
+    for (const cut of ['createTeams', 'startImpostor', 'revealImpostor', 'revealTruth']) {
       r = await req('POST', '/api/host/action', { action: cut }, host);
       check('ação cortada recusada: ' + cut, r.status === 400);
     }
@@ -133,6 +133,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const telaoAfter = (await req('GET', '/api/state')).data;
     check('pontos da missão entram na casa (Casa 2 = 10)',
       telaoAfter.houses.find((h) => h.house === 2).points === 10);
+
+    // NOVO: 2 grupos sorteados (casas não são times) + onda de missão
+    // secreta em que só alguns têm missão e o resto é observador.
+    r = await req('POST', '/api/host/action', { action: 'drawTeams' }, host);
+    check('sortear 2 grupos', r.status === 200 && r.data.teams.drawnAt > 0);
+    const telaoTeams = (await req('GET', '/api/state')).data;
+    check('telão vê os 2 grupos com membros',
+      telaoTeams.teams.members.vermelho.length + telaoTeams.teams.members.verde.length === 3);
+    r = await req('POST', '/api/host/action', { action: 'startMissionWave' }, host);
+    check('onda de missão: só 1 de 3 tem missão', r.status === 200 && r.data.missionCount === 1 && r.data.total === 3, JSON.stringify(r.data));
+    const states = [];
+    for (const tok of [ana, beto]) states.push((await req('GET', '/api/state', null, tok)).data);
+    check('participante vê papel da onda (missão ou observador)',
+      states.every((x) => x.me.mission && ['missao', 'observador'].includes(x.me.mission.role)));
+    const missionText = states.map((x) => x.me.mission.text).find(Boolean);
+    const telaoWave = (await req('GET', '/api/state')).data;
+    check('telão sabe da onda mas NÃO vê a missão',
+      telaoWave.missionWave.active === true && (!missionText || !JSON.stringify(telaoWave).includes(missionText)));
+    r = await req('POST', '/api/host/action', { action: 'revealMissionWave' }, host);
+    check('revelar onda de missão', r.status === 200);
+    const telaoReveal = (await req('GET', '/api/state')).data;
+    check('telão mostra revelação das missões',
+      telaoReveal.missionWave.active === false && telaoReveal.missionWave.results.length === 1);
     check('telão NÃO vê motivo "missão secreta" (feed nem placar)',
       !/missão secreta/i.test(JSON.stringify(telaoAfter.feed)) &&
       !/missão secreta/i.test(JSON.stringify(telaoAfter.scoreEntries)));
@@ -178,10 +201,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       anaQuizState.moment.kind === 'quiz' && anaQuizState.rounds.length === 1 && anaQuizState.polls.length === 0);
     check('participante não vê resposta certa do quiz', round.correctOption === undefined);
     await req('POST', '/api/participant/action', { action: 'answerRound', roundId, optionId: round.options[1].id }, ana);
-    const casa2Before = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 2).points;
+    const teamBefore = (await req('GET', '/api/state')).data.teams.points;
     await req('POST', '/api/host/action', { action: 'closeRound', roundId }, host);
-    const casa2After = (await req('GET', '/api/state')).data.houses.find((h) => h.house === 2).points;
-    check('quiz pontua pra casa de quem acertou', casa2After === casa2Before + 5, `${casa2Before} -> ${casa2After}`);
+    const teamAfter = (await req('GET', '/api/state')).data.teams.points;
+    check('quiz pontua pro grupo de quem acertou',
+      teamAfter.vermelho + teamAfter.verde === teamBefore.vermelho + teamBefore.verde + 5,
+      JSON.stringify({ teamBefore, teamAfter }));
     r = await req('POST', '/api/host/action', { action: 'createRound', type: 'karaoke', question: 'x', options: ['a', 'b'] }, host);
     check('rodada que não é quiz não existe mais como função (vira quiz ou recusa sem quebrar)',
       r.status === 200 || r.status === 400);
@@ -353,8 +378,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // placar é das casas: sem sorteio, sem time, ponto individual soma na casa
     const finalState = (await req('GET', '/api/state')).data;
-    check('estado sem times/impostor/verdades (cortados)',
-      finalState.teams === undefined && finalState.impostor === undefined && finalState.truths === undefined);
+    check('estado com 2 grupos sorteados, sem impostor/verdades',
+      finalState.teams && finalState.impostor === undefined && finalState.truths === undefined);
     check('placar das 7+ casas no telão', finalState.houses.length >= 7 &&
       finalState.houses.every((h) => typeof h.points === 'number'));
 
@@ -385,13 +410,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // página principal servida
     const home = await (await fetch(BASE + '/')).text();
     check('frontend servido', home.includes('Delfesta'));
-    check('frontend simples: 4 botões do anfitrião, sem jogos cortados',
+    check('frontend novo: grupos sorteados, missão secreta, instruções',
       home.includes('Abrir quiz') && home.includes('Abrir votação') &&
       home.includes('Bugiganga') && home.includes('Dar ponto') &&
-      home.includes('Placar das casas') && home.includes('Quem é mais provável?') &&
+      home.includes('Placar dos grupos') && home.includes('Sortear grupos') && home.includes('Você foi sorteado') && home.includes('O que fazer agora') &&
       !home.includes('Quem sou eu') && !home.includes('Impostor') &&
       !home.includes('Emoji Filme') && !home.includes('Bingo da Família') &&
-      !home.includes('tabbar') && !home.includes('Sortear times'));
+      !home.includes('tabbar'));
     check('frontend detecta celular x computador/TV', home.includes('detectDevice') && home.includes('data-device') && home.includes('deviceBadge'));
     check('frontend tem QR de entrada na TV e momento único', home.includes('joinQr') && home.includes('momentHtml'));
     check('frontend tem entrada pela lista oficial agrupada por casa',

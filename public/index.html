@@ -669,6 +669,30 @@ function housesScoreHtml(big=false){
     <div><b>🏠 Casa ${h.house}</b><div class="muted">${big?esc((h.members||[]).join(', ')):`${h.present}/${h.total} já entraram`}</div></div>
     <div class="pts">${h.points}</div></div>`).join('');
 }
+function teamsScoreHtml(big=false){
+  const t=S.teams||{points:{vermelho:0,verde:0},members:{vermelho:[],verde:[]}};
+  if(!t.drawnAt) return '<p class="muted">Grupos ainda não sorteados. O anfitrião sorteia quando a festa começar 🎲</p>';
+  const row=(key,label,color)=>`<div class="team" style="border-left:8px solid ${color}">
+    <div><b>${label}</b><div class="muted">${esc((t.members[key]||[]).join(', '))}</div></div>
+    <div class="pts">${t.points[key]||0}</div></div>`;
+  return row('vermelho','🔴 Grupo Vermelho','#b3392e')+row('verde','🟢 Grupo Verde','#1f5c46');
+}
+function instructionHtml(){
+  let text='Aguarde o anfitrião começar o próximo jogo. Fique de olho no telão 👀';
+  if(S.moment&&S.moment.kind==='quiz') text='🧠 Quiz aberto: toque na sua resposta. Acerto vale ponto pro seu grupo!';
+  else if(S.moment&&S.moment.kind==='poll') text='👉 Votação aberta: toque em um nome. Sem pensar demais!';
+  else if(S.moment&&S.moment.kind==='bugiganga') text='🎁 Bugiganga rolando: olhe o telão e espere sua vez.';
+  else if(S.missionWave&&S.missionWave.active) text='🕶️ Alguém aqui tem uma missão secreta… ou é você? Toque no cartão abaixo, longe de olhos curiosos.';
+  else if(S.teams&&S.teams.drawnAt) text='🎲 Grupos sorteados! Você joga pelo seu grupo a noite toda.';
+  return `<div class="card" style="border:3px solid var(--mustard)"><b style="font-size:19px">👉 O que fazer agora</b><p style="margin:6px 0 0;font-size:17px">${text}</p></div>`;
+}
+function missionRevealHtml(){
+  const w=S.missionWave;
+  if(!w||w.active||!w.results||!w.results.length) return '';
+  return `<div class="card"><h2>🕶️ Revelação: as missões secretas</h2>${
+    w.results.map(r=>`<div class="team"><div><b>${esc(r.name||'?')}</b><div class="muted">${esc(r.text)}</div></div><div class="pts">${r.done?'✅':'❌'}</div></div>`).join('')
+  }</div>`;
+}
 function momentHtml(interactive){
   const m=S.moment; if(!m) return '';
   if(m.kind==='poll'){
@@ -688,7 +712,7 @@ function momentHtml(interactive){
     const max=Math.max(1,...r.counts);
     return `<div class="card"><h2>🧠 Quiz da Família</h2>
       <p class="moment-big">${esc(r.question||r.title)}</p>
-      <p class="muted">${r.status==='open'?'Toque na sua resposta':r.status==='closed'?'Resultado':'Quiz'} · ${r.totalAnswers} resposta(s)${r.status==='open'?'':' · vale '+r.points+' ponto(s) por acerto, pra sua casa'}</p>
+      <p class="muted">${r.status==='open'?'Toque na sua resposta':r.status==='closed'?'Resultado':'Quiz'} · ${r.totalAnswers} resposta(s)${r.status==='open'?'':' · vale '+r.points+' ponto(s) por acerto, pro seu grupo'}</p>
       ${r.options.map((o,i)=> interactive&&r.status==='open'
         ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
         :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${r.correctOption===o.id?' ✅':''} — ${r.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${r.counts[i]}" aria-valuemin="0" aria-valuemax="${r.totalAnswers||1}"><i style="width:${r.counts[i]/max*100}%"></i></div></div>`).join('')}
@@ -718,7 +742,7 @@ function toggleHostPanel(panel){ hostPanel=hostPanel===panel?'':panel; refresh()
 function renderHost(){
   if(!S.party){ $('host').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'hostAuth\')">Entrar de novo</button></div>'; return; }
   const peopleOptions=S.people.map(p=>`<option value="${p.id}">${esc(p.name)}${p.house?' (Casa '+p.house+')':''}</option>`).join('');
-  const houseOptions=(S.houses||[]).map(h=>`<option value="${h.house}">🏠 Casa ${h.house} — ${h.points} ponto(s)</option>`).join('');
+  const houseOptions=`<option value="vermelho">🔴 Grupo Vermelho — ${(S.teams&&S.teams.points.vermelho)||0} ponto(s)</option><option value="verde">🟢 Grupo Verde — ${(S.teams&&S.teams.points.verde)||0} ponto(s)</option>`;
   const openPoll=(S.polls||[]).find(x=>x.status==='open');
   const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
   const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
@@ -731,7 +755,7 @@ function renderHost(){
       ${(S.pendingPoints||[]).length?`<span class="pill">⚠️ ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
     </div>
     <p class="muted">Mostre esse código para os convidados entrarem pelo celular e tocarem no próprio nome.</p>
-    <h3>🏆 Placar das casas</h3>${housesScoreHtml()}
+    <h3>🏆 Placar dos grupos</h3>${teamsScoreHtml()}
   </div>
   ${S.pendingPoints&&S.pendingPoints.length?`<div class="warn"><b>⚠️ Pontos pendentes (pessoa sem casa — nada foi descartado):</b>
     ${S.pendingPoints.map(pp=>`<div>${esc(pp.personName)}: ${pp.points} pt — ${esc(pp.reason)}
@@ -740,10 +764,13 @@ function renderHost(){
     <p class="muted">Atribua uma casa à pessoa em Configurações e depois aplique.</p></div>`:''}
   <div class="card"><h2>🎉 Conduzir a festa</h2>
     <div class="host-actions">
-      <button onclick="toggleHostPanel('quiz')">🧠 Abrir quiz<small>pergunta com opções, ponto pra casa</small></button>
+      <button onclick="hostAction('drawTeams')">🎲 Sortear grupos<small>2 grupos equilibrados, anúncio no telão</small></button>
+      <button onclick="hostAction('startMissionWave')">🕶️ Missão secreta<small>notifica todo mundo, só alguns têm missão</small></button>
+      <button onclick="hostAction('revealMissionWave')">👀 Revelar missões<small>pontua quem cumpriu, mostra no telão</small></button>
+      <button onclick="toggleHostPanel('quiz')">🧠 Abrir quiz<small>pergunta com opções, ponto pro grupo</small></button>
       <button onclick="toggleHostPanel('poll')">👉 Abrir votação<small>quem é mais provável?</small></button>
       <button onclick="toggleHostPanel('bugiganga')">🎁 Bugiganga<small>ordem e roubos (máx. 2)</small></button>
-      <button onclick="toggleHostPanel('points')">⭐ Dar ponto<small>pra uma casa ou pessoa</small></button>
+      <button onclick="toggleHostPanel('points')">⭐ Dar ponto<small>pro grupo ou pessoa</small></button>
     </div>
     ${momentOpen?`<p class="okmsg">▶️ Momento aberto agora: <b>${S.moment.kind==='quiz'?'Quiz da Família':S.moment.kind==='poll'?'Quem é mais provável?':'Amigo da Bugiganga'}</b>
       ${openQuiz?`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`:''}
@@ -764,8 +791,8 @@ function renderHost(){
       <div class="row"><select id="ptsHouse">${houseOptions}</select>
       <input id="ptsValue" type="number" placeholder="Pontos (pode ser negativo)"></div>
       <input id="ptsReason" placeholder="Motivo (ex.: mímica, karaokê, prenda)">
-      <button onclick="hostAction('addPoints',{house:document.getElementById('ptsHouse').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">⭐ Dar ponto à casa</button>
-      <label>Ou ponto para uma pessoa (soma pra casa dela)</label>
+      <button onclick="hostAction('addPoints',{team:document.getElementById('ptsHouse').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">⭐ Dar ponto ao grupo</button>
+      <label>Ou ponto para uma pessoa (soma pro grupo dela)</label>
       <div class="row"><select id="ptsPerson">${peopleOptions}</select>
       <input id="ptsPersonValue" type="number" placeholder="Pontos"></div>
       <button class="secondary" onclick="hostAction('addPoints',{personId:document.getElementById('ptsPerson').value,value:document.getElementById('ptsPersonValue').value,reason:document.getElementById('ptsReason').value})">Dar ponto à pessoa</button></div>`:''}
@@ -791,7 +818,6 @@ function renderHost(){
     <button onclick="changePartyCode()">Trocar código</button></div>
     <h3>🕶️ Missões secretas</h3>
     <p class="muted">Distribui em silêncio para quem já entrou e ainda não tem missão. Nada aparece no telão.</p>
-    <button onclick="hostAction('distributeMissions')">Distribuir missões</button>
     ${(S.missions||[]).map(m=>`<div class="team"><div><b>${esc(m.personName||'?')}</b><div class="muted">${esc(m.text)}</div></div>
       ${m.done?'<span>✅ cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10 pra casa)</button>`}</div>`).join('')}
     <h3>Pessoas — lista oficial (${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram)</h3>
@@ -881,30 +907,40 @@ function renderParticipant(){
   if(!S.me){ $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
   const myHouse=(S.houses||[]).find(h=>h.house===S.me.house);
   const moment=momentHtml(true);
-  const missionCard=S.me.mission?(missionRevealed||S.me.mission.done
-      ?`<div class="card"><div class="warn mission-reveal">🕶️ <b>Sua missão secreta</b> (só você vê):
-          <div class="mission-text">${esc(S.me.mission.text)}</div>
-          ${S.me.mission.done?'✅ Cumprida!':'<button onclick="partAction(\'missionDone\')">Cumpri! Avisar o anfitrião</button>'}
-          <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div></div>`
-      :`<div class="card"><div class="warn mission-cover"><div class="lock">🕶️</div>
-          <b>Você tem uma missão secreta</b>
-          <p class="muted">Abra longe de olhos curiosos — ela é só sua.</p>
-          <button class="big" style="justify-content:center" onclick="toggleMission()">👀 Revelar minha missão</button></div></div>`)
-      :'<div class="card"><p class="muted">Nenhuma missão por enquanto. Fica de olho… 👀</p></div>';
+  const missionCard=S.me.mission?(missionRevealed
+      ?(S.me.mission.role==='observador'
+        ?`<div class="card"><div class="warn mission-reveal">👀 <b>Você é observador nesta onda</b>
+            <div class="mission-text">Alguém aqui tem uma missão secreta. Descubra quem é e o que a pessoa está tentando fazer — e avise o anfitrião em segredo.</div>
+            <p class="muted">Todo mundo recebeu a mesma notificação. Se alguém falar "fui sorteado", não quer dizer nada. 🕶️</p>
+            <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div></div>`
+        :`<div class="card"><div class="warn mission-reveal">🕶️ <b>Você foi sorteado!</b> Só você sabe disso.
+            <div class="mission-text">${esc(S.me.mission.text)}</div>
+            <p class="muted">Vale ${S.me.mission.points||10} pontos pro seu grupo na revelação. Se alguém descobrir que é você, perde. Todo mundo recebeu a mesma notificação — ninguém sabe quem tem missão.</p>
+            ${S.me.mission.done||S.me.mission.claimed?'✅ Cumprida! O ponto entra na revelação.':'<button onclick="partAction(\'missionDone\')">Cumpri! ✅</button>'}
+            <button class="secondary" onclick="toggleMission()">🙈 Esconder</button></div></div>`)
+      :`<div class="card"><div class="warn mission-cover"><div class="lock">👀</div>
+          <b>Você foi sorteado</b>
+          <p class="muted">Toque para ver — longe de olhos curiosos. Só você pode ver o que é.</p>
+          <button class="big" style="justify-content:center" onclick="toggleMission()">Clique aqui</button></div></div>`)
+      :'<div class="card"><p class="muted">Nenhuma notificação por enquanto. Fica de olho no celular… 👀</p></div>';
   $('participant').innerHTML=`
   <div class="card"><h2>Olá, ${esc(S.me.name)}! 🎉</h2>
-    ${S.me.house?`<p><span class="pill">🏠 Casa ${S.me.house}${myHouse?' · '+myHouse.points+' ponto(s)':''}</span>${S.me.note?`<span class="pill">${esc(S.me.note)}</span>`:''}${S.me.type==='crianca'?'<span class="pill">🧸 criança</span>':''}</p>`:''}
+    <p>${S.me.team?`<span class="pill">${S.me.team==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde'} · ${(S.teams&&S.teams.points[S.me.team])||0} ponto(s)</span>`:'<span class="pill">🎲 Grupos ainda não sorteados</span>'}${S.me.type==='crianca'?'<span class="pill">🧸 criança</span>':''}</p>
     ${localStorage.getItem('delfesta_personal')?`<p class="muted">Seu código pessoal: <b>${esc(localStorage.getItem('delfesta_personal'))}</b> (para voltar se trocar de celular)</p>`:''}
   </div>
-  ${moment||missionCard}
+  ${instructionHtml()}
+  ${moment||''}
+  ${missionCard}
+  ${missionRevealHtml()}
   ${pushCardHtml()}
-  <div class="card"><h2>🏆 Placar das casas</h2>${housesScoreHtml()}</div>`;
+  <div class="card"><h2>🏆 Placar dos grupos</h2>${teamsScoreHtml()}</div>`;
 }
 
 /* ---------- telão ---------- */
 function renderTelao(){
-  const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
-  const winner=houses.length&&houses[0].points>0?houses[0]:null;
+  const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
+  const winnerKey=tp.vermelho===tp.verde?null:(tp.vermelho>tp.verde?'vermelho':'verde');
+  const winner=winnerKey?{label:winnerKey==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde',points:tp[winnerKey]}:null;
   const presentTotal=(S.houses||[]).reduce((a,h)=>a+h.present,0);
   const tvState=!S.party?'Aguardando o anfitrião criar a festa'
     :S.party.phase==='premiacao'?'🏆 Premiação'
@@ -912,23 +948,24 @@ function renderTelao(){
     :S.moment&&S.moment.kind==='poll'?(((S.polls[0]||{}).status==='open')?'👉 Votação aberta — votem no celular':'👉 Resultado da votação')
     :S.moment&&S.moment.kind==='bugiganga'?'🎁 Amigo da Bugiganga'
     :presentTotal===0?'Esperando a família chegar — entrem pelo celular'
-    :'🏆 Placar ao vivo';
+    :S.missionWave&&S.missionWave.active?'🕶️ Missão secreta rolando… quem será?':'🏆 Placar ao vivo';
   $('telao').innerHTML=`
     <div style="text-align:center"><span class="tv-state">${tvState}</span></div>
     <h1>🎉 ${esc(S.party?S.party.name:'Delfesta')}</h1>
     ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy">🏆</div>
-      <div class="name">🏠 Casa ${winner.house}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
+      <div class="name">${winner.label}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
     <div class="telao-grid">
       <div>
-        <div class="card"><h2>🏆 Placar das casas</h2>${housesScoreHtml(true)}</div>
+        <div class="card"><h2>🏆 🔴 Vermelho × Verde 🟢</h2>${teamsScoreHtml(true)}</div>
         ${momentHtml(false)}
+        ${missionRevealHtml()}
       </div>
       <div>
         <div class="card join-qr tv-only"><h2>Entre pelo celular 📱</h2>
           <img src="${qrUrl()}" alt="QR code para abrir o Delfesta no celular">
           <div class="join-url">${esc(location.host)}</div>
           <p class="muted">Aponte a câmera, abra o link, peça o código da festa ao anfitrião e toque no seu nome.</p></div>
-        <div class="card"><h2>🏠 Quem já chegou</h2>${housesHtml()}</div>
+        <div class="card"><h2>👥 Quem já chegou</h2><p class="muted" style="font-size:20px">${presentTotal} na festa · código da festa com o anfitrião</p></div>
         <div class="card"><h2>📣 Acontecendo</h2>${feedHtml()}</div>
       </div>
     </div>
