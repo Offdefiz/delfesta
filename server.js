@@ -360,24 +360,6 @@ const TEAM_LABEL = { vermelho: 'Grupo Vermelho 🔴', verde: 'Grupo Verde 🟢' 
 function teamOf(person) { return person && state.teams ? state.teams.assignments[person.id] || null : null; }
 function awardTeamPoints(team, points, reason, origin, opts = {}) {
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
-  const DISH_HOUSE = { 'Tia Sandra': 2, 'Tia Bia': 6, 'Tia Sônia': 1, 'Bianca': 5,
-    'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7 };
-  if (Array.isArray(state.dishes)) {
-    for (const d of state.dishes) if (d.house === undefined) d.house = DISH_HOUSE[d.who] || null;
-    for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
-  }
-  if (!Array.isArray(state.dishes)) {
-    state.dishes = [
-      ['Tia Sandra', 'Farofa'], ['Tia Sandra', 'Pudim'],
-      ['Tia Bia', 'Salada'], ['Tia Bia', 'Bolo'],
-      ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
-      ['Bianca', 'Tutu de feijão'], ['Bianca', 'Sobremesa'],
-      ['Sabrina e Lucas', 'Lombo ou tender'],
-      ['Daniel e Letícia', 'Sobremesa'],
-      ['Tia Simone', 'Bebidas'],
-      ['Geovanna', 'Batata gratinada'], ['Geovanna', 'Mousse de maracujá'],
-    ].map(([who, dish]) => ({ id: id(), who, dish, arrived: false, house: DISH_HOUSE[who] || null }));
-  }
   state.teams.points[team] = Number(state.teams.points[team] || 0) + points;
   const person = opts.person || null;
   state.scoreEntries.unshift({ id: id(), team, personId: person ? person.id : null, value: points, reason, origin, at: Date.now() });
