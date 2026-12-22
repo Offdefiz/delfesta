@@ -23,6 +23,7 @@ function emptyState() {
     housePoints: {}, // legado: casas NÃO são times (lista é só quem é quem)
     teams: { drawnAt: null, assignments: {}, points: { vermelho: 0, verde: 0 } }, // 2 grupos sorteados
     missionWave: null, // onda de missão secreta: só alguns têm missão
+    dishes: null, // lista de pratos da ceia: quem leva o quê (null = semear a lista do Daniel)
     scoreEntries: [],
     pendingPoints: [], // ponto de quem não tem casa: NÃO descartado, aguarda o anfitrião
     moment: null, // { kind: 'quiz'|'poll'|'bugiganga', id } — um momento por vez
@@ -135,6 +136,18 @@ function normalizeState() {
   if (!state.teams || typeof state.teams !== 'object') state.teams = { drawnAt: null, assignments: {}, points: { vermelho: 0, verde: 0 } };
   if (!state.teams.assignments) state.teams.assignments = {};
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
+  if (!Array.isArray(state.dishes)) {
+    state.dishes = [
+      ['Mamis', 'Farofa'], ['Mamis', 'Pudim'],
+      ['Tia Bia', 'Salada'], ['Tia Bia', 'Bolo'],
+      ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
+      ['Bianca', 'Tutu de feijão'], ['Bianca', 'Sobremesa'],
+      ['Sabrina e Lucas', 'Lombo ou tender'],
+      ['Daniel e Letícia', 'Sobremesa'],
+      ['Tia Simone', 'Bebidas'],
+      ['Geovanna', 'Batata gratinada'], ['Geovanna', 'Mousse de maracujá'],
+    ].map(([who, dish]) => ({ id: id(), who, dish, arrived: false }));
+  }
   state.rounds = state.rounds.filter((r) => r.type === 'quiz');
   // Um momento por vez: se o estado antigo tinha vários abertos, fica o mais recente.
   const openRound = state.rounds.find((r) => r.status === 'open');
@@ -226,7 +239,7 @@ const ROSTER = [
   { id: 'c1-leticia', name: 'Leticia', house: 1, note: 'cohost', role: 'cohost' },
   { id: 'c1-ladson', name: 'Ladson', house: 1 },
   { id: 'c2-sandra', name: 'Sandra', house: 2 },
-  { id: 'c2-izas', name: 'Izas', house: 2, note: 'marido da Sandra' },
+  { id: 'c2-izas', name: 'Izaias', house: 2, note: 'marido da Sandra' },
   { id: 'c3-sabrina', name: 'Sabrina', house: 3 },
   { id: 'c3-lucas', name: 'Lucas', house: 3 },
   { id: 'c4-lena', name: 'Lena', house: 4, note: 'Gislene' },
@@ -341,6 +354,18 @@ const TEAM_LABEL = { vermelho: 'Grupo Vermelho 🔴', verde: 'Grupo Verde 🟢' 
 function teamOf(person) { return person && state.teams ? state.teams.assignments[person.id] || null : null; }
 function awardTeamPoints(team, points, reason, origin, opts = {}) {
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
+  if (!Array.isArray(state.dishes)) {
+    state.dishes = [
+      ['Mamis', 'Farofa'], ['Mamis', 'Pudim'],
+      ['Tia Bia', 'Salada'], ['Tia Bia', 'Bolo'],
+      ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
+      ['Bianca', 'Tutu de feijão'], ['Bianca', 'Sobremesa'],
+      ['Sabrina e Lucas', 'Lombo ou tender'],
+      ['Daniel e Letícia', 'Sobremesa'],
+      ['Tia Simone', 'Bebidas'],
+      ['Geovanna', 'Batata gratinada'], ['Geovanna', 'Mousse de maracujá'],
+    ].map(([who, dish]) => ({ id: id(), who, dish, arrived: false }));
+  }
   state.teams.points[team] = Number(state.teams.points[team] || 0) + points;
   const person = opts.person || null;
   state.scoreEntries.unshift({ id: id(), team, personId: person ? person.id : null, value: points, reason, origin, at: Date.now() });
@@ -408,6 +433,7 @@ function publicState(role, personId) {
         verde: s.people.filter((x) => s.teams?.assignments?.[x.id] === 'verde').map((x) => x.name),
       },
     },
+    dishes: s.dishes || [],
     missionWave: s.missionWave ? {
       active: !s.missionWave.revealedAt, revealedAt: s.missionWave.revealedAt || null,
       results: s.missionWave.revealedAt ? Object.entries(s.missionWave.assignments)
@@ -1110,6 +1136,23 @@ app.post('/api/host/action', async (req, res) => {
       state.pendingPoints = state.pendingPoints.filter((x) => x.id !== p.pendingId);
       return done();
     }
+    case 'addDish': {
+      const who = String(p.who || '').trim().slice(0, 60);
+      const dish = String(p.dish || '').trim().slice(0, 80);
+      if (!who || !dish) return fail('Informe quem leva e o prato.');
+      state.dishes.push({ id: id(), who, dish, arrived: false });
+      return done({ dishes: state.dishes.length });
+    }
+    case 'removeDish': {
+      state.dishes = state.dishes.filter((d) => d.id !== p.dishId);
+      return done();
+    }
+    case 'toggleDishArrived': {
+      const d = state.dishes.find((x) => x.id === p.dishId);
+      if (!d) return fail('Prato não encontrado.');
+      d.arrived = !d.arrived;
+      return done({ arrived: d.arrived });
+    }
     case 'drawTeams': {
       const present = state.people.filter((x) => x.present);
       if (present.length < 2) return fail('Precisa de pelo menos 2 pessoas na festa para sortear os grupos.');
@@ -1376,6 +1419,12 @@ app.post('/api/participant/action', async (req, res) => {
       if (!round.options.some((o) => o.id === p.optionId)) return fail('Opção inválida.');
       round.answers[me.id] = p.optionId;
       return done();
+    }
+    case 'addDish': {
+      const dish = String(p.dish || '').trim().slice(0, 80);
+      if (!dish) return fail('Escreva o prato que você vai levar.');
+      state.dishes.push({ id: id(), who: me.name, dish, arrived: false });
+      return done({ message: 'Prato na lista. Obrigado!' });
     }
     case 'missionDone': {
       const wave = state.missionWave && !state.missionWave.revealedAt ? state.missionWave.assignments[me.id] : null;

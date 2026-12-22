@@ -852,6 +852,17 @@ function missionRevealHtml(){
  w.results.map(r=>`<div class="team"><div><b>${esc(r.name||'?')}</b><div class="muted">${esc(r.text)}</div></div><div class="pts">${r.done?'':''}</div></div>`).join('')
  }</div>`;
 }
+function dishesHtml(mode){
+  const dishes=S.dishes||[];
+  if(!dishes.length) return '<p class="muted">Nenhum prato na lista ainda.</p>';
+  const byWho={};
+  for(const d of dishes){ (byWho[d.who]=byWho[d.who]||[]).push(d); }
+  return Object.entries(byWho).map(([who,items])=>`<div class="team"><div><b>${esc(who)}</b>
+    <div class="muted">${items.map(d=>esc(d.dish)+(d.arrived?' (chegou)':'')).join(' · ')}</div></div>
+    ${mode==='host'?`<div>${items.map(d=>`<button class="secondary" onclick="hostAction('toggleDishArrived',{dishId:'${d.id}'})">${d.arrived?'Desmarcar':'Chegou'}: ${esc(d.dish)}</button>
+      <button class="danger" onclick="hostAction('removeDish',{dishId:'${d.id}'})">Remover</button>`).join('')}</div>`:''}
+  </div>`).join('');
+}
 function momentHtml(interactive){
  const m=S.moment; if(!m) return '';
  if(m.kind==='poll'){

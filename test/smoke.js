@@ -134,6 +134,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('pontos da missão entram na casa (Casa 2 = 10)',
       telaoAfter.houses.find((h) => h.house === 2).points === 10);
 
+    // lista de pratos da ceia semeada + anfitrião marca chegada
+    const telaoDishes = (await req('GET', '/api/state')).data;
+    check('lista de pratos semeada (13 itens, farofa da Mamis)',
+      telaoDishes.dishes.length === 13 && telaoDishes.dishes.some((d) => d.who === 'Mamis' && d.dish === 'Farofa'));
+    r = await req('POST', '/api/host/action', { action: 'toggleDishArrived', dishId: telaoDishes.dishes[0].id }, host);
+    check('anfitrião marca prato que chegou', r.status === 200 && r.data.arrived === true);
+    r = await req('POST', '/api/participant/action', { action: 'addDish', dish: 'Salpicão' }, ana);
+    check('participante adiciona prato próprio', r.status === 200);
+
     // NOVO: 2 grupos sorteados (casas não são times) + onda de missão
     // secreta em que só alguns têm missão e o resto é observador.
     r = await req('POST', '/api/host/action', { action: 'drawTeams' }, host);
@@ -263,7 +272,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const byHouse = (h) => guests.filter((g) => g.house === h).map((g) => g.name);
     check('casas com a grafia do Daniel',
       byHouse(1).join(',') === 'Sonia,Alexander,Daniel,Leticia,Ladson' &&
-      byHouse(2).join(',') === 'Sandra,Izas' &&
+      byHouse(2).join(',') === 'Sandra,Izaias' &&
       byHouse(3).join(',') === 'Sabrina,Lucas' &&
       byHouse(4).join(',') === 'Lena,Sidney,Maria Luiza,Guilherme,Mariana,Matheus' &&
       byHouse(5).join(',') === 'Bianca,Max,Dom' &&
