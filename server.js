@@ -136,9 +136,12 @@ function normalizeState() {
   if (!state.teams || typeof state.teams !== 'object') state.teams = { drawnAt: null, assignments: {}, points: { vermelho: 0, verde: 0 } };
   if (!state.teams.assignments) state.teams.assignments = {};
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
+  if (Array.isArray(state.dishes)) {
+    for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
+  }
   if (!Array.isArray(state.dishes)) {
     state.dishes = [
-      ['Mamis', 'Farofa'], ['Mamis', 'Pudim'],
+      ['Tia Sandra', 'Farofa'], ['Tia Sandra', 'Pudim'],
       ['Tia Bia', 'Salada'], ['Tia Bia', 'Bolo'],
       ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
       ['Bianca', 'Tutu de feijão'], ['Bianca', 'Sobremesa'],
@@ -354,9 +357,12 @@ const TEAM_LABEL = { vermelho: 'Grupo Vermelho 🔴', verde: 'Grupo Verde 🟢' 
 function teamOf(person) { return person && state.teams ? state.teams.assignments[person.id] || null : null; }
 function awardTeamPoints(team, points, reason, origin, opts = {}) {
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
+  if (Array.isArray(state.dishes)) {
+    for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
+  }
   if (!Array.isArray(state.dishes)) {
     state.dishes = [
-      ['Mamis', 'Farofa'], ['Mamis', 'Pudim'],
+      ['Tia Sandra', 'Farofa'], ['Tia Sandra', 'Pudim'],
       ['Tia Bia', 'Salada'], ['Tia Bia', 'Bolo'],
       ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
       ['Bianca', 'Tutu de feijão'], ['Bianca', 'Sobremesa'],

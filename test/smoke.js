@@ -136,8 +136,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // lista de pratos da ceia semeada + anfitrião marca chegada
     const telaoDishes = (await req('GET', '/api/state')).data;
-    check('lista de pratos semeada (13 itens, farofa da Mamis)',
-      telaoDishes.dishes.length === 13 && telaoDishes.dishes.some((d) => d.who === 'Mamis' && d.dish === 'Farofa'));
+    check('lista de pratos semeada (13 itens, farofa da Tia Sandra)',
+      telaoDishes.dishes.length === 13 && telaoDishes.dishes.some((d) => d.who === 'Tia Sandra' && d.dish === 'Farofa'));
     r = await req('POST', '/api/host/action', { action: 'toggleDishArrived', dishId: telaoDishes.dishes[0].id }, host);
     check('anfitrião marca prato que chegou', r.status === 200 && r.data.arrived === true);
     r = await req('POST', '/api/participant/action', { action: 'addDish', dish: 'Salpicão' }, ana);
