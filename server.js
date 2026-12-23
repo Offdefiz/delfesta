@@ -24,6 +24,7 @@ function emptyState() {
     teams: { drawnAt: null, assignments: {}, points: { vermelho: 0, verde: 0 } }, // 2 grupos sorteados
     missionWave: null, // onda de missão secreta: só alguns têm missão
     dishes: null, // lista de pratos da ceia: quem leva o quê (null = semear a lista do Daniel)
+    showCeiaTelao: false, // ceia fora da dinâmica: no telão só se o anfitrião mandar mostrar
     scoreEntries: [],
     pendingPoints: [], // ponto de quem não tem casa: NÃO descartado, aguarda o anfitrião
     moment: null, // { kind: 'quiz'|'poll'|'bugiganga', id } — um momento por vez
@@ -573,6 +574,7 @@ function publicState(role, personId) {
       },
     },
     dishes: s.dishes || [],
+    showCeiaTelao: !!s.showCeiaTelao,
     missionWave: s.missionWave ? {
       active: !s.missionWave.revealedAt, revealedAt: s.missionWave.revealedAt || null,
       results: s.missionWave.revealedAt ? Object.entries(s.missionWave.assignments)
@@ -1358,6 +1360,10 @@ app.post('/api/host/action', async (req, res) => {
     case 'removeDish': {
       state.dishes = state.dishes.filter((d) => d.id !== p.dishId);
       return done();
+    }
+    case 'toggleCeiaTelao': {
+      state.showCeiaTelao = !!p.show;
+      return done({ showCeiaTelao: state.showCeiaTelao });
     }
     case 'toggleDishArrived': {
       const d = state.dishes.find((x) => x.id === p.dishId);

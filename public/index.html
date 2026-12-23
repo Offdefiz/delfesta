@@ -191,7 +191,7 @@
  .ios-step{display:none}
  .ios-step.on{display:block}
  .ios-dots{display:flex;gap:6px;justify-content:center;margin:10px 0 2px}
- .ios-dots i{width:8px;height:8px;border-radius:50%;background:rgba(13,59,46,.18)}
+ .ios-dots i{width:8px;height:8px;border-radius:50%;background:rgba(29,42,77,.18)}
  .ios-dots i.on{background:var(--pine)}
  .ios-next{width:100%;margin-top:10px}
  .ios-open-safari{background:rgba(255,241,205,.8);border:1px solid rgba(255,255,255,.65);
@@ -329,7 +329,9 @@
  .confetti{display:none!important}
  }
  /* ============================================================
- LIQUID GLASS — redesign 21/12/2026 (pedido do Daniel)
+ LIQUID GLASS — redesign 21/12/2026; cores novas 23/12/2026 (pedido do Daniel):
+ marinho profundo + coral da marca sobre fundo claro quente no celular,
+ telão marinho escuro; verde só no Grupo Verde, sem verde-sobre-verde
  Referências: Apple Liquid Glass / iOS 26, Material 3 Expressive,
  Fluent Acrylic. Vidro translúcido, blur + saturação, brilho de
  borda, sombra profunda e suave, movimento por transform/opacity
@@ -338,22 +340,22 @@
  :root{
  --font:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
  --font-display:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
- --ink:#101613; --muted:rgba(10,26,20,.80);
- --pine:#0d3b2e; --terra:#d92b2b; --mustard:#e8c476;
+ --ink:#171a21; --muted:rgba(23,26,33,.78);
+ --pine:#1d2a4d; --terra:#e5484d; --mustard:#f2b33d;
  --glass:rgba(255,255,255,.58);
  --glass-strong:rgba(255,255,255,.74);
  --glass-border:rgba(255,255,255,.65);
- --glass-shadow:0 24px 60px rgba(6,32,24,.20),0 4px 16px rgba(6,32,24,.10),inset 0 1px 0 rgba(255,255,255,.75);
+ --glass-shadow:0 24px 60px rgba(15,23,42,.20),0 4px 16px rgba(15,23,42,.10),inset 0 1px 0 rgba(255,255,255,.75);
  --radius:28px; --radius-s:20px;
  --spring:cubic-bezier(.32,1.4,.36,1);
  --ease:cubic-bezier(.22,1,.36,1);
  }
  body{
  background:
- radial-gradient(1100px 700px at 85% -10%,rgba(217,43,43,.34),transparent 60%),
- radial-gradient(1000px 800px at -10% 15%,rgba(232,196,118,.42),transparent 55%),
- radial-gradient(1200px 900px at 50% 115%,rgba(13,59,46,.55),transparent 60%),
- linear-gradient(160deg,#0d3b2e 0%,#14503d 42%,#e9e2d0 130%);
+ radial-gradient(900px 600px at 90% -10%,rgba(229,72,77,.20),transparent 60%),
+ radial-gradient(900px 700px at -10% 10%,rgba(43,63,110,.20),transparent 55%),
+ radial-gradient(1000px 800px at 50% 115%,rgba(242,179,61,.22),transparent 60%),
+ linear-gradient(165deg,#f7f4ef 0%,#f1ece3 55%,#e8e2d6 130%);
  background-attachment:fixed;
  color:var(--ink);
  -webkit-font-smoothing:antialiased;
@@ -362,10 +364,10 @@
  }
  body[data-device="tv"]{
  background:
- radial-gradient(1400px 900px at 88% -15%,rgba(217,43,43,.30),transparent 60%),
- radial-gradient(1200px 900px at -10% 20%,rgba(232,196,118,.22),transparent 55%),
- linear-gradient(155deg,#07231b,#0d3b2e 55%,#123f30);
- color:#f5f1e6;
+ radial-gradient(1400px 900px at 88% -15%,rgba(229,72,77,.28),transparent 60%),
+ radial-gradient(1200px 900px at -10% 20%,rgba(242,179,61,.16),transparent 55%),
+ linear-gradient(155deg,#0b1020,#16213f 55%,#1d2a4d);
+ color:#f2f4fa;
  }
  header{
  position:sticky;top:12px;z-index:30;margin:12px auto 0;max-width:920px;width:calc(100% - 24px);
@@ -376,8 +378,8 @@
  }
  body[data-device="tv"] header{max-width:1600px;background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22)}
  .brand{font-weight:800;letter-spacing:-.04em;color:var(--pine)}
- body[data-device="tv"] .brand{color:#f5f1e6}
- .brand .mark{border-radius:12px;box-shadow:0 8px 24px rgba(6,32,24,.35)}
+ body[data-device="tv"] .brand{color:#f2f4fa}
+ .brand .mark{border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,.35)}
  .wordmark{border-bottom:0}
  .wordmark .w2{color:var(--terra)}
  .device-badge,.home-btn{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.6);
@@ -402,31 +404,31 @@
  body[data-device="tv"] h3{color:var(--mustard)}
  button{
  border-radius:999px;font-weight:700;letter-spacing:-.01em;
- background:linear-gradient(180deg,#175c46,#0d3b2e);
- box-shadow:0 14px 34px rgba(13,59,46,.35),inset 0 1px 0 rgba(255,255,255,.35);
+ background:linear-gradient(180deg,#ef6468,#c92a30);
+ box-shadow:0 14px 34px rgba(201,42,48,.32),inset 0 1px 0 rgba(255,255,255,.35);
  transition:transform .28s var(--spring),box-shadow .25s var(--ease),filter .2s var(--ease);
  will-change:transform;
  }
  button:hover{filter:brightness(1.07);transform:translateY(-1px)}
- button:active{transform:scale(.965);box-shadow:0 6px 18px rgba(13,59,46,.30),inset 0 1px 0 rgba(255,255,255,.3)}
+ button:active{transform:scale(.965);box-shadow:0 6px 18px rgba(29,42,77,.30),inset 0 1px 0 rgba(255,255,255,.3)}
  button.secondary{background:rgba(255,255,255,.55);color:var(--pine);
  border:1px solid rgba(255,255,255,.7);
  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
- box-shadow:0 10px 28px rgba(6,32,24,.14),inset 0 1px 0 rgba(255,255,255,.8)}
- button.danger{background:linear-gradient(180deg,#e04444,#b91f1f)}
+ box-shadow:0 10px 28px rgba(15,23,42,.14),inset 0 1px 0 rgba(255,255,255,.8)}
+ button.danger{background:linear-gradient(180deg,#ef6468,#c92a30)}
  .big{border-radius:24px;padding:20px 22px;font-size:20px}
- a.big{background:linear-gradient(180deg,#e04444,#c81f1f);color:#fff;
- box-shadow:0 18px 42px rgba(200,31,31,.40),inset 0 1px 0 rgba(255,255,255,.4)}
+ a.big{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;
+ box-shadow:0 18px 42px rgba(201,42,48,.40),inset 0 1px 0 rgba(255,255,255,.4)}
  .big small{font-weight:550;opacity:.82}
  input,select,textarea{
  border-radius:18px;border:1px solid rgba(255,255,255,.7);
  background:rgba(255,255,255,.62);color:var(--ink);
  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 20px rgba(6,32,24,.08);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 20px rgba(15,23,42,.08);
  transition:box-shadow .25s var(--ease),background .2s var(--ease);
  }
  input:focus,select:focus,textarea:focus{outline:none;background:rgba(255,255,255,.85);
- box-shadow:0 0 0 4px rgba(232,196,118,.55),inset 0 1px 0 #fff}
+ box-shadow:0 0 0 4px rgba(242,179,61,.55),inset 0 1px 0 #fff}
  label{font-weight:650;color:var(--muted)}
  .muted{color:var(--muted)}
  .pill{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.65);
@@ -435,33 +437,33 @@
  /* modo TV/computador: texto do corpo é claro, então a pílula vira
  vidro escuro — sem isto era branco sobre branco abaixo do código */
  body[data-device="tv"] .pill,body[data-device="tv"] .status-strip .pill{
- background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#f5f1e6}
+ background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#f2f4fa}
  input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
- body[data-device="tv"] input::placeholder,body[data-device="tv"] textarea::placeholder{color:#cdbfa5}
+ body[data-device="tv"] input::placeholder,body[data-device="tv"] textarea::placeholder{color:#b9c2d9}
  select option{color:var(--ink);background:#fff}
  .team{background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6);
  border-radius:22px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
- box-shadow:0 12px 32px rgba(6,32,24,.12),inset 0 1px 0 rgba(255,255,255,.75)}
+ box-shadow:0 12px 32px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.75)}
  .team .pts{font-weight:850;letter-spacing:-.04em;color:var(--pine)}
  body[data-device="tv"] .team{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18)}
- body[data-device="tv"] .team .pts{color:#f5f1e6}
- .code{background:rgba(13,59,46,.88);color:#f3e3b3;border:1px solid rgba(255,255,255,.25);
+ body[data-device="tv"] .team .pts{color:#f2f4fa}
+ .code{background:rgba(29,42,77,.88);color:#f6d488;border:1px solid rgba(255,255,255,.25);
  border-radius:24px;letter-spacing:.14em;font-weight:850;
- box-shadow:0 24px 55px rgba(6,32,24,.40),inset 0 1px 0 rgba(255,255,255,.25)}
+ box-shadow:0 24px 55px rgba(15,23,42,.40),inset 0 1px 0 rgba(255,255,255,.25)}
  .warn,.err,.okmsg{border-radius:22px;border:1px solid rgba(255,255,255,.65);
  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
- box-shadow:0 16px 40px rgba(6,32,24,.16),inset 0 1px 0 rgba(255,255,255,.8)}
+ box-shadow:0 16px 40px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.8)}
  .warn{background:rgba(255,241,205,.72);color:#5c4303}
  .err{background:rgba(255,222,218,.78);color:#7c1d18}
- .okmsg{background:rgba(214,245,226,.78);color:#0d3b2e}
+ .okmsg{background:rgba(214,245,226,.78);color:#1d2a4d}
  #msg{top:92px}
  #msg>div{animation:popIn .5s var(--spring) both}
  @keyframes popIn{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
  .option{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.65);color:var(--ink);
  border-radius:20px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
- box-shadow:0 8px 24px rgba(6,32,24,.10),inset 0 1px 0 rgba(255,255,255,.8)}
- .option.sel{background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;outline:none;
- box-shadow:0 16px 38px rgba(13,59,46,.40),inset 0 1px 0 rgba(255,255,255,.35)}
+ box-shadow:0 8px 24px rgba(15,23,42,.10),inset 0 1px 0 rgba(255,255,255,.8)}
+ .option.sel{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;outline:none;
+ box-shadow:0 16px 38px rgba(201,42,48,.38),inset 0 1px 0 rgba(255,255,255,.35)}
  .bar{background:rgba(16,22,19,.12);border-radius:999px;height:12px}
  .bar i{background:linear-gradient(90deg,#e8c476,#d92b2b);border-radius:999px;
  transition:width .7s var(--ease)}
@@ -470,13 +472,13 @@
  .hero{padding:34px 28px}
  .hero .kicker{color:var(--terra);letter-spacing:.18em}
  .hero h1{letter-spacing:-.045em}
- .hero-brand img{border-radius:20px;box-shadow:0 20px 48px rgba(6,32,24,.38)}
+ .hero-brand img{border-radius:20px;box-shadow:0 20px 48px rgba(15,23,42,.38)}
  .hero-brand .wordmark{font-weight:850;letter-spacing:-.05em;color:var(--pine)}
  .os-choice button{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.65);
  border-radius:24px;color:var(--ink);
  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
- box-shadow:0 12px 32px rgba(6,32,24,.12),inset 0 1px 0 rgba(255,255,255,.8)}
- .os-choice button.on{background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;border-color:transparent}
+ box-shadow:0 12px 32px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.8)}
+ .os-choice button.on{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;border-color:transparent}
  .os-choice button.on small{color:rgba(255,255,255,.78)}
  .install-gate .steps li{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.6);
  border-radius:20px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -494,7 +496,7 @@
 
  /* ---------- Delfins + karaokê ---------- */
  .wallet-balance{font-size:52px;font-weight:900;letter-spacing:-.04em;color:var(--pine);line-height:1}
- body[data-device="tv"] .wallet-balance{color:#f5f1e6}
+ body[data-device="tv"] .wallet-balance{color:#f2f4fa}
  .wallet-balance small{font-size:19px;font-weight:750;letter-spacing:0}
  .entry-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(16,22,19,.08);align-items:baseline}
  body[data-device="tv"] .entry-row{border-bottom-color:rgba(255,255,255,.12)}
@@ -504,7 +506,7 @@
  .chip-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
  .chip-row button{flex:1;min-height:52px;font-size:18px}
  .pix-people,.catalog-list{display:grid;gap:8px;max-height:340px;overflow:auto;padding:2px;margin:8px 0}
- .receipt{text-align:center;padding:22px 14px;border:2px dashed var(--mustard);border-radius:22px;background:rgba(214,245,226,.65);color:#0d3b2e;margin:12px 0}
+ .receipt{text-align:center;padding:22px 14px;border:2px dashed var(--mustard);border-radius:22px;background:rgba(214,245,226,.65);color:#1d2a4d;margin:12px 0}
  body[data-device="tv"] .receipt{background:rgba(46,125,91,.30);color:#d7f5e3}
  .receipt .check{width:74px;height:74px;margin:0 auto 10px;border-radius:50%;background:linear-gradient(180deg,#2e9e68,#177a4c);color:#fff;font-size:42px;font-weight:900;display:flex;align-items:center;justify-content:center;animation:checkPop .55s var(--spring) both;box-shadow:0 16px 36px rgba(23,122,76,.4)}
  @keyframes checkPop{0%{transform:scale(0) rotate(-30deg);opacity:0}70%{transform:scale(1.18) rotate(4deg)}100%{transform:scale(1);opacity:1}}
@@ -512,12 +514,12 @@
  .qr-receive{text-align:center}
  .qr-receive img{width:min(280px,72vw);height:auto;border-radius:22px;background:#fff;box-shadow:var(--shadow)}
  .stars{display:flex;gap:8px;justify-content:center;margin:12px 0}
- .stars button{flex:1;min-height:64px;font-size:30px;background:rgba(255,255,255,.55);color:#8a7a5c;border:1px solid rgba(255,255,255,.7);box-shadow:0 8px 24px rgba(6,32,24,.10)}
+ .stars button{flex:1;min-height:64px;font-size:30px;background:rgba(255,255,255,.55);color:#8a7a5c;border:1px solid rgba(255,255,255,.7);box-shadow:0 8px 24px rgba(15,23,42,.10)}
  .stars button.on{background:linear-gradient(180deg,#f0d48a,#d9a441);color:#4a3200}
- body[data-device="tv"] .stars button{background:rgba(255,255,255,.12);color:#cdbfa5;border-color:rgba(255,255,255,.25)}
+ body[data-device="tv"] .stars button{background:rgba(255,255,255,.12);color:#b9c2d9;border-color:rgba(255,255,255,.25)}
  body[data-device="tv"] .stars button.on{background:linear-gradient(180deg,#f0d48a,#d9a441);color:#4a3200}
  .queue-row{display:flex;gap:12px;align-items:center;padding:11px 14px;margin:8px 0;border-radius:18px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6);color:var(--ink)}
- body[data-device="tv"] .queue-row{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18);color:#f5f1e6;font-size:22px;padding:14px 18px}
+ body[data-device="tv"] .queue-row{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18);color:#f2f4fa;font-size:22px;padding:14px 18px}
  .queue-row .pos-n{flex:none;width:38px;height:38px;border-radius:50%;background:var(--pine);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
  .queue-row .who{flex:1;min-width:0}
  .queue-row .who b{display:block}
@@ -541,9 +543,9 @@
 
  /* ---------- app com abas (23/12/2026, pedido do Daniel) ---------- */
  .balance-chip{display:none;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.65);
- background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;border-radius:999px;
+ background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;border-radius:999px;
  padding:9px 15px;font-weight:800;font-size:15px;cursor:pointer;min-height:44px;margin:0;
- box-shadow:0 10px 26px rgba(13,59,46,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+ box-shadow:0 10px 26px rgba(201,42,48,.35),inset 0 1px 0 rgba(255,255,255,.35)}
  .balance-chip.on{display:inline-flex}
  .balance-chip .coin{width:18px;height:18px;border-radius:50%;flex:none;
  background:radial-gradient(circle at 35% 30%,#f6e2a8,#d9a441 70%);box-shadow:inset 0 0 0 2px rgba(122,84,0,.35)}
@@ -555,18 +557,18 @@
  z-index:60;width:min(560px,calc(100% - 20px));display:flex;gap:2px;padding:8px;
  border-radius:30px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.75);
  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
- box-shadow:0 24px 60px rgba(6,32,24,.32),inset 0 1px 0 rgba(255,255,255,.9)}
+ box-shadow:0 24px 60px rgba(15,23,42,.32),inset 0 1px 0 rgba(255,255,255,.9)}
  .tabbar button{flex:1;margin:0;padding:8px 2px 7px;min-height:58px;border-radius:22px;background:transparent;
- color:rgba(10,26,20,.74);box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;
+ color:rgba(23,26,33,.76);box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;
  font-size:12.5px;font-weight:700;position:relative;transition:background .25s var(--ease),color .2s var(--ease),transform .28s var(--spring)}
  .tabbar button:hover{filter:none;transform:none}
  .tabbar button:active{transform:scale(.94)}
  .tabbar button svg{width:25px;height:25px;flex:none}
- .tabbar button.on{background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;
- box-shadow:0 12px 28px rgba(13,59,46,.38),inset 0 1px 0 rgba(255,255,255,.35)}
+ .tabbar button.on{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;
+ box-shadow:0 12px 28px rgba(201,42,48,.38),inset 0 1px 0 rgba(255,255,255,.35)}
  .tab-badge{position:absolute;top:5px;right:calc(50% - 24px);min-width:20px;height:20px;padding:0 6px;
  border-radius:999px;background:var(--terra);color:#fff;font-size:12px;font-weight:900;
- display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(200,31,31,.5);
+ display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(201,42,48,.5);
  animation:popIn .45s var(--spring) both}
  .tab-pane{display:none}
  .tab-pane.on{display:block}
@@ -576,23 +578,23 @@
  .tab-pane{padding-bottom:8px}
  .pane-head{margin:6px 4px 2px}
  .pane-head h2{font-size:30px;margin:0}
- .pane-head p{margin:4px 0 0;color:#2c463a;font-size:15px;font-weight:600}
- body[data-device="tv"] .pane-head p{color:#e6dcc4}
+ .pane-head p{margin:4px 0 0;color:#3f4a63;font-size:15px;font-weight:600}
+ body[data-device="tv"] .pane-head p{color:#dbe2f2}
  .dot-team{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px}
  .list-row{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid rgba(16,22,19,.08)}
  .list-row:last-child{border-bottom:0}
  .list-row .who{flex:1;min-width:0}.list-row .who b{display:block}
- .list-row .who small{display:block;color:#2c463a;font-weight:650}
- body[data-device="tv"] .list-row .who small{color:#e6dcc4}
+ .list-row .who small{display:block;color:#3f4a63;font-weight:650}
+ body[data-device="tv"] .list-row .who small{color:#dbe2f2}
  .host-nav{position:sticky;top:86px;z-index:25;display:flex;gap:8px;overflow-x:auto;padding:8px;
  margin:0 0 4px;border-radius:999px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.7);
  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
- box-shadow:0 16px 40px rgba(6,32,24,.18);scrollbar-width:none}
+ box-shadow:0 16px 40px rgba(15,23,42,.18);scrollbar-width:none}
  .host-nav::-webkit-scrollbar{display:none}
  .host-nav button{flex:none;margin:0;min-height:46px;padding:10px 18px;background:transparent;color:var(--pine);box-shadow:none}
- .host-nav button:hover{filter:none;transform:none;background:rgba(13,59,46,.08)}
+ .host-nav button:hover{filter:none;transform:none;background:rgba(29,42,77,.08)}
  body[data-device="tv"] .host-nav{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22)}
- body[data-device="tv"] .host-nav button{color:#f5f1e6}
+ body[data-device="tv"] .host-nav button{color:#f2f4fa}
  [id^="host-"]{scroll-margin-top:150px}
  @media (prefers-reduced-motion:reduce){.tab-pane.on,.tab-badge{animation:none}}
 </style>
@@ -1030,6 +1032,9 @@ function dishesHtml(mode){
   </div>`).join('');
   }).join('');
 }
+let ceiaOpen=false;
+function openCeia(){ ceiaOpen=true; currentTab='eu'; localStorage.setItem('delfesta_tab','eu'); preserveRender(renderParticipant); window.scrollTo({top:0,behavior:'instant'}); }
+function closeCeia(){ ceiaOpen=false; preserveRender(renderParticipant); window.scrollTo({top:0,behavior:'instant'}); }
 async function addMyDish(){ const el=document.getElementById('myDish'); const dish=(el&&el.value||'').trim(); if(!dish){msg('Escreva o prato que você vai levar.','errmsg');return;} await partAction('addDish',{dish}); }
 function momentHtml(interactive){
  const m=S.moment; if(!m) return '';
@@ -1517,7 +1522,9 @@ function renderHost(){
  ${openQuiz?`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`:''}
  ${openPoll?`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`:''}
  <button class="secondary" onclick="hostAction('clearMoment')">Encerrar momento</button></p>`:''}
- ${hostPanel==='ceia'?`<div>${dishesHtml('host')}
+ ${hostPanel==='ceia'?`<div><p class="muted">A ceia fica fora das telas de brincadeira. No telão ela só aparece se você mandar.</p>
+ <button class="secondary" onclick="hostAction('toggleCeiaTelao',{show:${S.showCeiaTelao?'false':'true'}})">${S.showCeiaTelao?'Esconder ceia do telão':'Mostrar ceia no telão'}</button>
+ ${dishesHtml('host')}
  <div class="row"><input id="dishWho" placeholder="Quem leva"><input id="dishWhat" placeholder="Prato"></div>
  <button class="secondary" onclick="hostAction('addDish',{who:document.getElementById('dishWho').value,dish:document.getElementById('dishWhat').value})">Adicionar prato</button></div>`:''}
  ${hostPanel==='quiz'?`<div>
@@ -1663,7 +1670,7 @@ let currentTab=localStorage.getItem('delfesta_tab')||'agora';
 if(!TABS.some(t=>t.id===currentTab)) currentTab='agora';
 function goTab(id){
  if(!TABS.some(t=>t.id===id)) return;
- currentTab=id; localStorage.setItem('delfesta_tab',id);
+ currentTab=id; ceiaOpen=false; localStorage.setItem('delfesta_tab',id);
  document.querySelectorAll('.tab-pane').forEach(el=>el.classList.toggle('on',el.dataset.pane===id));
  document.querySelectorAll('.tabbar button').forEach(el=>{
   const on=el.dataset.tab===id; el.classList.toggle('on',on);
@@ -1738,12 +1745,10 @@ function renderParticipant(){
  ${missionRevealHtml()}
  <div class="card"><h2>Placar dos grupos</h2>${teamsScoreHtml()}</div>`)
  +pane('festa',`
- ${paneHead('A festa','Grupos, quem chegou, ceia e o que está acontecendo.')}
+ ${paneHead('A festa','Grupos, quem chegou e o que está acontecendo.')}
  <div class="card"><h2>Placar dos grupos</h2>${teamsScoreHtml()}</div>
  <div class="card"><h2>Quem já chegou</h2>${housesHtml()}</div>
  ${S.bugiganga&&(S.bugiganga.started||S.bugiganga.gifts.length)?`<div class="card"><h2>Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`:''}
- <div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('participant')}
- <div class="row"><input id="myDish" placeholder="Vou levar também…"><button class="secondary" onclick="addMyDish()">Adicionar meu prato</button></div></div>
  ${rankingHtml()}
  <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>`)
  +pane('delfins',`
@@ -1755,7 +1760,11 @@ function renderParticipant(){
  +pane('karaoke',`
  ${paneHead('Karaokê','Peça sua música, acompanhe a fila e vote nas performances.')}
  ${karaokeHtml()}`)
- +pane('eu',`
+ +pane('eu',ceiaOpen?`
+ ${paneHead('Ceia','Quem leva o quê — fora do caminho das brincadeiras.')}
+ <button class="secondary" onclick="closeCeia()">← Voltar</button>
+ <div class="card"><h2>Quem leva o quê</h2>${dishesHtml('participant')}
+ <div class="row"><input id="myDish" placeholder="Vou levar também…"><button class="secondary" onclick="addMyDish()">Adicionar meu prato</button></div></div>`:`
  ${paneHead('Eu','Seu nome, seu grupo e os avisos da festa.')}
  <div class="card">
   <div class="list-row"><span class="who"><b>${esc(S.me.name)}</b><small>${S.me.house?'Casa '+S.me.house+' · ':''}${S.me.type==='crianca'?'Criança':'Adulto'}</small></span>${teamPill}</div>
@@ -1764,13 +1773,16 @@ function renderParticipant(){
   ${localStorage.getItem('delfesta_personal')?`<div class="list-row"><span class="who"><b>Código pessoal: ${esc(localStorage.getItem('delfesta_personal'))}</b>
   <small>Para voltar se trocar de celular. Não compartilhe.</small></span></div>`:''}
  </div>
+ <div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>Ceia: quem leva o quê</b><small>A lista de pratos, numa página só dela.</small></span>
+ <button class="secondary" onclick="openCeia()">Abrir</button></div></div>
  ${pushCardHtml()}
  <div class="card"><h2>Como funciona</h2>
   <div class="list-row"><span class="who"><b>Agora</b><small>O que fazer neste momento: votação, quiz e missão secreta.</small></span></div>
-  <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou, ceia e bugiganga.</small></span></div>
+  <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou e bugiganga.</small></span></div>
   <div class="list-row"><span class="who"><b>Delfins</b><small>Enviar e receber a moeda da festa, lojinha e leilão cego.</small></span></div>
   <div class="list-row"><span class="who"><b>Karaokê</b><small>Fila de músicas e votação das performances.</small></span></div>
  </div>`);
+
  $('tabbar').innerHTML=tabbarHtml();
 }
 
@@ -1813,7 +1825,7 @@ function renderTelao(){
  <p class="muted">Aponte a câmera, abra o link, peça o código da festa ao anfitrião e toque no seu nome.</p></div>
  <div class="card"><h2> Quem já chegou</h2><p class="muted" style="font-size:20px">${presentTotal} na festa · código da festa com o anfitrião</p></div>
  ${rankingHtml()}
- <div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('telao')}</div>
+ ${S.showCeiaTelao?`<div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('telao')}</div>`:''}
  <div class="card"><h2> Acontecendo</h2>${feedHtml()}</div>
  </div>
  </div>

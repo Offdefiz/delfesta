@@ -142,6 +142,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('anfitrião marca prato que chegou', r.status === 200 && r.data.arrived === true);
     r = await req('POST', '/api/participant/action', { action: 'addDish', dish: 'Salpicão' }, ana);
     check('participante adiciona prato próprio', r.status === 200);
+    check('ceia fora do telão por padrão (app é para brincadeira)',
+      telaoDishes.showCeiaTelao === false);
+    r = await req('POST', '/api/host/action', { action: 'toggleCeiaTelao', show: true }, host);
+    check('anfitrião mostra ceia no telão quando quer', r.status === 200 && r.data.showCeiaTelao === true);
+    r = await req('POST', '/api/host/action', { action: 'toggleCeiaTelao', show: false }, host);
+    check('anfitrião esconde ceia do telão de volta', r.status === 200 && r.data.showCeiaTelao === false);
 
     // NOVO: 2 grupos sorteados (casas não são times) + onda de missão
     // secreta em que só alguns têm missão e o resto é observador.
@@ -592,10 +598,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('conteúdo das abas tem respiro inferior e não fica atrás da barra',
       home.includes('body.has-tabbar main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}'));
     check('contraste de textos secundários reforçado nos modos claro e TV',
-      home.includes('--muted:rgba(10,26,20,.80)') &&
-      home.includes('.list-row .who small{display:block;color:#2c463a') &&
-      home.includes('body[data-device="tv"] .list-row .who small{color:#e6dcc4}') &&
-      home.includes('body[data-device="tv"] .pane-head p{color:#e6dcc4}'));
+      home.includes('--muted:rgba(23,26,33,.78)') &&
+      home.includes('.list-row .who small{display:block;color:#3f4a63') &&
+      home.includes('body[data-device="tv"] .list-row .who small{color:#dbe2f2}') &&
+      home.includes('body[data-device="tv"] .pane-head p{color:#dbe2f2}'));
+    check('cores novas 23/12: marinho + coral, fundo claro, sem verde-pinheiro dominante',
+      home.includes('--pine:#1d2a4d') && home.includes('--terra:#e5484d') &&
+      home.includes('linear-gradient(165deg,#f7f4ef') && home.includes('#0b1020') &&
+      !home.includes('#0d3b2e') && !home.includes('#175c46'));
+    check('ceia fora da aba Festa, em página própria na aba Eu',
+      home.includes('function openCeia') && home.includes('function closeCeia') &&
+      home.includes("pane('eu',ceiaOpen?") &&
+      !home.slice(home.indexOf("pane('festa'"), home.indexOf("pane('delfins'")).includes('dishesHtml') &&
+      home.includes('S.showCeiaTelao?') && home.includes('toggleCeiaTelao'));
     check('abas: badge de novidade, ícones SVG e saldo fora do topo fixo',
       home.includes('function tabBadges') && home.includes('tab-badge') &&
       home.includes('<svg viewBox="0 0 24 24"') && !home.includes('balanceChip') &&
