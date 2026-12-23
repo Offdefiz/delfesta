@@ -431,8 +431,10 @@ function closeOpenMoment(exceptKind, exceptId) {
 
 // ---------- economia Delfins + karaokê ----------
 // Catálogo curado de clássicos de festa brasileira com karaokê do YouTube
-// verificado em 23/12/2026 (vídeo existe e aparece incorporado fora do
-// YouTube; canais de karaokê com letra/playback). Clicar no telão toca o
+// verificado em 23/12/2026: oEmbed 200 nos 20 (incorporação permitida pelo
+// dono; 401 seria bloqueio) e canais de karaokê com letra/playback. O erro
+// 153 visto no Fire Stick era o Referrer-Policy same-origin do servidor
+// escondendo a origem do player, não bloqueio dos vídeos. Clicar no telão toca o
 // embed dentro do app; pedir pelo celular já entra na fila com o vídeo.
 const KARAOKE_CATALOG = [
   ['Evidências', 'Chitãozinho & Xororó', 'sertanejo', 'FEKcoaW2E2s', 'Ponto do Karaokê 2'],
@@ -464,6 +466,64 @@ function catalogVideoFor(title, artist) {
     && (!artist || norm(c.artist) === norm(artist)));
   return hit ? hit.videoId : null;
 }
+
+// ---------- karaokê: vídeo incorporável ou reserva no app oficial ----------
+// oEmbed do YouTube responde 200 só quando o dono permite incorporação
+// (401/403 = bloqueado). É a checagem feita ANTES de tocar, para o telão
+// nunca cair em erro na frente da família. Busca sem chave paga: página
+// pública de resultados do YouTube, candidatos conferidos um a um no oEmbed.
+const embedCache = new Map();
+async function youtubeOembed(videoId) {
+  if (!videoId) return null;
+  if (embedCache.has(videoId)) return embedCache.get(videoId);
+  let out = null;
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?url='
+      + encodeURIComponent('https://www.youtube.com/watch?v=' + videoId) + '&format=json',
+      { signal: AbortSignal.timeout(6000) });
+    if (r.ok) {
+      const d = await r.json();
+      out = { embeddable: true, title: d.title || '', author: d.author_name || '' };
+    } else if (r.status === 401 || r.status === 403) {
+      out = { embeddable: false, title: '', author: '' };
+    }
+  } catch { out = null; }
+  if (out) embedCache.set(videoId, out);
+  return out;
+}
+async function searchKaraokeVideo(query) {
+  const q = String(query || '').trim();
+  if (!q) return null;
+  let html = '';
+  try {
+    const r = await fetch('https://www.youtube.com/results?search_query='
+      + encodeURIComponent(q + ' karaoke com letra'),
+      { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+          'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    html = await r.text();
+  } catch { return null; }
+  const candidates = [];
+  for (const part of html.split('"videoRenderer":{').slice(1, 25)) {
+    const vid = (part.match(/"videoId":"([\w-]{11})"/) || [])[1];
+    if (!vid || candidates.some((c) => c.videoId === vid)) continue;
+    const rawTitle = (part.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || [])[1] || '';
+    const rawChannel = (part.match(/"ownerText":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || [])[1] || '';
+    let title = rawTitle, channel = rawChannel;
+    try { title = JSON.parse('"' + rawTitle + '"'); } catch {}
+    try { channel = JSON.parse('"' + rawChannel + '"'); } catch {}
+    candidates.push({ videoId: vid, title, channel });
+  }
+  // Karaokê de verdade primeiro; depois confere incorporação um a um.
+  candidates.sort((a, b) =>
+    (/karaok/i.test(b.title + b.channel) ? 1 : 0) - (/karaok/i.test(a.title + a.channel) ? 1 : 0));
+  for (const c of candidates.slice(0, 10)) {
+    const o = await youtubeOembed(c.videoId);
+    if (o && o.embeddable) return { ...c, embeddable: true };
+  }
+  return null;
+}
+
 const START_BALANCE = 100;
 const SKIP_QUEUE_PRICE = 40;
 function ensureEconomyShapes() {
@@ -726,12 +786,12 @@ function publicState(role, personId) {
     karaoke: {
       queue: s.karaoke.queue.map((q) => ({
         id: q.id, personId: q.personId, personName: q.personName,
-        title: q.title, artist: q.artist || '', hasVideo: !!q.videoId, skipPaid: !!q.skipPaid,
+        title: q.title, artist: q.artist || '', hasVideo: !!q.videoId, embeddable: q.embeddable !== false, skipPaid: !!q.skipPaid,
       })),
       current: s.karaoke.current ? {
         id: s.karaoke.current.id, personId: s.karaoke.current.personId,
         personName: s.karaoke.current.personName, title: s.karaoke.current.title,
-        artist: s.karaoke.current.artist || '', videoId: s.karaoke.current.videoId || null,
+        artist: s.karaoke.current.artist || '', videoId: s.karaoke.current.videoId || null, embeddable: s.karaoke.current.embeddable !== false,
         status: s.karaoke.current.status, startedAt: s.karaoke.current.startedAt || null,
         voteCount: Object.keys(s.karaoke.current.votes || {}).length,
         myVote: me ? (s.karaoke.current.votes?.[me.id] ?? null) : null,
@@ -775,7 +835,9 @@ const app = express();
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Referrer-Policy', 'same-origin');
+  // strict-origin-when-cross-origin: o player do YouTube exige Referer para
+  // identificar quem incorpora (sem ele, erro 153 no telão/Fire Stick).
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (['/', '/index.html', '/telao', '/anfitriao', '/sw.js'].includes(req.path)) {
     res.set('Cache-Control', 'no-cache, must-revalidate');
   }
@@ -811,7 +873,7 @@ app.get('/delfesta-telao.apk', (req, res) => {
   res.type('application/vnd.android.package-archive')
     .set('Content-Disposition', 'attachment; filename="delfesta-telao.apk"')
     .set('Cache-Control', 'no-cache, must-revalidate')
-    .send(Buffer.from(apk, 'base64'));
+    .send(Buffer.from(Array.isArray(apk) ? apk.join('') : apk, 'base64'));
 });
 // Digital Asset Links: prova que o APK com.delfesta.app é deste site,
 // para o TWA abrir em tela cheia, sem barra do navegador.
@@ -830,10 +892,10 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-karaoke-telao1';
+const APP_VERSION = '2026-12-23-karaoke-telao2';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
-const APK_TELAO = { versionName: '1.2', versionCode: 3, url: '/delfesta-telao.apk' };
+const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
 app.get('/api/version', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ version: APP_VERSION, apkTelao: APK_TELAO });
@@ -2018,29 +2080,67 @@ app.post('/api/participant/action', async (req, res) => {
     // ---------- karaokê (participante) ----------
     case 'karaokeRequest': {
       ensureEconomyShapes();
-      let videoId = null;
+      const active = state.karaoke.queue.some((q) => q.personId === me.id)
+        || state.karaoke.current?.personId === me.id;
+      if (active) return fail('Você já tem um pedido na fila do karaokê. Espera sua vez cantar!');
+      let videoId = null, embeddable = null, swapped = false, channel = '';
       const catalogItem = Number.isInteger(p.catalogIndex) ? KARAOKE_CATALOG[p.catalogIndex] : null;
       if (catalogItem) {
-        p.title = catalogItem.title; p.artist = catalogItem.artist; videoId = catalogItem.videoId || null;
+        p.title = catalogItem.title; p.artist = catalogItem.artist;
+        videoId = catalogItem.videoId || null; embeddable = true; channel = catalogItem.channel || '';
+      }
+      // Pedido por nome (música/artista) fora do catálogo: busca um karaokê
+      // incorporável de verdade; se não achar, avisa já no celular.
+      const query = String(p.query || '').trim().slice(0, 120);
+      if (!videoId && query && !p.url && !p.videoId) {
+        videoId = catalogVideoFor(query, '');
+        if (videoId) { embeddable = true; }
+        else {
+          const found = await searchKaraokeVideo(query);
+          if (!found) return fail('Não achei um karaokê dessa música que toque no telão. '
+            + 'Tenta escrever título + artista, escolhe do catálogo ou cola um link do YouTube.');
+          videoId = found.videoId; embeddable = true; channel = found.channel || '';
+          if (!p.title) p.title = query;
+        }
       }
       if (p.url || p.videoId) {
         videoId = extractVideoId(p.videoId || p.url);
         if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
+        const o = await youtubeOembed(videoId);
+        if (o) {
+          embeddable = o.embeddable;
+          if (!p.title && o.title) p.title = o.title;
+          channel = o.author || '';
+          if (!o.embeddable) {
+            // Dono bloqueou incorporação: troca sozinho por karaokê da mesma
+            // música que toca dentro do app. Se não houver, o pedido entra
+            // marcado e o telão abre no app oficial do YouTube da TV.
+            const alt = await searchKaraokeVideo(p.title || query);
+            if (alt && alt.videoId !== videoId) {
+              videoId = alt.videoId; embeddable = true; swapped = true; channel = alt.channel || '';
+            }
+          }
+        }
       }
-      if (!videoId && !p.url && !p.videoId) videoId = catalogVideoFor(p.title, p.artist);
+      if (!videoId && !p.url && !p.videoId && !query) videoId = catalogVideoFor(p.title, p.artist);
+      if (videoId && embeddable === null) embeddable = true;
       const title = String(p.title || '').trim().slice(0, 80) || (videoId ? 'Música do link' : '');
-      if (!title) return fail('Informe a música (título ou link do YouTube).');
-      const active = state.karaoke.queue.some((q) => q.personId === me.id)
-        || state.karaoke.current?.personId === me.id;
-      if (active) return fail('Você já tem um pedido na fila do karaokê. Espera sua vez cantar!');
+      if (!title) return fail('Informe a música (título, busca ou link do YouTube).');
       const item = {
         id: id(), personId: me.id, personName: me.name, title,
         artist: String(p.artist || '').trim().slice(0, 60),
-        videoId, requestedAt: Date.now(), skipPaid: false,
+        videoId, embeddable: embeddable !== false, channel,
+        requestedAt: Date.now(), skipPaid: false,
       };
       state.karaoke.queue.push(item);
       feed(`🎤 ${me.name} pediu "${title}" no karaokê`);
-      return done({ position: state.karaoke.queue.length, queueId: item.id, hasVideo: !!videoId });
+      return done({ position: state.karaoke.queue.length, queueId: item.id,
+        hasVideo: !!videoId, embeddable: item.embeddable, swapped,
+        message: swapped
+          ? 'Esse vídeo não toca dentro do app, então troquei por um karaokê da mesma música que toca no telão. Pedido na fila!'
+          : item.embeddable
+            ? 'Pedido na fila! O karaokê já está pronto pro telão.'
+            : 'Pedido na fila! Esse vídeo só abre no app do YouTube da TV — o telão abre sozinho na sua vez.' });
     }
     case 'karaokeSkipQueue': {
       if (!economyOn()) return fail('A economia Delfins está desligada agora.');

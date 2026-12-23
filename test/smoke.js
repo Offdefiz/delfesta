@@ -640,7 +640,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('dashboard no Fire Stick: botão grande focável, foco inicial e voltar fecha',
       home.includes('id="telaoDashBtn"') && home.includes('autofocus>Dashboard</button>') &&
       home.includes('.telao-actions button:focus') && home.includes('min-height:72px') &&
-      home.includes('window.delfestaCloseDashboard') && home.includes('setas escolhem, OK confirma, voltar fecha'));
+      home.includes('window.delfestaCloseDashboard') && home.includes('setas escolhem e rolam a tela, OK confirma, voltar fecha'));
     check('karaokê no telão: catálogo focável, clique toca embed dentro do app, voltar para',
       home.includes('id="telaoKaraokeBtn"') && home.includes('function telaoKaraokeCatalogHtml') &&
       home.includes('function playDirectSong') && home.includes('karaoke-grid') &&
@@ -648,18 +648,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-karaoke-telao1'") &&
+      home.includes("const APP_VERSION='2026-12-23-karaoke-telao2'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-karaoke-telao1' &&
+      ver.version === '2026-12-23-karaoke-telao2' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
-      ver.apkTelao && ver.apkTelao.versionName === '1.2' && ver.apkTelao.url === '/delfesta-telao.apk' &&
+      ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
       home.includes('Atualizar app') && home.includes('DelfestaNative.updateApk') &&
       home.includes("location.replace('/telao?v='+Date.now())"));
+    check('karaokê sem erro 153: Referer liberado pro YouTube e erro tratado em português',
+      home.includes('<meta name="referrer" content="strict-origin-when-cross-origin">') &&
+      home.includes('referrerpolicy="strict-origin-when-cross-origin"') &&
+      home.includes("origin='+encodeURIComponent(location.origin)") &&
+      home.includes('function watchYtErrors') && home.includes("d.event!=='onError'") &&
+      home.includes('Voltando pra lista pra escolher outra música'));
+    check('dashboard rola com setas do controle: cartões focáveis, rolagem de página e indicadores',
+      home.includes('class="card dash-card" id="dashCard1" tabindex="0"') &&
+      home.includes('#telao [tabindex="0"]') && home.includes('window.scrollBy') &&
+      home.includes('scroll-hint') && home.includes('tem mais — seta pra baixo') &&
+      home.includes('fb.focus({preventScroll:true})') &&
+      home.includes('lastTelaoEffectiveView===effectiveView'));
+    check('karaokê pedido pelo celular: busca por nome, link conferido e troca automática',
+      home.includes('requestKaraokeSearch') && home.includes('Buscar karaokê e pedir') &&
+      home.includes('openOfficialYouTube') && home.includes('Abrir no YouTube da TV'));
     const telaoRes = await fetch(BASE + '/telao');
+    check('/telao manda Referrer-Policy que o player do YouTube aceita (sem erro 153)',
+      (telaoRes.headers.get('referrer-policy') || '') === 'strict-origin-when-cross-origin');
     check('/telao sai no-cache (WebView do Fire Stick não prende página antiga)',
       (telaoRes.headers.get('cache-control') || '').includes('no-cache'));
     // documentação sem resíduo do produto antigo
