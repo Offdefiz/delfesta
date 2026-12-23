@@ -538,6 +538,55 @@
  .big-stars{font-size:clamp(40px,7vw,76px);letter-spacing:8px;color:var(--mustard);line-height:1.1}
  .host-sub{border-top:2px dashed rgba(16,22,19,.14);padding-top:14px;margin-top:18px}
  body[data-device="tv"] .host-sub{border-top-color:rgba(255,255,255,.2)}
+
+ /* ---------- app com abas (23/12/2026, pedido do Daniel) ---------- */
+ .balance-chip{display:none;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.65);
+ background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;border-radius:999px;
+ padding:9px 15px;font-weight:800;font-size:15px;cursor:pointer;min-height:44px;margin:0;
+ box-shadow:0 10px 26px rgba(13,59,46,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+ .balance-chip.on{display:inline-flex}
+ .balance-chip .coin{width:18px;height:18px;border-radius:50%;flex:none;
+ background:radial-gradient(circle at 35% 30%,#f6e2a8,#d9a441 70%);box-shadow:inset 0 0 0 2px rgba(122,84,0,.35)}
+ .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
+ z-index:40;width:min(560px,calc(100% - 20px));display:flex;gap:2px;padding:8px;
+ border-radius:30px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.75);
+ -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
+ box-shadow:0 24px 60px rgba(6,32,24,.32),inset 0 1px 0 rgba(255,255,255,.9)}
+ .tabbar button{flex:1;margin:0;padding:8px 2px 7px;min-height:58px;border-radius:22px;background:transparent;
+ color:rgba(16,22,19,.58);box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;
+ font-size:12.5px;font-weight:700;position:relative;transition:background .25s var(--ease),color .2s var(--ease),transform .28s var(--spring)}
+ .tabbar button:hover{filter:none;transform:none}
+ .tabbar button:active{transform:scale(.94)}
+ .tabbar button svg{width:25px;height:25px;flex:none}
+ .tabbar button.on{background:linear-gradient(180deg,#175c46,#0d3b2e);color:#fff;
+ box-shadow:0 12px 28px rgba(13,59,46,.38),inset 0 1px 0 rgba(255,255,255,.35)}
+ .tab-badge{position:absolute;top:5px;right:calc(50% - 24px);min-width:20px;height:20px;padding:0 6px;
+ border-radius:999px;background:var(--terra);color:#fff;font-size:12px;font-weight:900;
+ display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(200,31,31,.5);
+ animation:popIn .45s var(--spring) both}
+ .tab-pane{display:none}
+ .tab-pane.on{display:block}
+ @keyframes paneIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+ body.has-tabbar main{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+ .pane-head{margin:6px 4px 2px}
+ .pane-head h2{font-size:30px;margin:0}
+ .pane-head p{margin:4px 0 0;color:var(--muted);font-size:15px}
+ .dot-team{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+ .list-row{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid rgba(16,22,19,.08)}
+ .list-row:last-child{border-bottom:0}
+ .list-row .who{flex:1;min-width:0}.list-row .who b{display:block}
+ .list-row .who small{display:block;color:var(--muted);font-weight:600}
+ .host-nav{position:sticky;top:86px;z-index:25;display:flex;gap:8px;overflow-x:auto;padding:8px;
+ margin:0 0 4px;border-radius:999px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.7);
+ -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+ box-shadow:0 16px 40px rgba(6,32,24,.18);scrollbar-width:none}
+ .host-nav::-webkit-scrollbar{display:none}
+ .host-nav button{flex:none;margin:0;min-height:46px;padding:10px 18px;background:transparent;color:var(--pine);box-shadow:none}
+ .host-nav button:hover{filter:none;transform:none;background:rgba(13,59,46,.08)}
+ body[data-device="tv"] .host-nav{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22)}
+ body[data-device="tv"] .host-nav button{color:#f5f1e6}
+ [id^="host-"]{scroll-margin-top:150px}
+ @media (prefers-reduced-motion:reduce){.tab-pane.on,.tab-badge{animation:none}}
 </style>
 </head>
 <body>
@@ -681,7 +730,7 @@ let S=null, gameState={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
-function show(v){ view=v; ['installGate','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); refresh(true); }
+function show(v){ view=v; ['installGate','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); document.body.classList.toggle('has-tabbar',v==='participant'); refresh(true); }
 const ROUTE=location.pathname.replace(/\/+$/,'').split('/').pop();
 const IS_HOST_ROUTE=ROUTE==='anfitriao';
 const IS_TELAO_ROUTE=ROUTE==='telao';
@@ -1421,7 +1470,8 @@ function renderHost(){
  const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
  const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
  $('host').innerHTML=`
- <div class="card"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
+ <nav class="host-nav" aria-label="Seções do anfitrião"><button type="button" onclick="document.getElementById('host-inicio').scrollIntoView({behavior:'smooth'})">Início</button><button type="button" onclick="document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">Conduzir</button><button type="button" onclick="hostPanel='delfins';refresh(true);setTimeout(()=>document.getElementById('host-delfins').scrollIntoView({behavior:'smooth'}),350)">Delfins e karaokê</button><button type="button" onclick="document.getElementById('host-config').scrollIntoView({behavior:'smooth'})">Configurações</button><button type="button" onclick="document.getElementById('host-feed').scrollIntoView({behavior:'smooth'})">Acontecendo</button></nav>
+ <div class="card" id="host-inicio"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
  <div class="status-strip">
  <span class="pill"> ${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram</span>
  <span class="pill">${S.moment?'▶ momento aberto':' sem momento aberto'}</span>
@@ -1439,7 +1489,7 @@ function renderHost(){
  <button onclick="hostAction('applyPendingPoints',{pendingId:'${pp.id}'})">Aplicar à casa</button>
  <button class="danger" onclick="hostAction('discardPendingPoints',{pendingId:'${pp.id}'})">Descartar</button></div>`).join('')}
  <p class="muted">Atribua uma casa à pessoa em Configurações e depois aplique.</p></div>`:''}
- <div class="card"><h2> Conduzir a festa</h2>
+ <div class="card" id="host-conduzir"><h2> Conduzir a festa</h2>
  <div class="host-actions">
  <button onclick="hostAction('drawTeams')"> Sortear grupos<small>2 grupos equilibrados, anúncio no telão</small></button>
  <button onclick="hostAction('startMissionWave')"> Missão secreta<small>notifica todo mundo, só alguns têm missão</small></button>
@@ -1491,10 +1541,10 @@ function renderHost(){
  <button class="secondary" onclick="hostAction('bugigangaSteal',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Roubar</button>
  <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'adultos'})">Próximo (adultos)</button>
  <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button></div>`:''}
- ${hostPanel==='delfins'?hostDelfinsHtml():''}
+ <div id="host-delfins">${hostPanel==='delfins'?hostDelfinsHtml():''}</div>
  </div>
  ${momentHtml(false)}
- <details class="card settings"><summary> Configurações — pessoas, missões, avisos</summary>
+ <details class="card settings" id="host-config"><summary> Configurações — pessoas, missões, avisos</summary>
  <h3> Código da festa</h3>
  <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
  <div class="row"><input id="newPartyCode" inputmode="numeric" maxlength="8" placeholder="Novo código (4 a 8 dígitos)" aria-label="Novo código da festa">
@@ -1555,7 +1605,7 @@ function renderHost(){
  </div>
  <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
  </details>
- <div class="card"><h2> Acontecendo</h2>${feedHtml()}</div>`;
+ <div class="card" id="host-feed"><h2> Acontecendo</h2>${feedHtml()}</div>`;
 }
 function openQuiz(){
  const correct=parseInt(document.getElementById('quizCorrect').value,10);
@@ -1585,11 +1635,62 @@ function housesHtml(){
  <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
  <span class="hc">${h.present}/${h.total}</span></div>`).join('');
 }
-/* ---------- participante ---------- */
+/* ---------- participante: app com abas ----------
+ Barra inferior fixa estilo WhatsApp (pedido do Daniel, 23/12/2026):
+ Agora / Festa / Delfins / Karaokê / Eu. Cada aba é uma tela; a aba
+ atual fica salva no aparelho e o polling de 1s nunca troca de aba
+ sozinho — momento novo só acende o badge. */
+const TABS=[
+ {id:'agora',label:'Agora',icon:'<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/>'},
+ {id:'festa',label:'Festa',icon:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.3.2 3.9 1.7 4.3 4.4"/>'},
+ {id:'delfins',label:'Delfins',icon:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.2 0 3 6 1.7 6 4 0 1.3-1.3 2.2-3 2.2-1.2 0-2.3-.5-3-1.5"/>'},
+ {id:'karaoke',label:'Karaokê',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'},
+ {id:'eu',label:'Eu',icon:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/>'},
+];
+let currentTab=localStorage.getItem('delfesta_tab')||'agora';
+if(!TABS.some(t=>t.id===currentTab)) currentTab='agora';
+function goTab(id){
+ if(!TABS.some(t=>t.id===id)) return;
+ currentTab=id; localStorage.setItem('delfesta_tab',id);
+ document.querySelectorAll('.tab-pane').forEach(el=>el.classList.toggle('on',el.dataset.pane===id));
+ document.querySelectorAll('.tabbar button').forEach(el=>{
+  const on=el.dataset.tab===id; el.classList.toggle('on',on);
+  el.setAttribute('aria-selected',on?'true':'false');
+ });
+ window.scrollTo({top:0,behavior:'instant'});
+ const pane=document.querySelector('.tab-pane.on');
+ if(pane&&pane.animate&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))
+  pane.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
+}
+function tabBadges(){
+ const b={agora:0,festa:0,delfins:0,karaoke:0,eu:0};
+ if(!S||!S.me) return b;
+ const m=S.moment;
+ if(m&&m.kind==='poll'){ const p=(S.polls||[]).find(x=>x.id===m.id); if(p&&p.status==='open'&&!p.myVote) b.agora++; }
+ if(m&&m.kind==='quiz'){ const r=(S.rounds||[]).find(x=>x.id===m.id); if(r&&r.status==='open'&&!r.myAnswer) b.agora++; }
+ if(m&&m.kind==='bugiganga'&&S.bugiganga&&S.bugiganga.started) b.agora++;
+ if(S.me.mission&&!missionRevealed) b.agora++;
+ if(S.auction&&S.auction.status==='open'&&!S.auction.myBid) b.delfins++;
+ const cur=S.karaoke&&S.karaoke.current;
+ if(cur&&cur.status==='voting'&&cur.personId!==S.me.id&&!cur.myVote) b.karaoke++;
+ if(cur&&cur.status==='playing') b.karaoke=Math.max(b.karaoke,1);
+ return b;
+}
+function tabbarHtml(){
+ const badges=tabBadges();
+ return `<nav class="tabbar" role="tablist" aria-label="Partes do Delfesta">${TABS.map(t=>`
+ <button type="button" role="tab" data-tab="${t.id}" class="${currentTab===t.id?'on':''}"
+  aria-selected="${currentTab===t.id?'true':'false'}" aria-label="${t.label}${badges[t.id]?' — tem novidade':''}"
+  onclick="goTab('${t.id}')">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t.icon}</svg>
+  <span>${t.label}</span>${badges[t.id]?`<span class="tab-badge">${badges[t.id]}</span>`:''}
+ </button>`).join('')}</nav>`;
+}
+function paneHead(title,sub){ return `<div class="pane-head"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`; }
 function renderParticipant(){
  if(!S.me){ $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
+ if(pendingPixId) currentTab='delfins';
  applyPendingPix();
- const myHouse=(S.houses||[]).find(h=>h.house===S.me.house);
  const moment=momentHtml(true);
  const missionCard=S.me.mission?(missionRevealed
  ?(S.me.mission.role==='observador'
@@ -1606,26 +1707,59 @@ function renderParticipant(){
  <b>Você foi sorteado</b>
  <p class="muted">Toque para ver — longe de olhos curiosos. Só você pode ver o que é.</p>
  <button class="big" style="justify-content:center" onclick="toggleMission()">Clique aqui</button></div></div>`)
- :'<div class="card"><p class="muted">Nenhuma notificação por enquanto. Fica de olho no celular… </p></div>';
- $('participant').innerHTML=`
- <div class="card"><h2>Olá, ${esc(S.me.name)}! </h2>
- <p>${S.me.team?`<span class="pill">${S.me.team==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde'} · ${(S.teams&&S.teams.points[S.me.team])||0} ponto(s)</span>`:'<span class="pill"> Grupos ainda não sorteados</span>'}${S.me.type==='crianca'?'<span class="pill"> criança</span>':''}</p>
- ${localStorage.getItem('delfesta_personal')?`<p class="muted">Seu código pessoal: <b>${esc(localStorage.getItem('delfesta_personal'))}</b> (para voltar se trocar de celular)</p>`:''}
- </div>
+ :'';
+ const teamPill=S.me.team
+ ?`<span class="pill"><span class="dot-team" style="background:${S.me.team==='vermelho'?'#d92b2b':'#1f7a4d'}"></span>Grupo ${S.me.team==='vermelho'?'Vermelho':'Verde'} · ${(S.teams&&S.teams.points[S.me.team])||0} ponto(s)</span>`
+ :'<span class="pill">Grupos ainda não sorteados</span>';
+ const balance=(S.me.wallet&&S.me.wallet.balance)||0;
+ const pane=(id,inner)=>`<div class="tab-pane ${currentTab===id?'on':''}" data-pane="${id}" role="tabpanel">${inner}</div>`;
+ $('participant').innerHTML=
+ pane('agora',`
+ ${paneHead('Olá, '+esc(S.me.name.split(' ')[0])+'!',teamPill.replace(/<[^>]+>/g,'').trim())}
  ${instructionHtml()}
+ ${ecoOn()?`<div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span><button class="secondary" onclick="goTab('delfins')">Enviar ou gastar</button></div></div>`:''}
  ${moment||''}
- ${S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'?karaokeHtml():''}
- ${walletHtml()}
- ${auctionHtml()}
- ${S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'?'':karaokeHtml()}
- ${shopHtml()}
- ${rankingHtml()}
- ${missionCard}
+ ${S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'
+   ?`<div class="card"><h2>Karaokê: hora de votar</h2><p class="muted">A performance acabou e a votação está aberta. Votar ganha +5 delfins.</p>
+     <button class="big" style="justify-content:center" onclick="goTab('karaoke')"><span>Ir votar no karaokê</span></button></div>`:''}
+ ${missionCard||'<div class="card"><p class="muted">Nenhuma missão secreta por enquanto. Fica de olho no celular…</p></div>'}
  ${missionRevealHtml()}
+ <div class="card"><h2>Placar dos grupos</h2>${teamsScoreHtml()}</div>`)
+ +pane('festa',`
+ ${paneHead('A festa','Grupos, quem chegou, ceia e o que está acontecendo.')}
+ <div class="card"><h2>Placar dos grupos</h2>${teamsScoreHtml()}</div>
+ <div class="card"><h2>Quem já chegou</h2>${housesHtml()}</div>
+ ${S.bugiganga&&(S.bugiganga.started||S.bugiganga.gifts.length)?`<div class="card"><h2>Amigo da Bugiganga</h2>${bugigangaHtml()}</div>`:''}
  <div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('participant')}
  <div class="row"><input id="myDish" placeholder="Vou levar também…"><button class="secondary" onclick="addMyDish()">Adicionar meu prato</button></div></div>
+ ${rankingHtml()}
+ <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>`)
+ +pane('delfins',`
+ ${paneHead('Delfins','A moeda da festa: envie, receba, compre e dê lance.')}
+ ${walletHtml()}
+ ${auctionHtml()}
+ ${shopHtml()}
+ ${rankingHtml()}`)
+ +pane('karaoke',`
+ ${paneHead('Karaokê','Peça sua música, acompanhe a fila e vote nas performances.')}
+ ${karaokeHtml()}`)
+ +pane('eu',`
+ ${paneHead('Eu','Seu nome, seu grupo e os avisos da festa.')}
+ <div class="card">
+  <div class="list-row"><span class="who"><b>${esc(S.me.name)}</b><small>${S.me.house?'Casa '+S.me.house+' · ':''}${S.me.type==='crianca'?'Criança':'Adulto'}</small></span>${teamPill}</div>
+  ${ecoOn()?`<div class="list-row"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span>
+  <button class="secondary" onclick="goTab('delfins')">Abrir carteira</button></div>`:''}
+  ${localStorage.getItem('delfesta_personal')?`<div class="list-row"><span class="who"><b>Código pessoal: ${esc(localStorage.getItem('delfesta_personal'))}</b>
+  <small>Para voltar se trocar de celular. Não compartilhe.</small></span></div>`:''}
+ </div>
  ${pushCardHtml()}
- <div class="card"><h2> Placar dos grupos</h2>${teamsScoreHtml()}</div>`;
+ <div class="card"><h2>Como funciona</h2>
+  <div class="list-row"><span class="who"><b>Agora</b><small>O que fazer neste momento: votação, quiz e missão secreta.</small></span></div>
+  <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou, ceia e bugiganga.</small></span></div>
+  <div class="list-row"><span class="who"><b>Delfins</b><small>Enviar e receber a moeda da festa, lojinha e leilão cego.</small></span></div>
+  <div class="list-row"><span class="who"><b>Karaokê</b><small>Fila de músicas e votação das performances.</small></span></div>
+ </div>`)
+ +tabbarHtml();
 }
 
 /* ---------- telão ---------- */

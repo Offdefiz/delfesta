@@ -425,7 +425,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('Placar dos grupos') && home.includes('Sortear grupos') && home.includes('Você foi sorteado') && home.includes('O que fazer agora') &&
       !home.includes('Quem sou eu') && !home.includes('Impostor') &&
       !home.includes('Emoji Filme') && !home.includes('Bingo da Família') &&
-      !home.includes('tabbar'));
+      home.includes('tabbar'));
     check('frontend detecta celular x computador/TV', home.includes('detectDevice') && home.includes('data-device') && home.includes('deviceBadge'));
     check('frontend tem QR de entrada na TV e momento único', home.includes('joinQr') && home.includes('momentHtml'));
     check('frontend tem entrada pela lista oficial agrupada por casa',
@@ -578,6 +578,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('conexão: banner, backoff e reconexão imediata',
       home.includes('connBanner') && home.includes('pollDelay=1000') && !home.includes('pollDelay=2500') &&
       home.includes("addEventListener('online'") && home.includes('visibilitychange'));
+    check('participante é app com barra inferior de 5 abas (Agora/Festa/Delfins/Karaokê/Eu)',
+      home.includes('class="tabbar"') && home.includes("id:'agora'") && home.includes("id:'festa'") &&
+      home.includes("id:'delfins'") && home.includes("id:'karaoke'") && home.includes("id:'eu'") &&
+      home.includes('function goTab') && home.includes('delfesta_tab') &&
+      home.includes('env(safe-area-inset-bottom)') && home.includes('role="tablist"'));
+    check('abas: badge de novidade, ícones SVG e saldo fora do topo fixo',
+      home.includes('function tabBadges') && home.includes('tab-badge') &&
+      home.includes('<svg viewBox="0 0 24 24"') && !home.includes('balanceChip') &&
+      home.includes('Seu saldo na moeda da festa'));
+    check('anfitrião tem navegação por seções e telão continua sem menu',
+      home.includes('host-nav') && home.includes('host-conduzir') && home.includes('host-delfins') &&
+      !home.slice(home.indexOf('function renderTelao'), home.indexOf('function detectDevice')).includes('tabbar'));
     check('contraste: pílulas e campos com cor de texto definida (sem branco sobre branco)',
       home.includes('body[data-device="tv"] .status-strip .pill') &&
       home.includes('input::placeholder') && home.includes('select option{color:var(--ink)'));
