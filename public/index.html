@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#17453a">
+<script>try{var _t=localStorage.getItem('delfesta-theme');var _d=_t==='dark'||(_t!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=_d?'dark':'light';document.documentElement.style.colorScheme=_d?'dark':'light';}catch(e){}</script>
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1026,6 +1027,126 @@
  .house-jump{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
  .house-jump button{min-height:52px;padding:8px 14px;border-radius:999px}
  .house-title{scroll-margin-top:170px}
+
+ /* ---------- modo escuro do participante (23/12/2026) ----------
+ Escolha na configuração (aba Eu e tela de espera): claro, escuro
+ ou seguir o aparelho; salva no aparelho (localStorage). Vale para
+ o app do participante inteiro e para o pré-lançamento/espera.
+ Telão já é escuro e não muda: tudo aqui exclui data-view=telao. */
+ .theme-picker{display:flex;gap:6px;margin:10px 0 4px}
+ .theme-picker button{flex:1;margin:0;min-height:54px;padding:10px 4px;font-size:16px}
+ .theme-picker button.on{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;
+  border-color:transparent;box-shadow:0 12px 28px rgba(201,42,48,.38),inset 0 1px 0 rgba(255,255,255,.35)}
+ html[data-theme="dark"] body:not([data-view="telao"]){
+  --ink:#f2f4fa; --muted:#c6cede; --pine:#b9c8f2; --pine2:#8fb8a8;
+  --terra:#ff8a80; --terra2:#ff9d94; --berry:#ff8fa3; --mustard:#f2b33d;
+  --paper:#121a2e; --paper2:#232f4d; --card:#1a2238;
+  --line:rgba(255,255,255,.16); --ok:#57c98a; --bad:#ff8a80;
+  --glass:rgba(26,34,56,.72); --glass-strong:rgba(32,42,68,.88);
+  --glass-border:rgba(255,255,255,.16);
+  --glass-shadow:0 24px 60px rgba(0,0,0,.45),0 4px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.10);
+  --shadow:0 10px 28px rgba(0,0,0,.45); --shadow-s:0 3px 10px rgba(0,0,0,.4);
+  background:
+   radial-gradient(900px 600px at 90% -10%,rgba(229,72,77,.22),transparent 60%),
+   radial-gradient(900px 700px at -10% 10%,rgba(43,63,110,.35),transparent 55%),
+   radial-gradient(1000px 800px at 50% 115%,rgba(242,179,61,.14),transparent 60%),
+   linear-gradient(165deg,#0b1020 0%,#101830 55%,#16213f 130%);
+  background-attachment:fixed; color:var(--ink);
+ }
+ html[data-theme="dark"] body:not([data-view="telao"]) header{background:var(--glass);border-color:var(--glass-border)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .brand,
+ html[data-theme="dark"] body:not([data-view="telao"]) .hero-brand .wordmark{color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .device-badge,
+ html[data-theme="dark"] body:not([data-view="telao"]) .home-btn{
+  background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .card{background:var(--glass);border-color:var(--glass-border)}
+ html[data-theme="dark"] body:not([data-view="telao"]) button.secondary{
+  background:rgba(255,255,255,.10);color:#f2f4fa;border-color:rgba(255,255,255,.20);
+  box-shadow:0 10px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+ html[data-theme="dark"] body:not([data-view="telao"]) input,
+ html[data-theme="dark"] body:not([data-view="telao"]) select,
+ html[data-theme="dark"] body:not([data-view="telao"]) textarea{
+  background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#f2f4fa;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 20px rgba(0,0,0,.30)}
+ html[data-theme="dark"] body:not([data-view="telao"]) input:focus,
+ html[data-theme="dark"] body:not([data-view="telao"]) select:focus,
+ html[data-theme="dark"] body:not([data-view="telao"]) textarea:focus{background:rgba(255,255,255,.14)}
+ html[data-theme="dark"] body:not([data-view="telao"]) input::placeholder,
+ html[data-theme="dark"] body:not([data-view="telao"]) textarea::placeholder{color:#aeb9d4;opacity:1}
+ html[data-theme="dark"] body:not([data-view="telao"]) select option{color:#171a21;background:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .pill{
+  background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.20);color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .team,
+ html[data-theme="dark"] body:not([data-view="telao"]) .option,
+ html[data-theme="dark"] body:not([data-view="telao"]) .os-choice button,
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-gate .steps li,
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-steps div,
+ html[data-theme="dark"] body:not([data-view="telao"]) .queue-row,
+ html[data-theme="dark"] body:not([data-view="telao"]) .shop-item,
+ html[data-theme="dark"] body:not([data-view="telao"]) .auction-item,
+ html[data-theme="dark"] body:not([data-view="telao"]) .karaoke-add-panel{
+  background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .os-choice button.on{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .option.sel{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .warn{background:rgba(242,179,61,.18);color:#ffe9bd;border-color:rgba(242,179,61,.5)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .err{background:rgba(229,72,77,.22);color:#ffd9d4;border-color:rgba(255,138,128,.55)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .okmsg{background:rgba(46,158,104,.25);color:#d7f5e3;border-color:rgba(87,201,138,.5)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-box{background:rgba(242,179,61,.14);border-color:rgba(242,179,61,.45)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-box b{color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .ios-demo{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .ios-demo .cap{color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .ios-open-safari{background:rgba(242,179,61,.16);color:#ffe9bd;border-color:rgba(242,179,61,.4)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .tabbar{
+  background:rgba(22,31,54,.78);border-color:rgba(255,255,255,.16);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .tabbar button{color:#c6cede}
+ html[data-theme="dark"] body:not([data-view="telao"]) .tabbar button.on{color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .pane-head p,
+ html[data-theme="dark"] body:not([data-view="telao"]) .list-row .who small,
+ html[data-theme="dark"] body:not([data-view="telao"]) .person-row .who small{color:#c6cede}
+ html[data-theme="dark"] body:not([data-view="telao"]) .host-nav{
+  background:rgba(22,31,54,.78);border-color:rgba(255,255,255,.16)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .host-nav button{color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .host-nav button:hover{background:rgba(255,255,255,.10)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .feed div,
+ html[data-theme="dark"] body:not([data-view="telao"]) .feed-row,
+ html[data-theme="dark"] body:not([data-view="telao"]) .entry-row,
+ html[data-theme="dark"] body:not([data-view="telao"]) .rank-row,
+ html[data-theme="dark"] body:not([data-view="telao"]) .list-row,
+ html[data-theme="dark"] body:not([data-view="telao"]) .person-row,
+ html[data-theme="dark"] body:not([data-view="telao"]) .contrib-row{border-bottom-color:rgba(255,255,255,.12)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .pos{color:#8fe3b6}
+ html[data-theme="dark"] body:not([data-view="telao"]) .neg{color:#ffb3ab}
+ html[data-theme="dark"] body:not([data-view="telao"]) .receipt{background:rgba(46,158,104,.22);color:#d7f5e3}
+ html[data-theme="dark"] body:not([data-view="telao"]) .stars button{
+  background:rgba(255,255,255,.10);color:#d8c9ae;border-color:rgba(255,255,255,.20)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .stars button.on{background:linear-gradient(180deg,#f0d48a,#d9a441);color:#4a3200}
+ html[data-theme="dark"] body:not([data-view="telao"]) .shop-desc{color:#c6cede}
+ html[data-theme="dark"] body:not([data-view="telao"]) .shop-link{color:#b9c8f2}
+ html[data-theme="dark"] body:not([data-view="telao"]) .price{color:#f2b33d}
+ html[data-theme="dark"] body:not([data-view="telao"]) .bid-row{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .bid-row.top{background:rgba(242,179,61,.20);border-color:#f2b33d;color:#ffe9bd}
+ html[data-theme="dark"] body:not([data-view="telao"]) .bid-row .when{color:#c6cede}
+ html[data-theme="dark"] body:not([data-view="telao"]) .confirm-card,
+ html[data-theme="dark"] body:not([data-view="telao"]) .welcome-card{background:#1a2238;color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .welcome-dish{background:rgba(46,158,104,.22);color:#d7f5e3}
+ html[data-theme="dark"] body:not([data-view="telao"]) .reward-line{background:rgba(242,179,61,.16);color:#ffe9bd}
+ html[data-theme="dark"] body:not([data-view="telao"]) details.mais{background:var(--glass);color:#f2f4fa;border-color:var(--glass-border)}
+ html[data-theme="dark"] body:not([data-view="telao"]) details.mais>summary{color:#f2f4fa}
+ html[data-theme="dark"] body:not([data-view="telao"]) .moment-banner{background:#24335f;color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .moment-banner button{background:#fff;color:#24335f}
+ html[data-theme="dark"] body:not([data-view="telao"]) .prelaunch .steps-line span{background:rgba(255,255,255,.10);color:#c6cede}
+ html[data-theme="dark"] body:not([data-view="telao"]) .prelaunch .steps-line span.on{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .prelaunch .steps-line span.done{background:rgba(46,158,104,.28);color:#b9f0d2}
+ html[data-theme="dark"] body:not([data-view="telao"]) .avatar-styles button{background:rgba(255,255,255,.08);color:#f2f4fa;border-color:rgba(255,255,255,.20)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .avatar-img,
+ html[data-theme="dark"] body:not([data-view="telao"]) .avatar-initials{border-color:rgba(255,255,255,.28)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .queue-row .pos-n{background:#2c3d73;color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-gate .steps li::before{background:#2c3d73;color:#fff}
+ html[data-theme="dark"] body:not([data-view="telao"]) .tour-dots i{background:rgba(255,255,255,.25)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .tour-dots i.on{background:#ff8a80}
+ html[data-theme="dark"] body:not([data-view="telao"]) .bar{background:rgba(255,255,255,.14)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .host-sub{border-top-color:rgba(255,255,255,.18)}
 </style>
 </head>
 <body>
@@ -1542,6 +1663,30 @@ const AVATAR_STYLES_UI=[['lorelei','Lorelei'],['notionists','Notionists'],
  ['openPeeps','Open Peeps'],['pixelArt','Pixel']];
 const AVATAR_BGS=['b6e3f4','ffd5dc','d1f4d9','ffe9b8','e3d7ff','ffc9a8','c9f0e8','f4c6c6'];
 let avDraft=null, avatarConfigOpen=false, contribEditOpen=false;
+/* Aparência: claro / escuro / seguir o aparelho, salva no aparelho.
+ Trocar de aparelho não quebra nada: sem escolha salva, segue o aparelho. */
+function themePref(){ try{ const v=localStorage.getItem('delfesta-theme');
+ return ['light','dark','auto'].includes(v)?v:'auto'; }catch(e){ return 'auto'; } }
+function applyTheme(){
+ const pref=themePref();
+ const dark=pref==='dark'||(pref==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ document.documentElement.style.colorScheme=dark?'dark':'light';
+ const m=document.querySelector('meta[name="theme-color"]');
+ if(m) m.setAttribute('content',dark?'#0b1020':'#17453a');
+ document.querySelectorAll('[data-theme-choice]').forEach(b=>{
+  const on=b.dataset.themeChoice===pref;
+  b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');
+ });
+}
+function setTheme(pref){ try{ localStorage.setItem('delfesta-theme',pref); }catch(e){} applyTheme(); }
+function themePickerHtml(){
+ const pref=themePref();
+ const opt=(v,label)=>`<button type="button" class="secondary${pref===v?' on':''}" data-theme-choice="${v}" aria-pressed="${pref===v}" onclick="setTheme('${v}')">${label}</button>`;
+ return `<div class="theme-picker" role="group" aria-label="Aparência do app">${opt('light','☀️ Claro')}${opt('dark','🌙 Escuro')}${opt('auto','📱 Aparelho')}</div>`;
+}
+if(window.matchMedia){ const mq=matchMedia('(prefers-color-scheme: dark)');
+ if(mq.addEventListener) mq.addEventListener('change',applyTheme); }
 function randomSeed(){ return Math.random().toString(36).slice(2,10); }
 function ensureAvDraft(){
  if(avDraft) return avDraft;
@@ -1733,6 +1878,9 @@ function renderPrelaunch(){
    <button class="secondary" style="width:100%" onclick="openAvatarConfig()">🎨 Trocar meu avatar ou foto</button>
    <button class="secondary" style="width:100%" onclick="contribEditOpen=true;preserveRender(renderParticipant)">${pre.contribution?'Editar minha contribuição':'🎁 Contribuir com os presentes'}</button>
   </div>
+  <div class="card"><h2>Configuração</h2>
+   <p class="muted">Aparência do app neste aparelho: claro, escuro ou seguir o aparelho.</p>
+   ${themePickerHtml()}</div>
   ${contributionsHtml()}
   <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>
   ${installInviteHtml()}
@@ -3289,6 +3437,8 @@ function renderParticipant(){
   <button class="secondary" onclick="goTab('delfins')">Abrir carteira</button></div>`:''}
   <div class="list-row">${avatarHtml(S.me.id,S.me.name,56)}<span class="who"><b>Meu avatar</b><small>Aparece do lado do seu nome em tudo na festa.</small></span>
   <button class="secondary" onclick="openAvatarConfig()">Trocar</button></div>
+  <div class="list-row"><span class="who"><b>Aparência</b><small>Claro, escuro ou seguir o aparelho. Fica salvo neste aparelho.</small></span></div>
+  ${themePickerHtml()}
   <div class="list-row"><span class="who"><b>Tour do Delfesta</b><small>${S.me.onboarding&&S.me.onboarding.tourDone?'Já visto — rever não dá delfins de novo.':'Veja até o fim e ganhe 10 delfins.'}</small></span>
   <button class="secondary" onclick="startTour(true)">Ver tour</button></div>
  </div>
@@ -3533,7 +3683,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-pre-lancamento';
+const APP_VERSION='2026-12-23-pre-lancamento-tema';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
