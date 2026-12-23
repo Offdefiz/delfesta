@@ -1181,7 +1181,7 @@ function validFamilyPhoto(photo) {
 // Semente única das fotos enviadas pelo Daniel em 23/12/2026: o token
 // em si não mora no código (só o hash); depois da carga o endpoint
 // morre para sempre. Gestão depois é só pelo painel do anfitrião.
-const FAMILY_SEED_HASH = 'c78a34deb2f822b9c7e3e3b9cab723f4d2c8f15e0285cececc25b6114ea38924';
+const FAMILY_SEED_HASH = '46433516f22eddb9ef51c5e0ac79ba5e6ea494b3672a809fe803d1505b06d533';
 function validAvatarPhoto(photo) {
   return typeof photo === 'string' && photo.length <= AVATAR_PHOTO_MAX &&
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
