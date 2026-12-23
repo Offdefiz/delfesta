@@ -597,6 +597,42 @@
  body[data-device="tv"] .host-nav button{color:#f2f4fa}
  [id^="host-"]{scroll-margin-top:150px}
  @media (prefers-reduced-motion:reduce){.tab-pane.on,.tab-badge{animation:none}}
+
+ /* ---------- telão festivo + dashboard (23/12/2026) ---------- */
+ .telao-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:2px 0 14px}
+ .telao-top h1{flex:1;min-width:220px;text-align:left;margin:0}
+ .telao-actions{display:flex;gap:10px;flex:none}
+ .telao-actions button{min-height:60px;padding:14px 26px;font-size:20px;margin:0}
+ .score-duel{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:stretch}
+ .score-side{border-radius:24px;padding:22px 26px;background:rgba(255,255,255,.08);
+ border:1px solid rgba(255,255,255,.18)}
+ .score-side .who{font-size:clamp(20px,2.6vw,32px);font-weight:800}
+ .score-side .pts{font-size:clamp(64px,9vw,124px);font-weight:900;letter-spacing:-.04em;line-height:1}
+ .score-side .members{color:#dbe2f2;font-size:clamp(15px,1.8vw,21px);font-weight:600;margin-top:6px}
+ .score-side.vermelho{box-shadow:inset 0 0 0 2px rgba(229,72,77,.55)}
+ .score-side.verde{box-shadow:inset 0 0 0 2px rgba(46,158,104,.55)}
+ .score-vs{align-self:center;font-size:clamp(22px,3vw,38px);font-weight:900;color:var(--mustard)}
+ .duel-bar{display:flex;height:26px;border-radius:999px;overflow:hidden;margin-top:18px;
+ background:rgba(255,255,255,.12)}
+ .duel-bar i{display:block;height:100%;transition:width .8s var(--ease)}
+ .duel-bar .bv{background:linear-gradient(90deg,#c92a30,#ef6468)}
+ .duel-bar .bg{background:linear-gradient(90deg,#2e9e68,#57c98a)}
+ .telao-strip{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+ .telao-chip{flex:1;min-width:180px;border-radius:20px;padding:16px 20px;
+ background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
+ .telao-chip b{display:block;font-size:clamp(26px,3.4vw,42px);font-weight:900;letter-spacing:-.03em}
+ .telao-chip span{color:#dbe2f2;font-weight:650;font-size:clamp(14px,1.7vw,19px)}
+ .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
+ .dash-grid .card{margin:0}
+ .stat-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .stat-tile{border-radius:20px;padding:16px 18px;background:rgba(255,255,255,.08);
+ border:1px solid rgba(255,255,255,.16)}
+ .stat-tile b{display:block;font-size:clamp(30px,3.6vw,46px);font-weight:900;letter-spacing:-.03em;line-height:1.05}
+ .stat-tile span{color:#dbe2f2;font-weight:650;font-size:16px}
+ .dash-note{color:#dbe2f2;font-weight:600;font-size:18px}
+ body[data-device="phone"] .score-duel{grid-template-columns:1fr}
+ body[data-device="phone"] .score-vs{display:none}
+ @media (prefers-reduced-motion:reduce){.duel-bar i{transition:none}}
 </style>
 </head>
 <body>
@@ -1787,6 +1823,96 @@ function renderParticipant(){
 }
 
 /* ---------- telão ---------- */
+/* Telão principal x dashboard de estatísticas (23/12/2026, pedido do
+Daniel). A escolha mora aqui e o polling de 1s nunca troca sozinho.
+Exceção: karaokê tocando/votando ou momento aberto têm prioridade
+visual — o telão mostra o principal e, quando acaba, volta para a
+dashboard se era lá que estava. O iframe do YouTube segue preservado
+pelo ytKey, como antes. */
+let telaoView='main';
+function setTelaoView(v){ telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); }
+function telaoPriority(){
+ const k=karaokeState();
+ if(k.current&&(k.current.status==='playing'||k.current.status==='voting')) return true;
+ const m=S&&S.moment;
+ if(m&&m.kind==='quiz'&&(S.rounds||[]).some(r=>r.id===m.id&&r.status==='open')) return true;
+ if(m&&m.kind==='poll'&&(S.polls||[]).some(p=>p.id===m.id&&p.status==='open')) return true;
+ return false;
+}
+function scoreDuelHtml(){
+ const t=S.teams||{points:{vermelho:0,verde:0},members:{vermelho:[],verde:[]}};
+ if(!t.drawnAt) return `<div class="card"><h2>Placar dos grupos</h2>
+ <p class="moment-big">Grupos ainda não sorteados. O anfitrião sorteia quando a festa começar.</p></div>`;
+ const pv=t.points.vermelho||0, pg=t.points.verde||0, total=pv+pg;
+ const pctV=total?Math.round(pv/total*100):50, pctG=100-pctV;
+ const side=(key,label,pts)=>`<div class="score-side ${key}">
+ <div class="who">${label}</div><div class="pts">${pts}</div>
+ <div class="members">${(t.members[key]||[]).length} pessoa(s)${(t.members[key]||[]).length?': '+esc((t.members[key]||[]).join(', ')):''}</div></div>`;
+ return `<div class="card"><h2>Placar ao vivo</h2>
+ <div class="score-duel">${side('vermelho','Grupo Vermelho',pv)}<div class="score-vs">×</div>${side('verde','Grupo Verde',pg)}</div>
+ <div class="duel-bar" role="progressbar" aria-label="Vermelho ${pv} pontos, Verde ${pg} pontos">
+ <i class="bv" style="width:${pctV}%"></i><i class="bg" style="width:${pctG}%"></i></div>
+ <p class="dash-note" style="text-align:center;margin:10px 0 0">${pv===pg?'Empatado — quem desempatar leva a noite.':(pv>pg?'Vermelho na frente por '+(pv-pg)+' ponto(s).':'Verde na frente por '+(pg-pv)+' ponto(s).')}</p></div>`;
+}
+function telaoStripHtml(){
+ const st=S.stats||{};
+ const k=karaokeState();
+ const next=k.queue&&k.queue[0];
+ const chips=[
+ `<div class="telao-chip"><b>${st.present??0}/${st.expected??0}</b><span>já chegaram</span></div>`,
+ ecoOn()?`<div class="telao-chip"><b>${(st.delfins||{}).circulation??0}</b><span>delfins em circulação</span></div>`:'',
+ `<div class="telao-chip"><b>${next?esc(next.title):'—'}</b><span>${next?'próxima no karaokê · '+esc(next.personName):'nenhuma música na fila'}</span></div>`,
+ `<div class="telao-chip"><b>${(st.karaoke||{}).sung??0}</b><span>música(s) já cantada(s)</span></div>`,
+ ].filter(Boolean).join('');
+ return `<div class="telao-strip">${chips}</div>`;
+}
+function statTiles(tiles){
+ return `<div class="stat-tiles">${tiles.map(([v,l])=>
+ `<div class="stat-tile"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+}
+function telaoDashboardHtml(){
+ const st=S.stats||{};
+ const houses=S.houses||[];
+ const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
+ const d=st.delfins||{}, kar=st.karaoke||{}, mis=st.missions||{};
+ const best=(kar.best||[]).length?`<h3>Melhores performances</h3>${kar.best.map((h,i)=>
+ `<div class="rank-row"><span><b>${i+1}º</b> ${esc(h.personName)} — ${esc(h.title)}</span><b>${fmtAvg(h.avg)}★</b></div>`).join('')}`:'';
+ const auction=st.auction?`<p class="dash-note">Leilão cego de "${esc(st.auction.item)}": ${st.auction.status==='closed'
+ ?(st.auction.result?esc(st.auction.result.winnerName)+' levou por '+st.auction.result.paid+' delfins':'fechou sem vencedor')
+ :st.auction.bidCount+' lance(s) secreto(s) até agora'}.</p>`:'<p class="dash-note">Nenhum leilão aberto agora.</p>';
+ return `<div class="dash-grid">
+ <div class="card"><h2>Quem chegou</h2>
+ ${statTiles([[`${st.present??0}/${st.expected??0}`,'presentes na festa'],
+ [houses.filter(h=>h.present>=h.total&&h.total).length+' de '+houses.length,'casas completas']])}
+ ${houses.map(h=>`<div class="house-bar"><span class="hn">Casa ${h.house}</span>
+ <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
+ <span class="hc">${h.present}/${h.total}</span></div>`).join('')}</div>
+ <div class="card"><h2>Grupos</h2>
+ ${statTiles([[tp.vermelho||0,'pontos do Vermelho'],[tp.verde||0,'pontos do Verde'],
+ [((S.teams||{}).members||{}).vermelho?.length??0,'pessoas no Vermelho'],
+ [((S.teams||{}).members||{}).verde?.length??0,'pessoas no Verde']])}
+ <p class="dash-note">${S.teams&&S.teams.drawnAt?'Grupos sorteados e jogando a noite toda.':'Grupos ainda não sorteados.'}</p></div>
+ <div class="card"><h2>Delfins</h2>
+ ${ecoOn()?statTiles([[d.circulation??0,'em circulação'],[d.earned??0,'ganhos nos jogos'],
+ [d.spent??0,'gastos (loja, leilão, fila)'],[d.transfers??0,'Pix da festa · '+(d.transferVolume??0)+' delfins']])
+ :'<p class="dash-note">Economia desligada pelo anfitrião agora.</p>'}
+ ${rankingHtml()||'<p class="dash-note">Ranking dos mais ricos: o anfitrião liga quando quiser mostrar.</p>'}</div>
+ <div class="card"><h2>Karaokê</h2>
+ ${statTiles([[kar.queued??0,'na fila'],[kar.sung??0,'já cantadas'],
+ [kar.sung?fmtAvg(kar.avg)+'★':'—','nota média'],[kar.votes??0,'votos nas performances']])}
+ ${best}</div>
+ <div class="card"><h2>Jogos</h2>
+ ${statTiles([[(st.quiz||{}).rounds??0,'rodadas de quiz'],[(st.quiz||{}).answers??0,'respostas no quiz'],
+ [(st.polls||{}).count??0,'votações abertas'],[(st.polls||{}).votes??0,'votos no quem é mais provável'],
+ [`${mis.done??0}/${mis.total??0}`,'missões cumpridas'],
+ [(st.bugiganga||{}).opened??0+' de '+((st.bugiganga||{}).gifts??0),'bugigangas abertas · '+((st.bugiganga||{}).steals??0)+' roubo(s)']])}
+ ${mis.waveActive?'<p class="dash-note">Missão secreta rolando agora… quem será?</p>':''}</div>
+ <div class="card"><h2>Loja, leilão e ceia</h2>
+ ${statTiles([[(st.shop||{}).items??0,'itens na lojinha'],
+ [`${(st.dishes||{}).arrived??0}/${(st.dishes||{}).total??0}`,'pratos da ceia que já chegaram']])}
+ ${auction}</div>
+ </div>`;
+}
 function renderTelao(){
  const kcur=karaokeState().current;
  const newYtKey=(kcur&&kcur.status==='playing'&&kcur.videoId&&karaokeUnlocked)?kcur.videoId:'';
@@ -1805,32 +1931,47 @@ function renderTelao(){
  :S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'?'Karaokê — votem no celular'
  :presentTotal===0?'Esperando a família chegar — entrem pelo celular'
  :S.missionWave&&S.missionWave.active?' Missão secreta rolando… quem será?':' Placar ao vivo';
- $('telao').innerHTML=`
- <div style="text-align:center"><span class="tv-state">${tvState}</span></div>
- <h1> ${esc(S.party?S.party.name:'Delfesta')}</h1>
+ const priority=telaoPriority();
+ const effectiveView=priority?'main':telaoView;
+ const topBar=`<div class="telao-top">
+ <div><span class="tv-state">${tvState}</span><h1>${esc(S.party?S.party.name:'Delfesta')}</h1></div>
+ <div class="telao-actions">
+ ${effectiveView==='dashboard'
+ ?'<button type="button" onclick="setTelaoView(\'main\')" autofocus>← Voltar ao telão</button>'
+ :'<button type="button" onclick="setTelaoView(\'dashboard\')">Dashboard</button>'}
+ <button type="button" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
+ </div></div>
+ ${priority&&telaoView==='dashboard'?'<p class="dash-note" style="text-align:center">Momento ao vivo em destaque — a dashboard volta sozinha quando ele acabar.</p>':''}`;
+ $('telao').innerHTML=topBar+(effectiveView==='dashboard'
+ ?`<h2 style="font-size:clamp(30px,4vw,48px);margin:4px 0 16px">A festa em números</h2>${telaoDashboardHtml()}`
+ :`
  ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy"></div>
  <div class="name">${winner.label}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
  ${telaoKaraokeHtml()}
+ ${scoreDuelHtml()}
+ ${telaoStripHtml()}
  <div class="telao-grid">
  <div>
- <div class="card"><h2> 🔴 Vermelho × Verde 🟢</h2>${teamsScoreHtml(true)}</div>
  ${momentHtml(false)}
  ${telaoAuctionHtml()}
  ${missionRevealHtml()}
+ ${rankingHtml()}
+ ${S.showCeiaTelao?`<div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('telao')}</div>`:''}
+ <div class="card"><h2>Acontecendo</h2><div class="feed">${(S.feed||[]).slice(0,6).map(f=>`<div>${esc(f.text)}</div>`).join('')||'<div class="muted">Nada ainda.</div>'}</div></div>
  </div>
  <div>
- <div class="card join-qr tv-only"><h2>Entre pelo celular </h2>
+ <div class="card join-qr tv-only"><h2>Entre pelo celular</h2>
  <img src="${qrUrl()}" alt="QR code para abrir o Delfesta no celular">
  <div class="join-url">${esc(location.host)}</div>
  <p class="muted">Aponte a câmera, abra o link, peça o código da festa ao anfitrião e toque no seu nome.</p></div>
- <div class="card"><h2> Quem já chegou</h2><p class="muted" style="font-size:20px">${presentTotal} na festa · código da festa com o anfitrião</p></div>
- ${rankingHtml()}
- ${S.showCeiaTelao?`<div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('telao')}</div>`:''}
- <div class="card"><h2> Acontecendo</h2>${feedHtml()}</div>
+ <div class="card"><h2>Quem já chegou</h2>
+ <p class="moment-big"><b>${presentTotal}</b> na festa</p>
+ ${(S.houses||[]).map(h=>`<div class="house-bar"><span class="hn">Casa ${h.house}</span>
+ <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
+ <span class="hc">${h.present}/${h.total}</span></div>`).join('')}</div>
  </div>
- </div>
- <p class="muted" style="text-align:center">Delfesta · placar ao vivo
- <button class="secondary tv-only" onclick="toggleFullscreen()"> Tela cheia (F)</button></p>`;
+ </div>`)
+ +'<p class="muted" style="text-align:center">Delfesta · placar ao vivo · tecla D abre a dashboard, Esc volta</p>';
  /* Iframe do YouTube: só nasce/troca quando o vídeo muda. Se é o mesmo
  vídeo, o nó antigo volta pro lugar — o polling não reinicia a música. */
  if(newYtKey){
@@ -1898,10 +2039,13 @@ let resizeTimer=null;
 window.addEventListener('resize',()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(applyDevice,180); });
 window.addEventListener('orientationchange',()=>setTimeout(applyDevice,180));
 
-/* Teclado/controle na TV: 1/2/3 na entrada, F = tela cheia no telão */
+/* Teclado/controle na TV: F = tela cheia, D = dashboard, Esc = voltar */
 document.addEventListener('keydown',e=>{
  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||'')) return;
- if(view==='telao'&&(e.key==='f'||e.key==='F')) toggleFullscreen();
+ if(view!=='telao') return;
+ if(e.key==='f'||e.key==='F') toggleFullscreen();
+ else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
+ else if(e.key==='Escape'||e.key==='Backspace') setTelaoView('main');
 });
 function toggleFullscreen(){
  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});

@@ -550,6 +550,78 @@ function closeKaraokeVoting() {
   return result;
 }
 
+// Estatísticas agregadas para a dashboard do telão (23/12/2026).
+// Só números da festa inteira: nenhum saldo individual (ranking segue
+// dependendo do anfitrião ligar), nenhum lance de leilão, nenhuma
+// missão secreta. Ganhos/gastos vêm dos extratos guardados (teto de
+// 50 lançamentos por carteira) — é o histórico que o estado tem.
+function partyStats() {
+  ensureEconomyShapes();
+  const s = state;
+  let earned = 0, spent = 0, transfers = 0, transferVolume = 0;
+  for (const p of s.people) {
+    const w = s.wallets[p.id];
+    if (!w) continue;
+    for (const e of w.entries || []) {
+      const reason = String(e.reason || '');
+      const delta = Math.trunc(Number(e.delta) || 0);
+      if (/^Pix da festa para /.test(reason) && delta < 0) { transfers += 1; transferVolume += -delta; }
+      else if (/^Pix da festa de /.test(reason)) { /* entrada de transferência: não é ganho novo */ }
+      else if (reason === 'Saldo inicial da festa') { /* ponto de partida, não é ganho */ }
+      else if (delta > 0) earned += delta;
+      else if (delta < 0) spent += -delta;
+    }
+  }
+  const sung = (s.karaoke.history || []).filter((h) => h.result);
+  const sungVotes = sung.reduce((a, h) => a + (Number(h.result.votes) || 0), 0);
+  const sungAvg = sung.length
+    ? Math.round((sung.reduce((a, h) => a + (Number(h.result.avg) || 0), 0) / sung.length) * 10) / 10 : 0;
+  const waveResults = s.missionWave && s.missionWave.revealedAt
+    ? Object.values(s.missionWave.assignments || {}).filter((a) => a.role === 'missao') : [];
+  return {
+    present: s.people.filter((p) => p.present).length,
+    expected: housesView().reduce((a, h) => a + h.total, 0),
+    delfins: {
+      circulation: s.people.reduce((a, p) => a + effectiveBalance(p.id), 0),
+      earned, spent, transfers, transferVolume,
+    },
+    quiz: {
+      rounds: s.rounds.length,
+      answers: s.rounds.reduce((a, r) => a + Object.keys(r.answers || {}).length, 0),
+    },
+    polls: {
+      count: s.polls.length,
+      votes: s.polls.reduce((a, p) => a + Object.keys(p.votes || {}).length, 0),
+    },
+    missions: {
+      total: s.missions.length + waveResults.length,
+      done: s.missions.filter((m) => m.done).length + waveResults.filter((a) => a.done).length,
+      waveActive: !!(s.missionWave && !s.missionWave.revealedAt),
+    },
+    karaoke: {
+      queued: s.karaoke.queue.length,
+      sung: sung.length, avg: sungAvg, votes: sungVotes,
+      best: sung.length ? sung.slice().sort((a, b) => (b.result.avg || 0) - (a.result.avg || 0))
+        .slice(0, 3).map((h) => ({ personName: h.personName, title: h.title, avg: h.result.avg, votes: h.result.votes })) : [],
+    },
+    shop: { items: s.shop.items.filter((i) => i.active).length },
+    auction: s.auction ? {
+      item: s.auction.item, status: s.auction.status,
+      bidCount: Object.keys(s.auction.bids || {}).length,
+      result: s.auction.status === 'closed' ? (s.auction.result || null) : null,
+    } : null,
+    dishes: {
+      total: (s.dishes || []).length,
+      arrived: (s.dishes || []).filter((d) => d.arrived).length,
+    },
+    bugiganga: {
+      gifts: s.bugiganga.gifts.length,
+      opened: s.bugiganga.gifts.filter((g) => g.opened).length,
+      steals: s.bugiganga.gifts.reduce((a, g) => a + (Number(g.steals) || 0), 0),
+    },
+  };
+}
+
 // ---------- visibilidade por papel ----------
 function publicState(role, personId) {
   const s = state;
@@ -575,6 +647,7 @@ function publicState(role, personId) {
     },
     dishes: s.dishes || [],
     showCeiaTelao: !!s.showCeiaTelao,
+    stats: partyStats(),
     missionWave: s.missionWave ? {
       active: !s.missionWave.revealedAt, revealedAt: s.missionWave.revealedAt || null,
       results: s.missionWave.revealedAt ? Object.entries(s.missionWave.assignments)

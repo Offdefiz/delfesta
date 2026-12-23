@@ -627,6 +627,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('telão com estados distintos e histórico do anfitrião',
       home.includes('tv-state') && home.includes('Resultado do quiz') &&
       home.includes('Histórico de pontos') && home.includes('status-strip'));
+    check('telão festivo: duelo com barras, faixa de números e botão Dashboard',
+      home.includes('function scoreDuelHtml') && home.includes('duel-bar') &&
+      home.includes('function telaoStripHtml') &&
+      home.includes("setTelaoView('dashboard')") && home.includes('>Dashboard</button>') &&
+      home.includes('Voltar ao telão'));
+    check('dashboard do telão: estatísticas reais e prioridade do momento ao vivo',
+      home.includes('function telaoDashboardHtml') && home.includes('A festa em números') &&
+      home.includes('function telaoPriority') &&
+      home.includes("const effectiveView=priority?'main':telaoView") &&
+      home.includes("e.key==='d'||e.key==='D'") && home.includes("e.key==='Escape'"));
     // documentação sem resíduo do produto antigo
     const docsText = ['README.md', 'docs/arquitetura.md', 'docs/modelo-de-dados.md', 'docs/roteiro-natal-2026.md']
       .map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
@@ -910,6 +920,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('economia religada: voto paga +5 (não tinha marcado como pago)',
       r.data.earned === 5 && (await balOf(rafa)) === 110);
     await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
+
+    // dashboard do telão: estatísticas agregadas, sem saldo individual
+    const statsState = (await req('GET', '/api/state')).data;
+    check('dashboard: stats agregadas no estado público (sem carteira alheia)',
+      statsState.stats && statsState.stats.expected === 24 &&
+      statsState.stats.present >= 3 &&
+      statsState.stats.delfins.circulation > 0 &&
+      statsState.stats.delfins.transfers >= 1 &&
+      statsState.stats.karaoke.sung >= 1 &&
+      statsState.stats.dishes.total === 13 &&
+      statsState.wallets === undefined,
+      JSON.stringify(statsState.stats));
 
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
