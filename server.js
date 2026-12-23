@@ -31,6 +31,14 @@ function emptyState() {
     polls: [], // Quem é mais provável? { id, question, options:[{id,label,personId,house}], status, votes }
     rounds: [], // só quiz
     bugiganga: { gifts: [], order: { adultos: [], criancas: [] }, turn: { adultos: 0, criancas: 0 }, started: false },
+    // Economia Delfins (moeda só da festa): saldo inicial 100 para todos,
+    // ganhos automáticos com teto, gastos queimam moeda. Não compra ponto
+    // de grupo — carteira individual e placar coletivo são trilhas separadas.
+    economy: { enabled: true, showRanking: false },
+    wallets: {}, // personId -> { balance, entries:[{id,at,delta,reason,otherId?,otherName?}] } (recentes primeiro, teto 50)
+    shop: { items: [] }, // lojinha: { id, name, price, stock:null|int, active }
+    auction: null, // leilão cego: { id,item,minPrice,status,bids:{personId:{amount,at,seq}},result? }
+    karaoke: { queue: [], current: null, history: [], skipUsed: {} },
     feed: [], // eventos públicos para o telão
     // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
     // (só a contagem, e só para o anfitrião). Persiste junto do estado
@@ -121,6 +129,22 @@ function normalizeState() {
   }
   if (!state.housePoints || typeof state.housePoints !== 'object') state.housePoints = {};
   if (!state.processedOps || typeof state.processedOps !== 'object') state.processedOps = {};
+  // Economia Delfins + karaokê: estado antigo (sem esses campos) entra
+  // com os padrões; quem já estava na festa ganha os 100 ao criar a
+  // carteira (join/operação), sem migração destrutiva.
+  ensureEconomyShapes();
+  for (const w of Object.values(state.wallets)) {
+    w.balance = Math.max(0, Math.trunc(Number(w.balance) || 0));
+    w.entries = (Array.isArray(w.entries) ? w.entries : []).slice(0, 50);
+  }
+  state.shop.items = state.shop.items.filter((i) => i && i.id && i.name).map((i) => ({
+    id: i.id, name: String(i.name).slice(0, 80),
+    price: Math.max(0, Math.trunc(Number(i.price) || 0)),
+    stock: i.stock === null || i.stock === undefined ? null : Math.max(0, Math.trunc(Number(i.stock) || 0)),
+    active: i.active !== false,
+  }));
+  if (state.auction && (!state.auction.item || !['open', 'closed'].includes(state.auction.status))) state.auction = null;
+  if (state.auction && (!state.auction.bids || typeof state.auction.bids !== 'object')) state.auction.bids = {};
   state.stateVersion = Number(state.stateVersion) || 0;
   // Rodada/missão já encerrada em estado antigo já pontuou: nunca de novo.
   for (const r of state.rounds) if (r.status === 'closed' && r.scored === undefined) r.scored = true;
@@ -404,6 +428,127 @@ function closeOpenMoment(exceptKind, exceptId) {
   for (const x of state.polls) if (x.status === 'open' && !(exceptKind === 'poll' && exceptId === x.id)) x.status = 'closed';
 }
 
+// ---------- economia Delfins + karaokê ----------
+// Catálogo curado de clássicos de festa brasileira: só título/artista,
+// videoId null (sem inventar vídeo). O pedido entra na fila assim e o
+// anfitrião cola o link na hora de tocar (karaokeNext com url/videoId),
+// ou o participante cola o link direto no pedido.
+const KARAOKE_CATALOG = [
+  ['Evidências', 'Chitãozinho & Xororó', 'sertanejo'],
+  ['Pense em Mim', 'Leandro & Leonardo', 'sertanejo'],
+  ['É o Amor', 'Zezé Di Camargo & Luciano', 'sertanejo'],
+  ['Boate Azul', 'Bruno & Marrone', 'sertanejo'],
+  ['Infiel', 'Marília Mendonça', 'sertanejo'],
+  ['Dormi na Praça', 'Bruno & Marrone', 'sertanejo'],
+  ['Cheia de Manias', 'Raça Negra', 'pagode'],
+  ['Deixa Acontecer', 'Grupo Revelação', 'pagode'],
+  ['Deixa a Vida Me Levar', 'Zeca Pagodinho', 'samba'],
+  ['Telegrama', 'Exaltasamba', 'pagode'],
+  ['Tempo Perdido', 'Legião Urbana', 'rock'],
+  ['Eduardo e Mônica', 'Legião Urbana', 'rock'],
+  ['Anna Júlia', 'Los Hermanos', 'rock'],
+  ['Pintura Íntima', 'Kid Abelha', 'pop'],
+  ['Malandragem', 'Cássia Eller', 'mpb'],
+  ['País Tropical', 'Jorge Ben Jor', 'mpb'],
+  ['Não Quero Dinheiro', 'Tim Maia', 'soul'],
+  ['Olhos Coloridos', 'Sandra de Sá', 'soul'],
+  ['Garçom', 'Reginaldo Rossi', 'brega'],
+  ['Fogo e Paixão', 'Wando', 'brega'],
+].map(([title, artist, genre]) => ({
+  title, artist, genre, videoId: null, searchQuery: `${title} ${artist} karaoke`,
+}));
+const START_BALANCE = 100;
+const SKIP_QUEUE_PRICE = 40;
+function ensureEconomyShapes() {
+  if (!state.economy || typeof state.economy !== 'object') state.economy = { enabled: true, showRanking: false };
+  state.economy.enabled = state.economy.enabled !== false;
+  state.economy.showRanking = !!state.economy.showRanking;
+  if (!state.wallets || typeof state.wallets !== 'object') state.wallets = {};
+  if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [] };
+  if (!Array.isArray(state.shop.items)) state.shop.items = [];
+  if (state.auction !== null && typeof state.auction !== 'object') state.auction = null;
+  if (!state.karaoke || typeof state.karaoke !== 'object') state.karaoke = { queue: [], current: null, history: [], skipUsed: {} };
+  if (!Array.isArray(state.karaoke.queue)) state.karaoke.queue = [];
+  if (!Array.isArray(state.karaoke.history)) state.karaoke.history = [];
+  if (!state.karaoke.skipUsed || typeof state.karaoke.skipUsed !== 'object') state.karaoke.skipUsed = {};
+  if (state.karaoke.current !== null && typeof state.karaoke.current !== 'object') state.karaoke.current = null;
+}
+const economyOn = () => { ensureEconomyShapes(); return state.economy.enabled; };
+// Carteira nasce com 100 delfins (adulto e criança igual), uma vez só:
+// no join e lazily em qualquer operação de quem entrou antes da economia.
+function ensureWallet(personOrId) {
+  ensureEconomyShapes();
+  const person = typeof personOrId === 'string' ? personById(personOrId) : personOrId;
+  if (!person) return null;
+  if (!state.wallets[person.id]) {
+    state.wallets[person.id] = {
+      balance: START_BALANCE,
+      entries: [{ id: id(), at: Date.now(), delta: START_BALANCE, reason: 'Saldo inicial da festa' }],
+    };
+  }
+  return state.wallets[person.id];
+}
+// Saldo efetivo sem criar carteira (ranking/resumo do anfitrião não
+// criam carteira de quem ainda não entrou de verdade, ex.: Dom).
+function effectiveBalance(personId) {
+  ensureEconomyShapes();
+  const w = state.wallets[personId];
+  return w ? Math.max(0, Math.trunc(Number(w.balance) || 0)) : START_BALANCE;
+}
+function pushEntry(wallet, delta, reason, other) {
+  wallet.entries.unshift({
+    id: id(), at: Date.now(), delta, reason,
+    ...(other ? { otherId: other.id, otherName: other.name } : {}),
+  });
+  wallet.entries = wallet.entries.slice(0, 50);
+}
+function credit(personId, amount, reason, other) {
+  amount = Math.trunc(Number(amount) || 0);
+  const wallet = ensureWallet(personId);
+  if (!wallet || amount <= 0) return wallet;
+  wallet.balance += amount;
+  pushEntry(wallet, amount, reason, other);
+  return wallet;
+}
+// Nunca saldo negativo: sem saldo, retorna false e nada muda.
+function debit(personId, amount, reason, other) {
+  amount = Math.trunc(Number(amount) || 0);
+  const wallet = ensureWallet(personId);
+  if (!wallet || amount <= 0 || wallet.balance < amount) return false;
+  wallet.balance -= amount;
+  pushEntry(wallet, -amount, reason, other);
+  return wallet;
+}
+const isIntIn = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
+// Extrai o videoId de link do YouTube (watch, youtu.be, shorts, embed,
+// live) ou aceita o próprio id. Qualquer outra coisa: null.
+function extractVideoId(input) {
+  const s = String(input || '').trim();
+  if (!s) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:youtube\.com\/(?:watch\?[^#]*\bv=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/);
+  return m ? m[1] : null;
+}
+// Fecha a votação do karaokê: média, cantor ganha média×10 (teto 50)
+// se a economia estiver ligada, performance vai pro histórico.
+function closeKaraokeVoting() {
+  ensureEconomyShapes();
+  const cur = state.karaoke.current;
+  if (!cur || cur.status !== 'voting') return null;
+  const stars = Object.values(cur.votes || {});
+  const avg = stars.length ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : 0;
+  const singerEarned = economyOn() && stars.length ? Math.min(50, Math.round(avg * 10)) : 0;
+  if (singerEarned > 0) credit(cur.personId, singerEarned, `Karaokê: cantou "${cur.title}"`);
+  const result = { avg, votes: stars.length, singerEarned };
+  state.karaoke.history.unshift({ ...cur, status: 'done', result, finishedAt: Date.now() });
+  state.karaoke.history = state.karaoke.history.slice(0, 20);
+  state.karaoke.current = null;
+  feed(stars.length
+    ? `🎤 ${cur.personName} tirou ${String(avg).replace('.', ',')}★ no karaokê (${stars.length} voto${stars.length === 1 ? '' : 's'})!`
+    : `🎤 ${cur.personName} cantou "${cur.title}" no karaokê!`);
+  return result;
+}
+
 // ---------- visibilidade por papel ----------
 function publicState(role, personId) {
   const s = state;
@@ -465,11 +610,60 @@ function publicState(role, personId) {
       })),
       order: s.bugiganga.order, turn: s.bugiganga.turn,
     },
+    // Economia Delfins: saldo individual só aparece em me.wallet (o meu)
+    // e no resumo do anfitrião. Telão/participante só veem o ranking
+    // top 3 se o anfitrião ligar — nunca o saldo de todo mundo.
+    economy: (() => {
+      ensureEconomyShapes();
+      return {
+        enabled: s.economy.enabled, showRanking: s.economy.showRanking,
+        ranking: s.economy.showRanking
+          ? s.people.map((x) => ({ name: x.name, balance: effectiveBalance(x.id) }))
+            .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)).slice(0, 3)
+          : [],
+      };
+    })(),
+    shop: {
+      items: (role === 'host' ? s.shop.items : s.shop.items.filter((i) => i.active))
+        .map((i) => ({ id: i.id, name: i.name, price: i.price, stock: i.stock, active: i.active })),
+    },
+    // Leilão cego: durante o aberto NUNCA saem lances alheios nem
+    // valores — só a contagem e o meu lance. Resultado só ao fechar.
+    auction: s.auction ? {
+      id: s.auction.id, item: s.auction.item, minPrice: s.auction.minPrice,
+      status: s.auction.status,
+      bidCount: Object.keys(s.auction.bids || {}).length,
+      myBid: me && s.auction.bids?.[me.id] ? s.auction.bids[me.id].amount : null,
+      result: s.auction.status === 'closed' ? (s.auction.result || null) : null,
+    } : null,
+    karaokeCatalog: KARAOKE_CATALOG,
+    karaoke: {
+      queue: s.karaoke.queue.map((q) => ({
+        id: q.id, personId: q.personId, personName: q.personName,
+        title: q.title, artist: q.artist || '', hasVideo: !!q.videoId, skipPaid: !!q.skipPaid,
+      })),
+      current: s.karaoke.current ? {
+        id: s.karaoke.current.id, personId: s.karaoke.current.personId,
+        personName: s.karaoke.current.personName, title: s.karaoke.current.title,
+        artist: s.karaoke.current.artist || '', videoId: s.karaoke.current.videoId || null,
+        status: s.karaoke.current.status, startedAt: s.karaoke.current.startedAt || null,
+        voteCount: Object.keys(s.karaoke.current.votes || {}).length,
+        myVote: me ? (s.karaoke.current.votes?.[me.id] ?? null) : null,
+        result: s.karaoke.current.result || null,
+      } : null,
+      history: s.karaoke.history.slice(0, 5).map((h) => ({
+        personName: h.personName, title: h.title, artist: h.artist || '',
+        result: h.result || null, finishedAt: h.finishedAt || null,
+      })),
+      catalog: KARAOKE_CATALOG,
+    },
   };
   if (role === 'host') {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
     out.pendingPoints = s.pendingPoints;
     out.pushSubscribers = (s.push?.subscriptions || []).length + (s.push?.fcmTokens || []).length; // só a contagem
+    // Resumo de carteiras só para o anfitrião ajustar delfins.
+    out.wallets = s.people.map((x) => ({ personId: x.id, name: x.name, balance: effectiveBalance(x.id) }));
   }
   if (me) {
     const wave = s.missionWave && !s.missionWave.revealedAt ? s.missionWave.assignments[me.id] : null;
@@ -480,6 +674,11 @@ function publicState(role, personId) {
       team: s.teams?.assignments?.[me.id] || null,
       mission: wave ? { role: wave.role, text: wave.text || null, done: !!wave.done, claimed: !!wave.claimed, points: wave.points || 10 }
         : mission ? { role: 'missao', text: mission.text, done: mission.done } : null,
+      // Minha carteira: saldo + extrato (20 recentes). Só a minha.
+      wallet: (() => {
+        const w = ensureWallet(me);
+        return { balance: w.balance, entries: w.entries.slice(0, 20) };
+      })(),
     };
   }
   return out;
@@ -945,6 +1144,7 @@ app.post('/api/join', async (req, res) => {
     feed(`${person.name} entrou na festa 🎉`);
   }
   person.present = true;
+  ensureWallet(person); // 100 delfins ao entrar (uma vez; criança igual)
   try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar sua entrada agora. Tente de novo em instantes.' }); }
   res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id, personalCode: person.personalCode });
 });
@@ -1090,6 +1290,10 @@ app.post('/api/host/action', async (req, res) => {
       if (!person) return fail('Esse nome ainda não entrou — nada para liberar.');
       state.people = state.people.filter((x) => x.id !== person.id);
       state.missions = state.missions.filter((m) => m.personId !== person.id);
+      ensureEconomyShapes();
+      delete state.wallets[person.id];
+      if (state.auction?.bids) delete state.auction.bids[person.id];
+      state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== person.id);
       if (state.push) {
         for (const sub of state.push.subscriptions || []) {
           if (sub.personId === person.id) sub.personId = null;
@@ -1101,6 +1305,10 @@ app.post('/api/host/action', async (req, res) => {
     case 'removePerson': {
       state.people = state.people.filter((x) => x.id !== p.personId);
       state.missions = state.missions.filter((m) => m.personId !== p.personId);
+      ensureEconomyShapes();
+      delete state.wallets[p.personId];
+      if (state.auction?.bids) delete state.auction.bids[p.personId];
+      state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== p.personId);
       return done();
     }
     case 'setGuestHouse': {
@@ -1198,11 +1406,19 @@ app.post('/api/host/action', async (req, res) => {
     case 'revealMissionWave': {
       if (!state.missionWave || state.missionWave.revealedAt) return fail('Nenhuma onda de missão ativa para revelar.');
       state.missionWave.revealedAt = Date.now();
+      // Delfins: missão cumprida +30, uma vez (flag paid; economia
+      // desligada pausa o ganho automático, ponto de grupo segue).
+      const payCoins = economyOn() && !state.missionWave.paid;
+      state.missionWave.paid = true;
       let awarded = 0;
       for (const [pid, a] of Object.entries(state.missionWave.assignments)) {
         if (a.role === 'missao' && (a.done || a.claimed)) {
           const person = personById(pid);
-          if (person) { awardPoints(person, a.points || 10, 'Missão secreta cumprida', 'anfitriao'); awarded += 1; }
+          if (person) {
+            awardPoints(person, a.points || 10, 'Missão secreta cumprida', 'anfitriao');
+            if (payCoins) credit(person.id, 30, 'Missão cumprida');
+            awarded += 1;
+          }
         }
       }
       feed('🕶️ Revelação das missões secretas no telão!');
@@ -1305,7 +1521,12 @@ app.post('/api/host/action', async (req, res) => {
         for (const [personId, optionId] of Object.entries(round.answers)) {
           if (optionId === round.correctOption) {
             const person = personById(personId);
-            if (person) results.push({ person: person.name, ...awardPoints(person, round.points, `Quiz da Família`, 'anfitriao') });
+            if (person) {
+              results.push({ person: person.name, ...awardPoints(person, round.points, `Quiz da Família`, 'anfitriao') });
+              // Delfins: acertar o quiz +10, junto do ponto de grupo e
+              // sob o mesmo scored (reclose não paga de novo).
+              if (economyOn()) credit(person.id, 10, 'Quiz: resposta certa');
+            }
           }
         }
       }
@@ -1386,8 +1607,196 @@ app.post('/api/host/action', async (req, res) => {
       // Reset preserva PIN e código da festa (inclusive troca do
       // anfitrião): nada de código aleatório quebrando o combinado.
       state.party = { ...party, phase: 'preparacao' };
+      // Carteiras/loja/leilão/karaokê já nascem zerados no emptyState;
+      // normalize resemeia os pratos da ceia na hora (sem esperar restart).
+      normalizeState();
       feed('Nova festa, mesmo código. Bora! 🎉');
       return done({ partyCode: state.party.code });
+    }
+    // ---------- economia Delfins (anfitrião) ----------
+    case 'economyToggle': {
+      ensureEconomyShapes();
+      state.economy.enabled = p.enabled !== false;
+      feed(state.economy.enabled ? '🪙 Economia Delfins ligada!' : '🪙 Economia Delfins desligada por enquanto.');
+      return done({ enabled: state.economy.enabled });
+    }
+    case 'economyRanking': {
+      ensureEconomyShapes();
+      state.economy.showRanking = !!p.show;
+      return done({ showRanking: state.economy.showRanking });
+    }
+    case 'adjustCoins': {
+      const person = personById(p.personId);
+      if (!person) return fail('Pessoa não encontrada.');
+      if (!isIntIn(p.amount, -10000, 10000) || Number(p.amount) === 0) {
+        return fail('Informe um valor inteiro de delfins (pode ser negativo).');
+      }
+      const amount = Number(p.amount);
+      const wallet = ensureWallet(person);
+      if (wallet.balance + amount < 0) {
+        return fail(`${person.name} só tem ${wallet.balance} delfins — não dá para tirar ${-amount}.`);
+      }
+      wallet.balance += amount;
+      pushEntry(wallet, amount, `Anfitrião: ${String(p.reason || 'ajuste').trim().slice(0, 60) || 'ajuste'}`);
+      return done({ personId: person.id, balance: wallet.balance });
+    }
+    case 'resetCoins': {
+      // Só saldos: todo mundo volta a 100 com lançamento no extrato.
+      // Lojinha, leilão e fila do karaokê não são mexidos.
+      ensureEconomyShapes();
+      for (const person of state.people) {
+        const wallet = ensureWallet(person);
+        if (wallet.balance !== START_BALANCE) {
+          pushEntry(wallet, START_BALANCE - wallet.balance, 'Moedas zeradas pelo anfitrião');
+          wallet.balance = START_BALANCE;
+        }
+      }
+      for (const pid of Object.keys(state.wallets)) {
+        if (!personById(pid)) delete state.wallets[pid];
+      }
+      feed('🪙 Delfins zerados: todo mundo com 100 de novo!');
+      return done();
+    }
+    case 'shopAddItem': {
+      ensureEconomyShapes();
+      const name = String(p.name || '').trim().slice(0, 80);
+      if (!name) return fail('Informe o nome do item da lojinha.');
+      if (!isIntIn(p.price, 1, 10000)) return fail('Preço deve ser um inteiro de delfins (1 ou mais).');
+      let stock = null;
+      if (p.stock !== undefined && p.stock !== null && p.stock !== '') {
+        if (!isIntIn(p.stock, 0, 10000)) return fail('Estoque deve ser um inteiro (0 ou mais) ou vazio para ilimitado.');
+        stock = Number(p.stock);
+      }
+      const item = { id: id(), name, price: Number(p.price), stock, active: p.active !== false };
+      state.shop.items.push(item);
+      return done({ item });
+    }
+    case 'shopToggleItem': {
+      ensureEconomyShapes();
+      const item = state.shop.items.find((i) => i.id === p.itemId);
+      if (!item) return fail('Item não encontrado.');
+      item.active = p.active !== undefined ? !!p.active : !item.active;
+      return done({ item: { id: item.id, active: item.active } });
+    }
+    case 'shopRemoveItem': {
+      ensureEconomyShapes();
+      const before = state.shop.items.length;
+      state.shop.items = state.shop.items.filter((i) => i.id !== p.itemId);
+      if (state.shop.items.length === before) return fail('Item não encontrado.');
+      return done();
+    }
+    case 'auctionOpen': {
+      ensureEconomyShapes();
+      if (state.auction && state.auction.status === 'open') {
+        return fail('Já tem um leilão aberto. Feche ou cancele antes de abrir outro.');
+      }
+      const item = String(p.item || '').trim().slice(0, 80);
+      if (!item) return fail('Informe o item do leilão.');
+      if (!isIntIn(p.minPrice, 1, 10000)) return fail('Preço mínimo deve ser um inteiro de delfins (1 ou mais).');
+      state.auction = {
+        id: id(), item, minPrice: Number(p.minPrice), status: 'open',
+        bids: {}, seq: 0, result: null, openedAt: Date.now(),
+      };
+      feed(`🔨 Leilão cego aberto: "${item}" (mínimo ${state.auction.minPrice} delfins). Lance secreto no celular!`);
+      return done({ auction: { id: state.auction.id, item, minPrice: state.auction.minPrice } });
+    }
+    case 'auctionClose': {
+      ensureEconomyShapes();
+      const auction = state.auction;
+      if (!auction || auction.status !== 'open') return fail('Nenhum leilão aberto para fechar.');
+      // Segundo preço: maior lance vence e paga o segundo maior (ou o
+      // mínimo, se só um lance); empate vence quem lançou primeiro e
+      // paga o valor empatado. Se o saldo do vencedor caiu abaixo do
+      // preço a pagar, o lance dele é anulado e recalcula sem ele.
+      let bids = Object.entries(auction.bids)
+        .map(([personId, b]) => ({ personId, amount: b.amount, at: b.at || 0, seq: b.seq || 0 }))
+        .filter((b) => personById(b.personId))
+        .sort((a, b) => b.amount - a.amount || a.at - b.at || a.seq - b.seq);
+      let result = null;
+      while (bids.length) {
+        const winner = bids[0];
+        const secondBid = bids.length > 1 ? bids[1].amount : null;
+        const paid = Math.max(secondBid ?? auction.minPrice, auction.minPrice);
+        if (effectiveBalance(winner.personId) < paid) { bids = bids.slice(1); continue; }
+        const person = personById(winner.personId);
+        debit(winner.personId, paid, `Leilão: ${auction.item}`);
+        result = { winnerId: person.id, winnerName: person.name, paid, secondBid };
+        break;
+      }
+      auction.status = 'closed';
+      auction.result = result;
+      auction.closedAt = Date.now();
+      feed(result
+        ? `🔨 Leilão fechado: ${result.winnerName} levou "${auction.item}" por ${result.paid} delfins!`
+        : `🔨 Leilão de "${auction.item}" fechado sem vencedor.`);
+      return done({ result });
+    }
+    case 'auctionCancel': {
+      ensureEconomyShapes();
+      if (!state.auction || state.auction.status !== 'open') return fail('Nenhum leilão aberto para cancelar.');
+      feed(`🔨 Leilão de "${state.auction.item}" cancelado — ninguém pagou nada.`);
+      state.auction = null;
+      return done();
+    }
+    // ---------- karaokê (anfitrião) ----------
+    case 'karaokeNext': {
+      ensureEconomyShapes();
+      let closedVoting = null;
+      if (state.karaoke.current?.status === 'voting') closedVoting = closeKaraokeVoting();
+      else if (state.karaoke.current?.status === 'playing') {
+        return fail('Tem música tocando. Encerre a música (abrir votação) antes de chamar a próxima.');
+      }
+      const next = state.karaoke.queue[0];
+      if (!next) {
+        if (closedVoting) return done({ closedVoting, current: null });
+        return fail('Fila do karaokê vazia.');
+      }
+      // Item do catálogo entra sem vídeo: o anfitrião cola o link aqui.
+      if (p.url || p.videoId) {
+        const videoId = extractVideoId(p.videoId || p.url);
+        if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
+        next.videoId = videoId;
+      }
+      if (!next.videoId) {
+        return fail(`"${next.title}" está sem vídeo. Cole o link do YouTube para tocar.`);
+      }
+      state.karaoke.queue.shift();
+      state.karaoke.current = { ...next, startedAt: Date.now(), status: 'playing', votes: {} };
+      feed(`🎤 Agora no karaokê: ${next.personName} — ${next.title}`);
+      return done({
+        closedVoting,
+        current: {
+          id: next.id, personName: next.personName, title: next.title,
+          artist: next.artist || '', videoId: next.videoId, status: 'playing',
+        },
+      });
+    }
+    case 'karaokeFinish': {
+      ensureEconomyShapes();
+      const cur = state.karaoke.current;
+      if (!cur || cur.status !== 'playing') return fail('Nenhuma música tocando para encerrar.');
+      cur.status = 'voting';
+      cur.votingStartedAt = Date.now();
+      feed(`⭐ Votação aberta: quantas estrelas para ${cur.personName}?`);
+      return done({ status: 'voting' });
+    }
+    case 'karaokeCloseVoting': {
+      const result = closeKaraokeVoting();
+      if (!result) return fail('Nenhuma votação de karaokê aberta.');
+      return done({ result });
+    }
+    case 'karaokeRemove': {
+      ensureEconomyShapes();
+      const before = state.karaoke.queue.length;
+      state.karaoke.queue = state.karaoke.queue.filter((q) => q.id !== p.queueId);
+      if (state.karaoke.queue.length === before) return fail('Pedido não encontrado na fila.');
+      return done();
+    }
+    case 'karaokeClearQueue': {
+      ensureEconomyShapes();
+      const removed = state.karaoke.queue.length;
+      state.karaoke.queue = [];
+      return done({ removed });
     }
     default:
       return fail('Ação desconhecida.');
@@ -1415,7 +1824,16 @@ app.post('/api/participant/action', async (req, res) => {
       if (!poll || poll.status !== 'open') return fail('Votação fechada ou inexistente.');
       if (!poll.options.some((o) => o.id === p.optionId)) return fail('Opção inválida.');
       poll.votes[me.id] = p.optionId;
-      return done();
+      // Delfins: +5 uma vez por votação (trocar o voto não paga de novo;
+      // economia desligada pausa o ganho sem marcar como pago).
+      if (!Array.isArray(poll.paidVoters)) poll.paidVoters = [];
+      let earned = 0;
+      if (economyOn() && !poll.paidVoters.includes(me.id)) {
+        poll.paidVoters.push(me.id);
+        credit(me.id, 5, 'Votou em Quem é mais provável?');
+        earned = 5;
+      }
+      return done({ earned, balance: effectiveBalance(me.id) });
     }
     case 'answerRound': {
       const round = state.rounds.find((x) => x.id === p.roundId);
@@ -1447,6 +1865,107 @@ app.post('/api/participant/action', async (req, res) => {
       // Só o anfitrião vê: ninguém mais pode saber que missão secreta existe.
       feed(`🕶️ ${me.name} diz que cumpriu a missão secreta. Anfitrião, confirma aí!`, 'host');
       return done({ message: 'Avisado! O anfitrião confirma e lança os pontos.' });
+    }
+    // ---------- economia Delfins (participante) ----------
+    // Idempotência: o handler já faz replay por personId:opId antes do
+    // switch, então reenvio/duplo toque nunca debita duas vezes.
+    case 'transfer': {
+      if (!economyOn()) return fail('A economia Delfins está desligada agora.');
+      const to = personById(p.toPersonId);
+      if (!to) return fail('Pessoa não encontrada.');
+      if (to.id === me.id) return fail('Não dá para mandar delfins para você mesmo.');
+      if (!isIntIn(p.amount, 1, 10000)) return fail('Informe um valor inteiro de delfins (1 ou mais).');
+      const amount = Number(p.amount);
+      ensureWallet(me); ensureWallet(to);
+      if (!debit(me.id, amount, `Pix da festa para ${to.name}`, to)) {
+        return fail(`Saldo insuficiente: você tem ${effectiveBalance(me.id)} delfins.`);
+      }
+      credit(to.id, amount, `Pix da festa de ${me.name}`, me);
+      // Transferência NÃO vai pro feed público (privacidade).
+      return done({ balance: effectiveBalance(me.id), toName: to.name, amount });
+    }
+    case 'buyShopItem': {
+      if (!economyOn()) return fail('A economia Delfins está desligada agora.');
+      ensureEconomyShapes();
+      const item = state.shop.items.find((i) => i.id === p.itemId);
+      if (!item || !item.active) return fail('Item não disponível na lojinha.');
+      if (item.stock !== null && item.stock <= 0) return fail(`"${item.name}" esgotou na lojinha.`);
+      if (!debit(me.id, item.price, `Lojinha: ${item.name}`)) {
+        return fail(`Saldo insuficiente: "${item.name}" custa ${item.price} e você tem ${effectiveBalance(me.id)} delfins.`);
+      }
+      if (item.stock !== null) item.stock -= 1;
+      feed(`🛍️ ${me.name} comprou "${item.name}" na lojinha!`);
+      return done({ balance: effectiveBalance(me.id), item: { id: item.id, name: item.name, price: item.price, stock: item.stock } });
+    }
+    case 'auctionBid': {
+      if (!economyOn()) return fail('A economia Delfins está desligada agora.');
+      ensureEconomyShapes();
+      const auction = state.auction;
+      if (!auction || auction.status !== 'open') return fail('Nenhum leilão aberto agora.');
+      if (!isIntIn(p.amount, 1, 10000)) return fail('Lance deve ser um inteiro de delfins.');
+      const amount = Number(p.amount);
+      if (amount < auction.minPrice) return fail(`Lance mínimo é ${auction.minPrice} delfins.`);
+      if (amount > effectiveBalance(me.id)) {
+        return fail(`Lance maior que seu saldo (${effectiveBalance(me.id)} delfins).`);
+      }
+      // Substitui o lance anterior; vale o horário/ordem do lance vigente
+      // para o desempate. Nada de lance alheio na resposta.
+      auction.seq = (auction.seq || 0) + 1;
+      auction.bids[me.id] = { amount, at: Date.now(), seq: auction.seq };
+      return done({ myBid: amount, bidCount: Object.keys(auction.bids).length });
+    }
+    // ---------- karaokê (participante) ----------
+    case 'karaokeRequest': {
+      ensureEconomyShapes();
+      let videoId = null;
+      if (p.url || p.videoId) {
+        videoId = extractVideoId(p.videoId || p.url);
+        if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
+      }
+      const title = String(p.title || '').trim().slice(0, 80) || (videoId ? 'Música do link' : '');
+      if (!title) return fail('Informe a música (título ou link do YouTube).');
+      const active = state.karaoke.queue.some((q) => q.personId === me.id)
+        || state.karaoke.current?.personId === me.id;
+      if (active) return fail('Você já tem um pedido na fila do karaokê. Espera sua vez cantar!');
+      const item = {
+        id: id(), personId: me.id, personName: me.name, title,
+        artist: String(p.artist || '').trim().slice(0, 60),
+        videoId, requestedAt: Date.now(), skipPaid: false,
+      };
+      state.karaoke.queue.push(item);
+      feed(`🎤 ${me.name} pediu "${title}" no karaokê`);
+      return done({ position: state.karaoke.queue.length, queueId: item.id, hasVideo: !!videoId });
+    }
+    case 'karaokeSkipQueue': {
+      if (!economyOn()) return fail('A economia Delfins está desligada agora.');
+      ensureEconomyShapes();
+      const idx = state.karaoke.queue.findIndex((q) => q.personId === me.id);
+      if (idx < 0) return fail('Você não tem pedido na fila para furar. Peça uma música primeiro!');
+      if (state.karaoke.skipUsed[me.id]) return fail('Você já usou seu fura-fila nesta festa.');
+      if (idx === 0) return fail('Você já é o próximo da fila — sem precisar pagar!');
+      if (!debit(me.id, SKIP_QUEUE_PRICE, 'Furar fila do karaokê')) {
+        return fail(`Furar a fila custa ${SKIP_QUEUE_PRICE} delfins e você tem ${effectiveBalance(me.id)}.`);
+      }
+      state.karaoke.skipUsed[me.id] = true;
+      const [item] = state.karaoke.queue.splice(idx, 1);
+      item.skipPaid = true;
+      state.karaoke.queue.unshift(item); // frente da fila, atrás da current
+      feed(`🎤 ${me.name} furou a fila do karaokê!`);
+      return done({ balance: effectiveBalance(me.id), position: 1 });
+    }
+    case 'karaokeVote': {
+      ensureEconomyShapes();
+      const cur = state.karaoke.current;
+      if (!cur || cur.status !== 'voting') return fail('Nenhuma votação de karaokê aberta agora.');
+      if (cur.personId === me.id) return fail('Cantor não vota na própria performance!');
+      if (!isIntIn(p.stars, 1, 5)) return fail('Nota de 1 a 5 estrelas.');
+      const stars = Number(p.stars);
+      if (!cur.votes || typeof cur.votes !== 'object') cur.votes = {};
+      const first = !(me.id in cur.votes);
+      cur.votes[me.id] = stars; // trocar a nota pode, pagar de novo não
+      let earned = 0;
+      if (first && economyOn()) { credit(me.id, 5, 'Votou no karaokê'); earned = 5; }
+      return done({ stars, earned, balance: effectiveBalance(me.id) });
     }
     default:
       return fail('Ação desconhecida.');

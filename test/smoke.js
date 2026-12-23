@@ -626,6 +626,264 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/roster', { partyCode: 'natal' });
     check('código customizado é o único aceito após reinício', r.status === 401);
 
+    // ---------- economia Delfins + karaokê ----------
+    // Estado limpo aqui (reset + migração): código é 4321, ninguém entrou.
+    const joinEco = async (name, type) =>
+      (await req('POST', '/api/join', { partyCode: '4321', name, type })).data.token;
+    const duda = await joinEco('Duda', 'adulto');
+    const rafa = await joinEco('Rafa', 'adulto');
+    const gabi = await joinEco('Gabi', 'crianca');
+    const stateOf = async (tok) => (await req('GET', '/api/state', null, tok)).data;
+    const balOf = async (tok) => (await stateOf(tok)).me.wallet.balance;
+    const dudaId = (await stateOf(duda)).me.id;
+    const rafaId = (await stateOf(rafa)).me.id;
+    const gabiId = (await stateOf(gabi)).me.id;
+    check('delfins: saldo inicial 100 no join (criança igual)',
+      (await balOf(duda)) === 100 && (await balOf(rafa)) === 100 && (await balOf(gabi)) === 100);
+    const dudaWallet = (await stateOf(duda)).me.wallet;
+    check('delfins: extrato abre com saldo inicial',
+      dudaWallet.entries[0].delta === 100 && /Saldo inicial/.test(dudaWallet.entries[0].reason));
+    const telaoEco = (await req('GET', '/api/state')).data;
+    check('delfins: economia ligada, ranking oculto, telão sem saldo individual',
+      telaoEco.economy.enabled === true && telaoEco.economy.ranking.length === 0 &&
+      telaoEco.wallets === undefined && telaoEco.me === undefined);
+    check('karaokê: catálogo com 20 clássicos sem videoId inventado',
+      telaoEco.karaokeCatalog.length === 20 &&
+      telaoEco.karaokeCatalog[0].title === 'Evidências' &&
+      telaoEco.karaokeCatalog.every((c) => c.videoId === null && /karaoke$/.test(c.searchQuery)));
+    const hostEco = await stateOf(host);
+    check('delfins: anfitrião vê resumo de carteiras, participante não',
+      hostEco.wallets.length === 3 && hostEco.wallets.every((w) => w.balance === 100) &&
+      (await stateOf(duda)).wallets === undefined);
+
+    // transferência (Pix da festa): ok, idempotente, insuficiente, si mesmo
+    r = await req('POST', '/api/participant/action',
+      { action: 'transfer', toPersonId: rafaId, amount: 30, opId: 'pix-1' }, duda);
+    check('pix da festa: transfere e devolve saldo/destinatário',
+      r.status === 200 && r.data.balance === 70 && r.data.toName === 'Rafa' && r.data.amount === 30,
+      JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action',
+      { action: 'transfer', toPersonId: rafaId, amount: 30, opId: 'pix-1' }, duda);
+    check('pix da festa: mesmo opId 2x debita 1x (idempotente)',
+      r.data.replayed === true && (await balOf(duda)) === 70 && (await balOf(rafa)) === 130);
+    r = await req('POST', '/api/participant/action',
+      { action: 'transfer', toPersonId: rafaId, amount: 9999 }, duda);
+    check('pix da festa: saldo insuficiente recusado sem debitar',
+      r.status === 400 && (await balOf(duda)) === 70);
+    r = await req('POST', '/api/participant/action',
+      { action: 'transfer', toPersonId: dudaId, amount: 1 }, duda);
+    check('pix da festa: para si mesmo recusado', r.status === 400);
+    const rafaEntries = (await stateOf(rafa)).me.wallet.entries;
+    check('pix da festa: extrato dos dois lados, nada no feed público',
+      rafaEntries[0].delta === 30 && /Pix da festa de Duda/.test(rafaEntries[0].reason) &&
+      !/Pix da festa/.test(JSON.stringify((await req('GET', '/api/state')).data.feed)));
+
+    // ganho por voto: +5 uma vez por votação, trocar voto não paga de novo
+    r = await req('POST', '/api/host/action', { action: 'createPoll', question: 'dormir no sofá?' }, host);
+    const ecoPollId = r.data.pollId;
+    const ecoPoll = (await stateOf(duda)).polls[0];
+    r = await req('POST', '/api/participant/action', { action: 'vote', pollId: ecoPollId, optionId: ecoPoll.options[0].id }, duda);
+    check('delfins: votar paga +5', r.data.earned === 5 && (await balOf(duda)) === 75);
+    r = await req('POST', '/api/participant/action', { action: 'vote', pollId: ecoPollId, optionId: ecoPoll.options[1].id }, duda);
+    check('delfins: trocar voto não paga de novo', r.data.earned === 0 && (await balOf(duda)) === 75);
+
+    // quiz: acertar +10 ao fechar, reclose não paga de novo
+    r = await req('POST', '/api/host/action',
+      { action: 'createRound', question: 'Capital do Brasil?', options: ['Brasília', 'Rio'], correctIndex: 0, points: 5 }, host);
+    const ecoRoundId = r.data.roundId;
+    const ecoRound = (await stateOf(duda)).rounds[0];
+    await req('POST', '/api/participant/action', { action: 'answerRound', roundId: ecoRoundId, optionId: ecoRound.options[0].id }, duda);
+    await req('POST', '/api/participant/action', { action: 'answerRound', roundId: ecoRoundId, optionId: ecoRound.options[1].id }, rafa);
+    await req('POST', '/api/host/action', { action: 'closeRound', roundId: ecoRoundId }, host);
+    check('delfins: quiz acertado +10, errado nada',
+      (await balOf(duda)) === 85 && (await balOf(rafa)) === 130);
+    await req('POST', '/api/host/action', { action: 'closeRound', roundId: ecoRoundId }, host);
+    check('delfins: refechar quiz não paga de novo', (await balOf(duda)) === 85);
+
+    // missão secreta cumprida: +30 na revelação, uma vez
+    await req('POST', '/api/host/action', { action: 'startMissionWave' }, host);
+    const waveTokens = [[duda, dudaId], [rafa, rafaId], [gabi, gabiId]];
+    let missionTok = null, missionBalBefore = 0;
+    for (const [tok] of waveTokens) {
+      const st = await stateOf(tok);
+      if (st.me.mission?.role === 'missao') { missionTok = tok; missionBalBefore = st.me.wallet.balance; }
+    }
+    await req('POST', '/api/participant/action', { action: 'missionDone' }, missionTok);
+    await req('POST', '/api/host/action', { action: 'revealMissionWave' }, host);
+    check('delfins: missão cumprida +30 na revelação',
+      (await balOf(missionTok)) === missionBalBefore + 30);
+
+    r = await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+    check('delfins: anfitrião zera moedas (todos 100)',
+      r.status === 200 && (await balOf(duda)) === 100 && (await balOf(rafa)) === 100 && (await balOf(gabi)) === 100);
+
+    // lojinha: compra debita e baixa estoque; esgotado e inativo fora
+    r = await req('POST', '/api/host/action',
+      { action: 'shopAddItem', name: 'Vale sobremesa extra', price: 25, stock: 1 }, host);
+    const shopItemId = r.data.item.id;
+    r = await req('POST', '/api/host/action', { action: 'shopAddItem', name: 'Item oculto', price: 10 }, host);
+    await req('POST', '/api/host/action', { action: 'shopToggleItem', itemId: r.data.item.id, active: false }, host);
+    check('lojinha: participante só vê item ativo, anfitrião vê todos',
+      (await stateOf(duda)).shop.items.length === 1 && (await stateOf(host)).shop.items.length === 2);
+    r = await req('POST', '/api/participant/action', { action: 'buyShopItem', itemId: shopItemId }, duda);
+    check('lojinha: compra debita e baixa estoque',
+      r.status === 200 && r.data.balance === 75 && r.data.item.stock === 0);
+    r = await req('POST', '/api/participant/action', { action: 'buyShopItem', itemId: shopItemId }, rafa);
+    check('lojinha: item esgotado recusado', r.status === 400 && (await balOf(rafa)) === 100);
+
+    // leilão cego segundo preço: maior vence, paga o segundo maior
+    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Bugiganga dourada', minPrice: 10 }, host);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 60 }, duda);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 40 }, rafa);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 50 }, gabi);
+    const telaoAuction = (await req('GET', '/api/state')).data.auction;
+    check('leilão: telão só vê contagem, participante só o próprio lance',
+      telaoAuction.bidCount === 3 && telaoAuction.myBid === null && telaoAuction.result === null &&
+      !JSON.stringify(telaoAuction).includes('amount') &&
+      (await stateOf(rafa)).auction.myBid === 40);
+    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
+    check('leilão segundo preço: Duda vence e paga 50 (segundo maior)',
+      r.data.result.winnerName === 'Duda' && r.data.result.paid === 50 && r.data.result.secondBid === 50 &&
+      (await balOf(duda)) === 25 && (await balOf(rafa)) === 100 && (await balOf(gabi)) === 100,
+      JSON.stringify(r.data));
+
+    // empate: quem lançou primeiro vence e paga o valor empatado
+    await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Vale foto', minPrice: 10 }, host);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 5 }, gabi);
+    check('leilão: lance abaixo do mínimo recusado', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 500 }, gabi);
+    check('leilão: lance acima do saldo recusado', r.status === 400);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 30 }, rafa);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 30 }, gabi);
+    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
+    check('leilão empate: primeiro lance vence e paga o empatado',
+      r.data.result.winnerName === 'Rafa' && r.data.result.paid === 30 && (await balOf(rafa)) === 70);
+
+    // um lance só: paga o preço mínimo
+    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Vale música', minPrice: 15 }, host);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 80 }, duda);
+    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
+    check('leilão 1 lance: paga o mínimo', r.data.result.paid === 15 && (await balOf(duda)) === 85);
+
+    // saldo do vencedor caiu: lance anulado e recalcula sem ele
+    await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Prêmio surpresa', minPrice: 10 }, host);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 90 }, duda);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 80 }, rafa);
+    await req('POST', '/api/host/action', { action: 'adjustCoins', personId: dudaId, amount: -50, reason: 'prenda' }, host);
+    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
+    check('leilão: vencedor sem saldo tem lance anulado e recalcula',
+      r.data.result.winnerName === 'Rafa' && r.data.result.paid === 10 &&
+      (await balOf(duda)) === 50 && (await balOf(rafa)) === 90, JSON.stringify(r.data));
+    r = await req('POST', '/api/host/action', { action: 'adjustCoins', personId: dudaId, amount: -999 }, host);
+    check('delfins: ajuste do anfitrião não deixa saldo negativo', r.status === 400);
+    await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+
+    // karaokê: pedir do catálogo (sem vídeo) e por link, 1 por pessoa
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', title: 'Evidências', artist: 'Chitãozinho & Xororó' }, rafa);
+    check('karaokê: pedido do catálogo entra na fila sem vídeo',
+      r.status === 200 && r.data.position === 1 && r.data.hasVideo === false);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', title: 'Outra', artist: 'Alguém' }, rafa);
+    check('karaokê: 1 pedido ativo por pessoa', r.status === 400);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Música do link da Duda' }, duda);
+    check('karaokê: link youtu.be extrai videoId', r.status === 200 && r.data.position === 2 && r.data.hasVideo === true);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', url: 'https://www.youtube.com/shorts/abc123XYZ-_', title: 'Short da Gabi' }, gabi);
+    check('karaokê: link shorts extrai videoId', r.status === 200 && r.data.position === 3);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', url: 'https://exemplo.com/video' }, duda);
+    check('karaokê: link inválido recusado', r.status === 400);
+
+    // furar fila: 40 delfins, 1 vez por pessoa
+    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue' }, gabi);
+    const queueAfterSkip = (await req('GET', '/api/state')).data.karaoke.queue;
+    check('karaokê: furar fila custa 40 e vai pra frente',
+      r.status === 200 && r.data.balance === 60 && queueAfterSkip[0].personName === 'Gabi');
+    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue' }, gabi);
+    check('karaokê: furar fila só 1 vez', r.status === 400 && (await balOf(gabi)) === 60);
+
+    // tocar, votar (cantor não vota, +5 ao votante), fechar paga cantor
+    r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
+    check('karaokê: anfitrião toca a próxima da fila',
+      r.status === 200 && r.data.current.personName === 'Gabi' && r.data.current.videoId === 'abc123XYZ-_');
+    r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
+    check('karaokê: próxima com música tocando é recusada', r.status === 400);
+    await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 5 }, gabi);
+    check('karaokê: cantor não vota em si', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 5 }, duda);
+    check('karaokê: votar paga +5', r.data.earned === 5 && (await balOf(duda)) === 105);
+    await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 4 }, rafa);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 3 }, duda);
+    check('karaokê: trocar nota não paga de novo', r.data.earned === 0 && (await balOf(duda)) === 105);
+    r = await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
+    check('karaokê: cantor ganha média×10 (3,5★ = 35)',
+      r.data.result.avg === 3.5 && r.data.result.votes === 2 && r.data.result.singerEarned === 35 &&
+      (await balOf(gabi)) === 95, JSON.stringify(r.data));
+    const karaokeAfter = (await req('GET', '/api/state')).data.karaoke;
+    check('karaokê: histórico guarda a performance e current limpa',
+      karaokeAfter.current === null && karaokeAfter.history[0].personName === 'Gabi');
+
+    // item do catálogo sem vídeo: anfitrião cola o link na hora de tocar
+    r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
+    check('karaokê: sem vídeo e sem link, não toca (pede o link)', r.status === 400);
+    r = await req('POST', '/api/host/action',
+      { action: 'karaokeNext', url: 'https://www.youtube.com/watch?v=evidencias1' }, host);
+    check('karaokê: anfitrião cola link do catálogo na hora',
+      r.status === 200 && r.data.current.title === 'Evidências' && r.data.current.videoId === 'evidencias1');
+    await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
+    r = await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
+    check('karaokê: votação sem votos paga 0 ao cantor', r.data.result.singerEarned === 0);
+    const dudaQueueId = (await req('GET', '/api/state')).data.karaoke.queue[0].id;
+    r = await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: dudaQueueId }, host);
+    check('karaokê: anfitrião remove pedido da fila',
+      r.status === 200 && (await req('GET', '/api/state')).data.karaoke.queue.length === 0);
+
+    // ranking top 3 só quando o anfitrião liga
+    await req('POST', '/api/host/action', { action: 'economyRanking', show: true }, host);
+    const ranking = (await req('GET', '/api/state')).data.economy.ranking;
+    check('delfins: ranking top 3 no telão quando ligado',
+      ranking.length === 3 && ranking[0].balance === 105 && ranking[2].balance === 95,
+      JSON.stringify(ranking));
+    await req('POST', '/api/host/action', { action: 'economyRanking', show: false }, host);
+    check('delfins: ranking some ao desligar',
+      (await req('GET', '/api/state')).data.economy.ranking.length === 0);
+
+    // economia desligada: transferência/furar fila recusados, ganho pausa
+    await req('POST', '/api/participant/action', { action: 'karaokeRequest', title: 'Boate Azul', artist: 'Bruno & Marrone' }, duda);
+    await req('POST', '/api/host/action', { action: 'economyToggle', enabled: false }, host);
+    r = await req('POST', '/api/participant/action', { action: 'transfer', toPersonId: rafaId, amount: 1 }, duda);
+    check('economia desligada: transferência recusada', r.status === 400 && /desligada/.test(r.data.error || ''));
+    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue' }, duda);
+    check('economia desligada: furar fila recusado', r.status === 400 && /desligada/.test(r.data.error || ''));
+    r = await req('POST', '/api/host/action', { action: 'createPoll', question: 'quem dorme primeiro?' }, host);
+    const offPollId = r.data.pollId;
+    const offPoll = (await stateOf(rafa)).polls[0];
+    r = await req('POST', '/api/participant/action', { action: 'vote', pollId: offPollId, optionId: offPoll.options[0].id }, rafa);
+    check('economia desligada: ganho automático pausa', r.data.earned === 0 && (await balOf(rafa)) === 105);
+    await req('POST', '/api/host/action', { action: 'economyToggle', enabled: true }, host);
+    r = await req('POST', '/api/participant/action', { action: 'vote', pollId: offPollId, optionId: offPoll.options[1].id }, rafa);
+    check('economia religada: voto paga +5 (não tinha marcado como pago)',
+      r.data.earned === 5 && (await balOf(rafa)) === 110);
+    await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
+
+    // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
+    r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
+    const afterReset = (await req('GET', '/api/state')).data;
+    check('resetParty: moedas/fila/loja/leilão zerados e pratos resemeados',
+      r.status === 200 && afterReset.people.length === 0 &&
+      afterReset.karaoke.queue.length === 0 && afterReset.karaoke.current === null &&
+      afterReset.shop.items.length === 0 && afterReset.auction === null &&
+      afterReset.economy.enabled === true && afterReset.dishes.length === 13);
+    r = await req('POST', '/api/roster', { partyCode: '4321' });
+    check('resetParty: roster preservado (24 convidados)', r.status === 200 && r.data.guests.length === 24);
+    const duda2 = await joinEco('Duda', 'adulto');
+    check('resetParty: quem entra de novo começa com 100', (await balOf(duda2)) === 100);
+
   } finally {
     server.kill();
     try { fs.unlinkSync(dataFile); } catch {}
