@@ -1217,6 +1217,7 @@
  <button id="osIos" onclick="chooseOs('ios')"> iPhone<small>Adicionar à tela inicial</small></button>
  </div>
  <div id="gateAndroid" class="hidden">
+ <div id="androidOpenChrome" class="ios-open-safari hidden">Você está dentro de outro aplicativo (WhatsApp/Instagram). Toque em <b>⋮</b> e escolha <b>Abrir no Chrome</b> (ou no navegador) primeiro — o download do aplicativo pode não começar aqui dentro.</div>
  <a id="gateDownloadApk" class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span class="ic">⬇</span><span>Clique aqui para baixar<small>Uma vez só: depois abra o arquivo baixado e toque em Instalar</small></span></a>
  <ol class="steps">
  <li><span>Abra o arquivo que baixou<small>Ele fica nos downloads do celular.</small></span></li>
@@ -3826,7 +3827,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-festa-24-ceia-nova';
+const APP_VERSION='2026-12-23-android-apk-fluxo';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -4452,6 +4453,8 @@ const isInAppBrowser=()=>/WhatsApp|Instagram|FBAN|FBAV|Line\//i.test(navigator.u
 function renderInstall(){
  chooseOs(gateOs||(isIos()?'ios':'android'));
  $('iosOpenSafari').classList.toggle('hidden',!isInAppBrowser());
+ const aoc=$('androidOpenChrome');
+ if(aoc) aoc.classList.toggle('hidden',!(isInAppBrowser()&&isAndroid()));
 }
 /* Primeira tela do celular: baixar (Android) ou adicionar à tela inicial
  (iPhone) ANTES de entrar. Não aparece para quem já instalou (standalone
@@ -4487,6 +4490,7 @@ function maybeShowInstallPrompt(){
   <div class="hero-brand"><img src="/icon-192.png" alt="" style="width:56px;height:56px"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
   ${android?`
   <h2>Baixa o aplicativo da festa</h2>
+  ${isInAppBrowser()?'<div class="ios-open-safari">Você está dentro de outro aplicativo (WhatsApp/Instagram). Toque em <b>⋮</b> e escolha <b>Abrir no Chrome</b> (ou no navegador) primeiro — o download pode não começar aqui dentro.</div>':''}
   <p>Instala uma vez e abre pelo ícone, sem caçar o link no grupo. É rapidinho:</p>
   <a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span>⬇ Baixar o aplicativo</span></a>
   <ol class="steps">
@@ -4519,7 +4523,7 @@ function installInviteHtml(force){
  <p class="muted">${android
   ?'Baixa uma vez e abre pelo ícone, com notificações da festa. Você já está dentro — instalar é opcional.'
   :'Adiciona à tela inicial (Compartilhar → Adicionar à Tela de Início) para abrir pelo ícone e receber os avisos. Você já está dentro — é opcional.'}</p>
- ${android?'<a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none"><span>⬇ Baixar o aplicativo</span></a>':''}
+ ${android?'<a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span>⬇ Baixar o aplicativo</span></a>':''}
  ${deferredInstall?'<button class="big" style="justify-content:center" onclick="installApp()"><span>Instalar sem baixar arquivo</span></button>':''}
  ${force?'':'<button class="secondary" style="width:100%" onclick="localStorage.setItem(\'delfesta_install_dismissed\',\'1\');preserveRender(renderParticipant)">Agora não</button>'}</div>`;
 }
@@ -4527,7 +4531,12 @@ let apkClicked=false;
 function apkDownloadClicked(el){
  if(apkClicked){ return false; }
  apkClicked=true;
- setTimeout(()=>{ el.innerHTML='<span class="ic"></span><span>Baixando o aplicativo<small>Agora abra o arquivo nos downloads e toque em Instalar. Não precisa baixar de novo.</small></span>'; el.style.pointerEvents='none'; el.style.opacity='.75'; },50);
+ const original=el.innerHTML;
+ setTimeout(()=>{ el.innerHTML='<span class="ic"></span><span>Baixando o aplicativo<small>Agora abra o arquivo nos downloads e toque em Instalar.</small></span>'; el.style.pointerEvents='none'; el.style.opacity='.75'; },50);
+ /* Se o download não começou (navegador de outro app costuma barrar
+    calado), o botão volta depois de alguns segundos para tentar de
+    novo — ninguém fica preso num botão morto. */
+ setTimeout(()=>{ apkClicked=false; el.innerHTML=original; el.style.pointerEvents=''; el.style.opacity=''; },12000);
 }
 function skipInstallGate(){
  localStorage.setItem('delfesta_install_skipped','1');
@@ -4545,7 +4554,9 @@ async function installApp(){
  if(choice&&choice.outcome==='accepted') deferredInstall=null;
  renderInstall();
 }
-if('serviceWorker' in navigator){
+/* Dentro do APK não registra service worker: o aviso é nativo (FCM) e
+   a página tem que vir sempre fresca da rede, sem casca em cache. */
+if('serviceWorker' in navigator&&!isInApk()){
  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 }
 
@@ -4568,6 +4579,9 @@ async function refreshPushState(){
  renderPushBox();
 }
 function pushCardInner(){
+ /* No APK o push é nativo (Firebase), não o do navegador: nada de
+    mostrar "não suporta" para quem já está no aplicativo certo. */
+ if(isInApk()) return '<p class="okmsg"> Você está no aplicativo do Delfesta: os avisos da festa chegam por aqui. Se o Android perguntar, permita as notificações do Delfesta.</p>';
  if(pushState==='subscribed') return '<p class="okmsg"> Notificações ativadas neste aparelho. Os avisos da festa chegam por aqui!</p>';
  if(pushState==='denied') return '<p class="muted"> Notificações bloqueadas neste aparelho. Para liberar, abra as configurações do navegador/app e permita notificações do Delfesta.</p>';
  if(pushState==='ios-install') return '<p class="muted"> No iPhone, as notificações funcionam com o Delfesta na tela inicial: toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui dentro.</p>';

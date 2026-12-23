@@ -222,7 +222,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-festa-24-ceia-nova' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-android-apk-fluxo' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -754,6 +754,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('isInAppBrowser()') && home.includes('Abrir no Safari</b> primeiro') &&
       home.includes('html[data-theme="dark"] body:not([data-view="telao"]) .install-prompt') &&
       home.includes('installInviteHtml(true)') && home.includes('function installInviteHtml(force)'));
+    check('android: aviso abrir no Chrome dentro do WhatsApp/Instagram (gate e janela flutuante)',
+      home.includes('id="androidOpenChrome"') && home.includes('Abrir no Chrome</b> (ou no navegador) primeiro') &&
+      (home.match(/pode não começar aqui dentro/g) || []).length === 2);
+    check('android: botão baixar destrava para tentar de novo se o download não começar',
+      home.includes('apkClicked=false; el.innerHTML=original'));
+    check('android: dentro do APK sem service worker e sem card de push web "não suporta"',
+      home.includes("if('serviceWorker' in navigator&&!isInApk())") &&
+      home.includes('Você está no aplicativo do Delfesta: os avisos da festa chegam por aqui'));
     check('tutorial iPhone enxuto: 3 passos um de cada vez, setinha e abrir no Safari',
       home.includes('1 de 3 — Toque em Compartilhar') && home.includes('2 de 3 — Toque nesta opção') &&
       home.includes('3 de 3 — Toque em Adicionar') && home.includes('function iosStep') &&
@@ -858,7 +866,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-festa-24-ceia-nova'") &&
+      home.includes("const APP_VERSION='2026-12-23-android-apk-fluxo'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -877,7 +885,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-festa-24-ceia-nova' &&
+      ver.version === '2026-12-23-android-apk-fluxo' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
