@@ -765,8 +765,8 @@ app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Referrer-Policy', 'same-origin');
-  if (req.path === '/' || req.path === '/index.html' || req.path === '/sw.js') {
-    res.set('Cache-Control', 'no-cache');
+  if (['/', '/index.html', '/telao', '/anfitriao', '/sw.js'].includes(req.path)) {
+    res.set('Cache-Control', 'no-cache, must-revalidate');
   }
   next();
 });
@@ -789,7 +789,7 @@ app.get('/delfesta.apk', (req, res) => {
   try { apk = require('./apk'); } catch { return res.status(404).json({ error: 'APK ainda não publicado.' }); }
   res.type('application/vnd.android.package-archive')
     .set('Content-Disposition', 'attachment; filename="delfesta.apk"')
-    .set('Cache-Control', 'public, max-age=3600')
+    .set('Cache-Control', 'no-cache, must-revalidate')
     .send(Buffer.from(apk, 'base64'));
 });
 // APK do telão (com.delfesta.telao) para Fire Stick/TV: abre direto /telao.
@@ -799,7 +799,7 @@ app.get('/delfesta-telao.apk', (req, res) => {
   try { apk = require('./apk-telao'); } catch { return res.status(404).json({ error: 'APK do telão ainda não publicado.' }); }
   res.type('application/vnd.android.package-archive')
     .set('Content-Disposition', 'attachment; filename="delfesta-telao.apk"')
-    .set('Cache-Control', 'public, max-age=3600')
+    .set('Cache-Control', 'no-cache, must-revalidate')
     .send(Buffer.from(apk, 'base64'));
 });
 // Digital Asset Links: prova que o APK com.delfesta.app é deste site,
@@ -817,6 +817,13 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
 
 app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceBlocked ? 'blocked' : (pgPool ? 'postgres' : 'file'), version: Number(state.stateVersion) || 0 }));
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
+// Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
+// sai versão nova — sem depender de fechar/abrir o app nem de cache.
+const APP_VERSION = '2026-12-23-telao-dash2';
+app.get('/api/version', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ version: APP_VERSION });
+});
 
 function auth(req) {
   const t = (req.headers.authorization || '').replace(/^Bearer /, '');

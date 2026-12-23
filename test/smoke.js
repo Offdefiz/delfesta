@@ -637,6 +637,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('function telaoPriority') &&
       home.includes("const effectiveView=priority?'main':telaoView") &&
       home.includes("e.key==='d'||e.key==='D'") && home.includes("e.key==='Escape'"));
+    check('dashboard no Fire Stick: botão grande focável, foco inicial e voltar fecha',
+      home.includes('id="telaoDashBtn"') && home.includes('autofocus>Dashboard</button>') &&
+      home.includes('.telao-actions button:focus') && home.includes('min-height:72px') &&
+      home.includes('window.delfestaCloseDashboard') && home.includes('controle remoto: OK no botão Dashboard'));
+    check('telão se atualiza sozinho: versão no front e checagem periódica',
+      home.includes("const APP_VERSION='2026-12-23-telao-dash2'") &&
+      home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
+    const verRes = await fetch(BASE + '/api/version');
+    const ver = await verRes.json();
+    check('endpoint de versão confere com o front',
+      ver.version === '2026-12-23-telao-dash2' &&
+      (verRes.headers.get('cache-control') || '').includes('no-store'));
+    const telaoRes = await fetch(BASE + '/telao');
+    check('/telao sai no-cache (WebView do Fire Stick não prende página antiga)',
+      (telaoRes.headers.get('cache-control') || '').includes('no-cache'));
     // documentação sem resíduo do produto antigo
     const docsText = ['README.md', 'docs/arquitetura.md', 'docs/modelo-de-dados.md', 'docs/roteiro-natal-2026.md']
       .map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
