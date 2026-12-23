@@ -298,9 +298,16 @@ function normalizeState() {
   // Migração única do pré-lançamento: na divulgação o app nasce
   // bloqueado para a família (nome/avatar/prato/contribuição/espera).
   // Quem libera é o anfitrião, no dia 25 — nunca o relógio.
-  if (Number(state.prelaunchVersion) !== 1) {
+  if (Number(state.prelaunchVersion) < 1) {
     state.appLocked = true;
-    state.prelaunchVersion = 1;
+    state.prelaunchVersion = 2;
+  }
+  if (Number(state.prelaunchVersion) < 2) {
+    // Limpeza única: prato de teste da prova de produção de 23/12/2026.
+    if (Array.isArray(state.dishes)) {
+      state.dishes = state.dishes.filter((d) => !/Prato de teste \(apagar\)/.test(String(d.dish || '')));
+    }
+    state.prelaunchVersion = 2;
   }
   state.appLocked = !!state.appLocked;
   if (Array.isArray(state.dishes)) {
@@ -1471,7 +1478,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-pre-lancamento-tema';
+const APP_VERSION = '2026-12-23-pre-lancamento-tema2';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2004,6 +2011,11 @@ function removePersonData(person) {
     }
   }
   state.people = state.people.filter((x) => x.id !== person.id);
+  // Prato que a própria pessoa adicionou pelo app sai junto com a
+  // entrada dela; prato pré-setado da ceia nunca é tocado.
+  if (Array.isArray(state.dishes)) {
+    state.dishes = state.dishes.filter((d) => d.addedBy !== person.id);
+  }
   state.missions = state.missions.filter((m) => m.personId !== person.id);
   ensureEconomyShapes();
   delete state.wallets[person.id];
@@ -2055,7 +2067,7 @@ app.post('/api/host/action', async (req, res) => {
       const locked = p.locked !== false;
       const was = !!state.appLocked;
       state.appLocked = locked;
-      state.prelaunchVersion = 1;
+      state.prelaunchVersion = 2;
       if (was && !locked) {
         feed('🎉 O Delfesta foi liberado! A festa começou no celular de todo mundo.');
         pushToAll({ title: 'Delfesta liberado 🎉', body: 'O app abriu! Entra aí que a festa começou.', url: '/' }).catch(() => {});
@@ -2505,7 +2517,7 @@ app.post('/api/host/action', async (req, res) => {
       state.roster = roster;
       state.auctionItems = auctionItems;
       state.appLocked = prelaunch.appLocked;
-      state.prelaunchVersion = 1;
+      state.prelaunchVersion = 2;
       state.avatars = prelaunch.avatars;
       state.contributions = prelaunch.contributions;
       state.onboardingRewards = prelaunch.onboardingRewards;
@@ -3043,7 +3055,7 @@ app.post('/api/participant/action', async (req, res) => {
     case 'addDish': {
       const dish = String(p.dish || '').trim().slice(0, 80);
       if (!dish) return fail('Escreva o prato que você vai levar.');
-      state.dishes.push({ id: id(), who: me.name, dish, arrived: false,
+      state.dishes.push({ id: id(), who: me.name, dish, arrived: false, addedBy: me.id,
         house: me.house || null, rosterIds: me.rosterId ? [me.rosterId] : [] });
       return done({ message: 'Prato na lista. Obrigado!' });
     }
