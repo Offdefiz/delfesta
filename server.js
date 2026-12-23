@@ -37,7 +37,7 @@ function emptyState() {
     // de grupo — carteira individual e placar coletivo são trilhas separadas.
     economy: { enabled: true, showRanking: false },
     wallets: {}, // personId -> { balance, entries:[{id,at,delta,reason,otherId?,otherName?}] } (recentes primeiro, teto 50)
-    shop: { items: [] }, // lojinha: { id, name, price, stock:null|int, active }
+    shop: { items: [], seeded: [] }, // lojinha: { id, name, desc, img, link, price, stock:null|int, active, seedKey }
     // Leilão aberto ao vivo (23/12/2026, substitui o cego): itens com
     // foto cadastrados pelo anfitrião; um por vez no telão/celular,
     // lances públicos em ordem, VENDIDO debita só o vencedor.
@@ -153,6 +153,73 @@ function save() {
     })();
   });
 }
+
+// Catálogo da lojinha aprovado por Daniel em 23/12/2026: resgates da
+// internet (no CPF/conta de quem compra), privilégios da festa e
+// serviços dele — custo zero, pago em delfins. Imagens são ilustrações
+// próprias em public/shop/*.svg (sem logo de terceiro, sem hotlink).
+const SHOP_CATALOG = [
+  { seedKey:'perfume-egeo', img:'perfume', name:'Mini perfume Egeo Juicy Mood 10 ml — O Boticário', price:80, stock:3,
+    desc:'Vale-resgate da campanha oficial: você cadastra no seu CPF (18+, programa Beautybox gratuito), escolhe a loja e retira a miniatura com documento com foto. Emissão do vale até 05/01/2027, um por CPF, enquanto durar o estoque da loja.',
+    link:'https://campanha.boticario.com.br/egeo-juicy-mood-17-2027/CADASTRO' },
+  { seedKey:'kit-maggi', img:'kit-surpresa', name:'Kit surpresa Maggi (4 produtos)', price:60, stock:2,
+    desc:'Vale-resgate no Eu Quero Nestlé: você pede no seu cadastro e recebe em casa, grátis. Atenção honesta: na conferência de 23/12 a página oficial já dizia que os produtos acabaram — pode voltar ou não; se não voltar, fala com o Daniel que ele troca por outro item da lojinha.',
+    link:'https://amostras.euqueronestle.com.br/campanha/166' },
+  { seedKey:'caca-cupom', img:'cupom', name:'Caça-cupom primeira compra', price:40, stock:5,
+    desc:'O Daniel te passa os links e o passo a passo dos benefícios de primeira compra (Shopee, iFood, Magalu e afins) conferidos na hora. O cupom fica na sua conta/CPF e o valor varia por campanha — sem promessa de valor fixo.' },
+  { seedKey:'sem-louca', img:'louca', name:'Não lavar louça no Natal', price:120, stock:2,
+    desc:'Na noite de Natal, você está oficialmente dispensado(a) da pia. Mostra a compra no extrato e sai de fininho.' },
+  { seedKey:'primeiro-pedaco', img:'sobremesa', name:'Primeiro pedaço da sobremesa', price:70, stock:3,
+    desc:'Quando a sobremesa abrir, o primeiro pedaço é seu, antes de todo mundo. Vale para uma sobremesa à sua escolha.' },
+  { seedKey:'repetir-prato', img:'repetir', name:'Repetir o prato sem pegar fila', price:50, stock:5,
+    desc:'Uma repetição do prato furando a fila da ceia, com a bênção do anfitrião.' },
+  { seedKey:'melhor-sofa', img:'sofa', name:'Melhor lugar do sofá por uma hora', price:60, stock:2,
+    desc:'O canto nobre do sofá é seu por uma hora seguida. Quem estiver sentado, levanta.' },
+  { seedKey:'controle-tv', img:'tv', name:'Controle da TV por quinze minutos', price:80, stock:2,
+    desc:'Quinze minutos de poder absoluto sobre a TV (fora dos momentos do telão da festa).' },
+  { seedKey:'imunidade-prenda', img:'imunidade', name:'Imunidade de prenda (uma vez)', price:90, stock:3,
+    desc:'Caiu numa prenda? Gasta a imunidade e escapa uma vez, sem discussão.' },
+  { seedKey:'busca-bebida', img:'bebida', name:'Alguém busca tua bebida a noite toda', price:100, stock:2,
+    desc:'Serviço de garçom da família: sua bebida chega até você a noite toda, sem você levantar.' },
+  { seedKey:'karaoke-frente', img:'karaoke', name:'Escolher a próxima música do karaokê na frente da fila', price:70, stock:3,
+    desc:'Sua música entra como a próxima do karaokê, na frente de todo mundo. Vale uma vez.' },
+  { seedKey:'foto-familia', img:'foto', name:'Foto da família editada (digital)', price:60, stock:5,
+    desc:'O Daniel edita uma foto da família da noite e te entrega a versão caprichada, pronta para guardar e postar.' },
+  { seedKey:'sticker', img:'sticker', name:'Sticker de WhatsApp com tua cara', price:40, stock:10,
+    desc:'Uma figurinha de WhatsApp feita com a sua foto da festa, entregue no seu celular.' },
+  { seedKey:'caricatura', img:'caricatura', name:'Caricatura de Natal', price:80, stock:3,
+    desc:'Caricatura sua em clima de Natal, feita pelo Daniel e entregue digital.' },
+  { seedKey:'video-retro', img:'video', name:'Vídeo retrospectiva de 30 segundos', price:120, stock:2,
+    desc:'Um videozinho de 30 segundos com os melhores momentos seus na festa, editado pelo Daniel.' },
+  { seedKey:'ajuda-celular', img:'celular', name:'Ajuda com pepino no celular', price:50, stock:5,
+    desc:'O Daniel resolve um pepino do seu celular: app travado, foto sumida, configuração impossível. Um problema por compra.' },
+  { seedKey:'serenata', img:'serenata', name:'Serenata dedicada no karaokê', price:100, stock:2,
+    desc:'O Daniel canta uma música no karaokê dedicada a você, com plateia e tudo.' },
+];
+// Semeia o catálogo uma única vez por festa: seedKey gravada em
+// shop.seeded impede duplicar e impede repor estoque de item comprado
+// ou ressuscitar item que o anfitrião removeu. Item já existente com o
+// mesmo nome é enriquecido (imagem/descrição) sem mexer preço/estoque.
+function seedShopCatalog() {
+  if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [], seeded: [] };
+  if (!Array.isArray(state.shop.items)) state.shop.items = [];
+  if (!Array.isArray(state.shop.seeded)) state.shop.seeded = [];
+  for (const c of SHOP_CATALOG) {
+    if (state.shop.seeded.includes(c.seedKey)) continue;
+    const existing = state.shop.items.find((i) => i.seedKey === c.seedKey || i.name === c.name);
+    if (existing) {
+      existing.seedKey = c.seedKey;
+      if (!existing.desc) existing.desc = c.desc;
+      if (!existing.img) existing.img = c.img;
+      if (!existing.link && c.link) existing.link = c.link;
+    } else {
+      state.shop.items.push({ id: id(), seedKey: c.seedKey, name: c.name, desc: c.desc,
+        img: c.img, link: c.link || null, price: c.price, stock: c.stock, active: true });
+    }
+    state.shop.seeded.push(c.seedKey);
+  }
+}
+
 // Migração tolerante: estado antigo (times sorteados, impostor, jogos
 // livres) entra sem quebrar. O que foi cortado some da experiência e do
 // estado; pontos antigos com pessoa identificada migram para a casa dela.
@@ -173,12 +240,19 @@ function normalizeState() {
     w.balance = Math.max(0, Math.trunc(Number(w.balance) || 0));
     w.entries = (Array.isArray(w.entries) ? w.entries : []).slice(0, 50);
   }
+  if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [], seeded: [] };
+  if (!Array.isArray(state.shop.items)) state.shop.items = [];
   state.shop.items = state.shop.items.filter((i) => i && i.id && i.name).map((i) => ({
     id: i.id, name: String(i.name).slice(0, 80),
+    desc: String(i.desc || '').slice(0, 400),
+    img: /^[a-z0-9-]+$/.test(String(i.img || '')) ? String(i.img) : null,
+    link: /^https:\/\//.test(String(i.link || '')) ? String(i.link).slice(0, 300) : null,
+    seedKey: i.seedKey ? String(i.seedKey).slice(0, 60) : null,
     price: Math.max(0, Math.trunc(Number(i.price) || 0)),
     stock: i.stock === null || i.stock === undefined ? null : Math.max(0, Math.trunc(Number(i.stock) || 0)),
     active: i.active !== false,
   }));
+  seedShopCatalog();
   normalizeAuction();
   state.stateVersion = Number(state.stateVersion) || 0;
   // Rodada/missão já encerrada em estado antigo já pontuou: nunca de novo.
@@ -683,8 +757,9 @@ function ensureEconomyShapes() {
   state.economy.enabled = state.economy.enabled !== false;
   state.economy.showRanking = !!state.economy.showRanking;
   if (!state.wallets || typeof state.wallets !== 'object') state.wallets = {};
-  if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [] };
+  if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [], seeded: [] };
   if (!Array.isArray(state.shop.items)) state.shop.items = [];
+  if (!Array.isArray(state.shop.seeded)) state.shop.seeded = [];
   if (state.auction !== null && typeof state.auction !== 'object') state.auction = null;
   if (!Array.isArray(state.auctionItems)) state.auctionItems = [];
   if (!state.karaoke || typeof state.karaoke !== 'object') state.karaoke = { queue: [], current: null, history: [], skipUsed: {} };
@@ -1119,7 +1194,7 @@ function publicState(role, personId) {
     })(),
     shop: {
       items: (role === 'host' ? s.shop.items : s.shop.items.filter((i) => i.active))
-        .map((i) => ({ id: i.id, name: i.name, price: i.price, stock: i.stock, active: i.active })),
+        .map((i) => ({ id: i.id, name: i.name, desc: i.desc || '', img: i.img || null, link: i.link || null, price: i.price, stock: i.stock, active: i.active })),
     },
     // Leilão aberto: lances são públicos ao vivo (quem ofertou quanto),
     // foto vai por rota própria com cache, nunca neste polling.
@@ -1259,7 +1334,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-entrada-unica-ceia-tour-2';
+const APP_VERSION = '2026-12-23-lojinha-catalogo';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2317,7 +2392,7 @@ app.post('/api/host/action', async (req, res) => {
         if (!isIntIn(p.stock, 0, 10000)) return fail('Estoque deve ser um inteiro (0 ou mais) ou vazio para ilimitado.');
         stock = Number(p.stock);
       }
-      const item = { id: id(), name, price: Number(p.price), stock, active: p.active !== false };
+      const item = { id: id(), name, desc: String(p.desc || '').trim().slice(0, 400), img: null, link: null, seedKey: null, price: Number(p.price), stock, active: p.active !== false };
       state.shop.items.push(item);
       return done({ item });
     }
@@ -2327,6 +2402,22 @@ app.post('/api/host/action', async (req, res) => {
       if (!item) return fail('Item não encontrado.');
       item.active = p.active !== undefined ? !!p.active : !item.active;
       return done({ item: { id: item.id, active: item.active } });
+    }
+    case 'shopUpdateItem': {
+      ensureEconomyShapes();
+      const item = state.shop.items.find((i) => i.id === p.itemId);
+      if (!item) return fail('Item não encontrado.');
+      if (p.price !== undefined) {
+        if (!isIntIn(p.price, 1, 10000)) return fail('Preço deve ser um inteiro de delfins (1 ou mais).');
+        item.price = Number(p.price);
+      }
+      if (p.stock !== undefined) {
+        if (p.stock === null || p.stock === '') item.stock = null;
+        else if (!isIntIn(p.stock, 0, 10000)) return fail('Estoque deve ser um inteiro (0 ou mais) ou vazio para ilimitado.');
+        else item.stock = Number(p.stock);
+      }
+      if (p.desc !== undefined) item.desc = String(p.desc || '').trim().slice(0, 400);
+      return done({ item: { id: item.id, price: item.price, stock: item.stock } });
     }
     case 'shopRemoveItem': {
       ensureEconomyShapes();
@@ -2793,7 +2884,7 @@ app.post('/api/participant/action', async (req, res) => {
       }
       if (item.stock !== null) item.stock -= 1;
       feed(`🛍️ ${me.name} comprou "${item.name}" na lojinha!`);
-      return done({ balance: effectiveBalance(me.id), item: { id: item.id, name: item.name, price: item.price, stock: item.stock } });
+      return done({ balance: effectiveBalance(me.id), item: { id: item.id, name: item.name, desc: item.desc || '', link: item.link || null, price: item.price, stock: item.stock } });
     }
     case 'auctionBid': {
       if (!economyOn()) return fail('A economia Delfins está desligada agora.');

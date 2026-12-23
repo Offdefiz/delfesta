@@ -546,8 +546,16 @@
  .queue-pick .play-hint{flex:none;font-weight:900;font-size:20px;opacity:.9}
  .queue-confirm{border:3px solid #ffd34d;border-radius:22px;padding:20px;margin:14px 0;text-align:center}
  .queue-confirm .row{justify-content:center}
- .shop-grid{display:grid;gap:10px}
- .shop-item{display:flex;gap:12px;align-items:center;padding:14px;border-radius:20px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6)}
+ .shop-grid{display:grid;gap:12px}
+ @media(min-width:640px){.shop-grid{grid-template-columns:1fr 1fr}}
+ .shop-item{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:20px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6)}
+ .shop-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;background:#173f35}
+ .shop-desc{font-size:15px;line-height:1.45;color:#5f4b36;margin-top:4px}
+ .shop-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:auto}
+ .shop-link{font-weight:800;color:var(--pine)}
+ .shop-edit{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ .shop-edit input{width:104px;min-height:48px}
+ .shop-thumb{width:96px;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}
  body[data-device="tv"] .shop-item{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18)}
  .shop-item .who{flex:1;min-width:0}
  .price{font-weight:900;color:var(--pine);white-space:nowrap}
@@ -1417,7 +1425,7 @@ const HOST_FEEDBACK={
  setPartyCode:' Código da festa trocado e salvo!',
  economyToggle:'Economia Delfins atualizada.', economyRanking:'Ranking atualizado.',
  adjustCoins:'Saldo ajustado!', resetCoins:'Delfins zerados: todo mundo com 100 de novo.',
- shopAddItem:'Item na lojinha!', shopToggleItem:'Lojinha atualizada.', shopRemoveItem:'Item removido da lojinha.',
+ shopAddItem:'Item na lojinha!', shopToggleItem:'Lojinha atualizada.', shopUpdateItem:'Item atualizado.', shopRemoveItem:'Item removido da lojinha.',
  auctionItemAdd:'Item do leilão cadastrado!', auctionItemUpdate:'Item atualizado!',
  auctionItemRemove:'Item removido da lista.', auctionStart:'Leilão aberto no telão e no celular de todo mundo!',
  auctionOpen:'Leilão aberto no telão e no celular de todo mundo!', auctionSold:'VENDIDO! Debitado só do vencedor.',
@@ -1832,16 +1840,18 @@ function shopHtml(){
  if(!ecoOn()||!shopItems().length) return '';
  return `<details class="mais"><summary>Mais: lojinha da festa</summary><div><div class="shop-grid">${shopItems().map(i=>{
  const out=i.stock!==null&&i.stock!==undefined&&i.stock<=0;
- return `<div class="shop-item"><div class="who"><b>${esc(i.name)}</b>
+ return `<div class="shop-item">${i.img?`<img class="shop-img" src="/shop/${esc(i.img)}.svg" alt="" loading="lazy">`:''}
+ <div class="who"><b>${esc(i.name)}</b>${i.desc?`<div class="shop-desc">${esc(i.desc)}</div>`:''}
+ ${i.link?`<div><a class="shop-link" href="${esc(i.link)}" target="_blank" rel="noopener">Abrir página oficial do resgate</a></div>`:''}
  <div class="muted">${out?'Esgotado':(i.stock===null||i.stock===undefined?'Disponível':i.stock+' restante(s)')}</div></div>
- <span class="price">${i.price} delfins</span>
- <button ${out?'disabled':''} onclick="buyShopItem('${i.id}')">Comprar</button></div>`;}).join('')}</div></div></details>`;
+ <div class="shop-foot"><span class="price">${i.price} delfins</span>
+ <button ${out?'disabled':''} onclick="buyShopItem('${i.id}')">Comprar</button></div></div>`;}).join('')}</div></div></details>`;
 }
 async function buyShopItem(itemId){
  const item=shopItems().find(i=>i.id===itemId); if(!item) return;
  if(!await askConfirm({title:'Comprar "'+item.name+'" por '+item.price+' delfins?',okLabel:'Comprar'})) { msg('Compra cancelada — nada foi debitado.','warn'); return; }
  const r=await partAction('buyShopItem',{itemId});
- if(r) msg('Você comprou "'+item.name+'"! Novo saldo: '+r.balance+' delfins. Mostre o extrato ao anfitrião.');
+ if(r) msg('Você comprou "'+item.name+'"! Novo saldo: '+r.balance+' delfins. '+(item.link?'Resgate pelo link oficial no item, no seu CPF/conta.':'Mostre o extrato ao anfitrião para resgatar.'));
 }
 /* Leilão aberto ao vivo: todo mundo vê quem ofertou quanto, na hora.
  Lance é compromisso: confere saldo antes; só o vencedor paga, no
@@ -2115,11 +2125,16 @@ function hostDelfinsHtml(){
  const wallets=S.wallets||[];
  const walletOptions=wallets.map(w=>`<option value="${w.personId}">${esc(w.name)} — ${w.balance} delfins</option>`).join('');
  const a=S.auction, k=karaokeState(), cur=k.current, next=k.queue[0];
- const shopList=shopItems().length?shopItems().map(i=>`<div class="shop-item"><div class="who">
- <b>${esc(i.name)}</b><div class="muted">${i.active?'à venda':'oculto'} · ${i.stock===null||i.stock===undefined?'estoque ilimitado':'estoque '+i.stock}</div></div>
- <span class="price">${i.price} delfins</span>
+ const shopList=shopItems().length?shopItems().map(i=>`<div class="shop-item">
+ ${i.img?`<img class="shop-thumb" src="/shop/${esc(i.img)}.svg" alt="" loading="lazy">`:''}
+ <div class="who"><b>${esc(i.name)}</b>${i.desc?`<div class="shop-desc">${esc(i.desc)}</div>`:''}
+ <div class="muted">${i.active?'à venda':'oculto'} · ${i.stock===null||i.stock===undefined?'estoque ilimitado':'estoque '+i.stock}</div></div>
+ <div class="shop-edit"><label>Preço <input id="shopPrice-${i.id}" type="number" inputmode="numeric" min="1" value="${i.price}"></label>
+ <label>Estoque <input id="shopStock-${i.id}" type="number" inputmode="numeric" min="0" value="${i.stock===null||i.stock===undefined?'':i.stock}" placeholder="∞"></label>
+ <button class="secondary" onclick="updateShopItemHost('${i.id}')">Salvar</button></div>
+ <div class="shop-foot"><span class="price">${i.price} delfins</span><span>
  <button class="secondary" onclick="hostAction('shopToggleItem',{itemId:'${i.id}',active:${i.active?'false':'true'}})">${i.active?'Ocultar':'Mostrar'}</button>
- <button class="danger" onclick="confirmHostAction('Remover este item da lojinha?','shopRemoveItem',{itemId:'${i.id}'})">Remover</button></div>`).join('')
+ <button class="danger" onclick="confirmHostAction('Remover este item da lojinha?','shopRemoveItem',{itemId:'${i.id}'})">Remover</button></span></div></div>`).join('')
  :'<p class="muted">Nenhum item ainda. Cadastre um vale-prêmio abaixo.</p>';
  const auctionHtml=hostAuctionHtml();
  const karaokeHtml=`
@@ -2155,6 +2170,7 @@ function hostDelfinsHtml(){
  <h3 class="host-sub">Lojinha da festa</h3>
  <div class="shop-grid">${shopList}</div>
  <label for="shopName">Novo item</label><input id="shopName" placeholder="Ex.: vale sobremesa extra">
+ <label for="shopDesc">Descrição (o que ganha e como resgata)</label><input id="shopDesc" placeholder="Ex.: mostra o extrato ao anfitrião e retira na hora">
  <div class="row"><input id="shopPrice" type="number" inputmode="numeric" min="1" placeholder="Preço em delfins">
  <input id="shopStock" type="number" inputmode="numeric" min="0" placeholder="Estoque (vazio = ilimitado)"></div>
  <button onclick="addShopItemHost()">Adicionar à lojinha</button>
@@ -2171,10 +2187,17 @@ function adjustCoinsHost(){
 }
 function addShopItemHost(){
  const name=(($('shopName')||{}).value||'').trim();
+ const desc=(($('shopDesc')||{}).value||'').trim();
  const price=parseInt(($('shopPrice')||{}).value,10);
  const stockRaw=(($('shopStock')||{}).value||'').trim();
  if(!name||!price||price<1){ msg('Informe nome e preço do item.','warn'); return; }
- hostAction('shopAddItem',{name,price,stock:stockRaw===''?undefined:parseInt(stockRaw,10)});
+ hostAction('shopAddItem',{name,desc,price,stock:stockRaw===''?undefined:parseInt(stockRaw,10)});
+}
+function updateShopItemHost(itemId){
+ const price=parseInt(($('shopPrice-'+itemId)||{}).value,10);
+ const stockRaw=(($('shopStock-'+itemId)||{}).value||'').trim();
+ if(!price||price<1){ msg('Preço deve ser 1 delfin ou mais.','warn'); return; }
+ hostAction('shopUpdateItem',{itemId,price,stock:stockRaw===''?null:parseInt(stockRaw,10)});
 }
 /* Banco de piadas do leilão: embalagem misteriosa, vários estilos.
  O anfitrião sorteia, edita ou escreve a dele por item. */
@@ -3237,7 +3260,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-entrada-unica-ceia-tour-2';
+const APP_VERSION='2026-12-23-lojinha-catalogo';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->

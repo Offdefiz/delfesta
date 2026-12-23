@@ -140,7 +140,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-entrada-unica-ceia-tour-2' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-lojinha-catalogo' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -751,7 +751,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-entrada-unica-ceia-tour-2'") &&
+      home.includes("const APP_VERSION='2026-12-23-lojinha-catalogo'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -760,7 +760,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-entrada-unica-ceia-tour-2' &&
+      ver.version === '2026-12-23-lojinha-catalogo' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1024,6 +1024,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('delfins: anfitrião zera moedas (todos 100)',
       r.status === 200 && (await balOf(duda)) === 100 && (await balOf(rafa)) === 100 && (await balOf(gabi)) === 100);
 
+    // lojinha: catálogo aprovado semeado com imagem/descrição, sem duplicar
+    const catalog = (await stateOf(duda)).shop.items;
+    check('lojinha: catálogo de 17 itens com imagem e descrição',
+      catalog.length === 17 && catalog.every((i) => i.img && i.desc) &&
+      catalog.some((i) => i.name.includes('Egeo') && i.price === 80 && i.stock === 3 && i.link.includes('boticario.com.br')) &&
+      catalog.some((i) => i.name.includes('Não lavar louça') && i.price === 120 && i.stock === 2) &&
+      catalog.some((i) => i.name.includes('Serenata') && i.price === 100));
+    const imgRes = await fetch(BASE + '/shop/perfume.svg');
+    check('lojinha: imagem do item servida', imgRes.status === 200 && (await imgRes.text()).includes('<svg'));
     // lojinha: compra debita e baixa estoque; esgotado e inativo fora
     r = await req('POST', '/api/host/action',
       { action: 'shopAddItem', name: 'Vale sobremesa extra', price: 25, stock: 1 }, host);
@@ -1031,7 +1040,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'shopAddItem', name: 'Item oculto', price: 10 }, host);
     await req('POST', '/api/host/action', { action: 'shopToggleItem', itemId: r.data.item.id, active: false }, host);
     check('lojinha: participante só vê item ativo, anfitrião vê todos',
-      (await stateOf(duda)).shop.items.length === 1 && (await stateOf(host)).shop.items.length === 2);
+      (await stateOf(duda)).shop.items.length === 18 && (await stateOf(host)).shop.items.length === 19);
+    r = await req('POST', '/api/host/action',
+      { action: 'shopUpdateItem', itemId: shopItemId, price: 25, stock: 1 }, host);
+    check('lojinha: anfitrião edita preço/estoque', r.status === 200 && r.data.item.price === 25 && r.data.item.stock === 1);
     r = await req('POST', '/api/participant/action', { action: 'buyShopItem', itemId: shopItemId }, duda);
     check('lojinha: compra debita e baixa estoque',
       r.status === 200 && r.data.balance === 75 && r.data.item.stock === 0);
@@ -1565,10 +1577,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
     const afterReset = (await req('GET', '/api/state')).data;
-    check('resetParty: moedas/fila/loja/leilão zerados e pratos resemeados',
+    check('resetParty: moedas/fila/leilão zerados, catálogo da lojinha e pratos resemeados',
       r.status === 200 && afterReset.people.length === 0 &&
       afterReset.karaoke.queue.length === 0 && afterReset.karaoke.current === null &&
-      afterReset.shop.items.length === 0 && afterReset.auction === null &&
+      afterReset.shop.items.length === 17 && afterReset.auction === null &&
       afterReset.economy.enabled === true && afterReset.dishes.length === 13);
     const hostAfterReset = (await stateOf(host));
     check('resetParty: itens do leilão com foto sobrevivem, todos aguardando',
