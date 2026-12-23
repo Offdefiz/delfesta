@@ -648,12 +648,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-karaoke-telao2'") &&
+      home.includes("const APP_VERSION='2026-12-23-karaoke-telao3'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-karaoke-telao2' &&
+      ver.version === '2026-12-23-karaoke-telao3' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -674,6 +674,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('karaokê pedido pelo celular: busca por nome, link conferido e troca automática',
       home.includes('requestKaraokeSearch') && home.includes('Buscar karaokê e pedir') &&
       home.includes('openOfficialYouTube') && home.includes('Abrir no YouTube da TV'));
+    check('karaokê tela cheia x pequeno: palco cobre a TV, botão Diminuir/Tela cheia, voltar diminui antes de parar',
+      home.includes('.yt-stage.full{position:fixed;inset:0') &&
+      home.includes('function toggleYtSize') && home.includes('id="ytSizeBtn"') &&
+      home.includes('🗔 Diminuir') && home.includes('⛶ Tela cheia') &&
+      home.includes('let ytFull=true') &&
+      home.includes('if(ytFull&&(directSong||') &&
+      home.includes('música nova da fila nasce em tela cheia') &&
+      home.includes('slot.appendChild(ytNode)') && !home.includes('slot.replaceWith(ytNode)'));
+    check('avisinho de fila no telão: nome, música e posição, só música nova, sem roubar foco',
+      home.includes('function watchQueueToasts') && home.includes('knownQueueIds') &&
+      home.includes('adicionou') && home.includes('na fila · nº') &&
+      home.includes('#queueToast{position:fixed;right:22px;bottom:22px') &&
+      home.includes('pointer-events:none') && home.includes('queueToastBacklog'));
     const telaoRes = await fetch(BASE + '/telao');
     check('/telao manda Referrer-Policy que o player do YouTube aceita (sem erro 153)',
       (telaoRes.headers.get('referrer-policy') || '') === 'strict-origin-when-cross-origin');
