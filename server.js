@@ -55,7 +55,7 @@ function emptyState() {
     onboardingRewards: {}, // chave pessoa/roster -> { dishAt, tourAt } (+10 ceia, +10 tour, uma vez)
     // Pré-lançamento (23/12/2026): app bloqueado para participantes até
     // o anfitrião liberar na festa (24/12/2026, 22h). Sem liberação automática.
-    ceiaVersion: 0, // migração da lista da ceia (2 = lista de 23/12/2026)
+    ceiaVersion: 0, // migração da lista da ceia (3 = lista de 23/12/2026, sem duplicata)
     appLocked: false,
     prelaunchVersion: 0, // migração única que liga o bloqueio na divulgação
     avatars: {}, // chave rosterId|personId -> { kind, style, seed, bg, photo, version } (foto fora do polling)
@@ -332,7 +332,7 @@ function normalizeState() {
   // adicionou por conta própria fica. Entradas, avatares, contribuições
   // e delfins não são tocados. Idempotente pela ceiaVersion.
   let ceiaMigrated = false;
-  if (Number(state.ceiaVersion) < 2) {
+  if (Number(state.ceiaVersion) < 3) {
     const OLD_CEIA = new Set([
       'Tia Sandra|Farofa', 'Tia Sandra|Pudim', 'Mamis|Farofa', 'Mamis|Pudim',
       'Tia Bia|Salada', 'Tia Bia|Bolo',
@@ -346,7 +346,17 @@ function normalizeState() {
     ]);
     const canonWho = (w) => (w === 'Mamis' ? 'Tia Sandra' : w === 'Geovanna' ? 'Geovana' : w);
     const old = Array.isArray(state.dishes) ? state.dishes : [];
-    const custom = old.filter((d) => d.addedBy || !OLD_CEIA.has(`${d.who}|${d.dish}`));
+    // Prato adicionado pela própria pessoa que só repete o item novo
+    // dela (ex.: "Salada e mousse de maracujá" da Geovana) é duplicata
+    // da lista nova: sai, com a confirmação já transferida acima.
+    const isDuplicateOfNew = (d) => {
+      const who = canonWho(d.who);
+      const mine = CEIA_LIST.filter(([w]) => w === who).map(([, dish]) => dish.toLowerCase());
+      if (!mine.length) return false;
+      const text = String(d.dish || '').toLowerCase();
+      return mine.some((dish) => text.includes(dish));
+    };
+    const custom = old.filter((d) => (d.addedBy || !OLD_CEIA.has(`${d.who}|${d.dish}`)) && !isDuplicateOfNew(d));
     const seeded = CEIA_LIST.map(([who, dish]) => {
       const mine = old.filter((d) => canonWho(d.who) === who);
       const same = mine.find((d) => d.dish === dish);
@@ -359,7 +369,7 @@ function normalizeState() {
       return item;
     });
     state.dishes = [...seeded, ...custom];
-    state.ceiaVersion = 2;
+    state.ceiaVersion = 3;
     ceiaMigrated = true;
   }
   state.rounds = state.rounds.filter((r) => r.type === 'quiz');

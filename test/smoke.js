@@ -50,6 +50,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         { id: 'old2', who: 'Tia Sandra', dish: 'Pudim', arrived: false, rosterIds: ['c2-sandra'], confirmedBy: 'p-sandra', confirmedAt: 123 },
         { id: 'old3', who: 'Geovanna', dish: 'Batata gratinada', arrived: false, rosterIds: ['c7-geovana'] },
         { id: 'old4', who: 'Bianca', dish: 'Tutu de feijão', arrived: false, rosterIds: ['c5-bianca'] },
+        { id: 'old5', who: 'Geovana', dish: 'Salada e mousse de maracujá', arrived: false, addedBy: 'p-geovana', rosterIds: ['c7-geovana'], confirmedBy: 'p-geovana', confirmedAt: 124 },
       ],
       onboardingRewards: { 'c2-sandra': { dishAt: 123, dishMode: 'confirm' } },
     }));
@@ -63,7 +64,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         'Tia Simone|Bebidas;Geovana|Salada;Geovana|Mousse',
       JSON.stringify(migrated.dishes));
     check('migração ceia: confirmação antiga transferida pro prato novo',
-      migrated.dishes.find((d) => d.dish === 'Salpicão').confirmed === true);
+      migrated.dishes.find((d) => d.dish === 'Salpicão').confirmed === true &&
+      migrated.dishes.filter((d) => d.who === 'Geovana').every((d) => d.confirmed === true));
     console.log('Delfesta — smoke test');
 
     let r = await req('GET', '/healthz');
