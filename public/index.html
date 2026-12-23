@@ -338,7 +338,7 @@
  :root{
  --font:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
  --font-display:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
- --ink:#101613; --muted:rgba(16,22,19,.62);
+ --ink:#101613; --muted:rgba(10,26,20,.80);
  --pine:#0d3b2e; --terra:#d92b2b; --mustard:#e8c476;
  --glass:rgba(255,255,255,.58);
  --glass-strong:rgba(255,255,255,.74);
@@ -547,13 +547,17 @@
  .balance-chip.on{display:inline-flex}
  .balance-chip .coin{width:18px;height:18px;border-radius:50%;flex:none;
  background:radial-gradient(circle at 35% 30%,#f6e2a8,#d9a441 70%);box-shadow:inset 0 0 0 2px rgba(122,84,0,.35)}
+ /* Barra inferior FIXA estilo WhatsApp: sempre visível, nunca esconde
+ no scroll. Mora como filha direta do body (fora de section/main):
+ transform/backdrop-filter de ancestral quebra position:fixed e fazia
+ a barra sumir durante a rolagem no teste ao vivo de 23/12/2026. */
  .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
- z-index:40;width:min(560px,calc(100% - 20px));display:flex;gap:2px;padding:8px;
+ z-index:60;width:min(560px,calc(100% - 20px));display:flex;gap:2px;padding:8px;
  border-radius:30px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.75);
  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
  box-shadow:0 24px 60px rgba(6,32,24,.32),inset 0 1px 0 rgba(255,255,255,.9)}
  .tabbar button{flex:1;margin:0;padding:8px 2px 7px;min-height:58px;border-radius:22px;background:transparent;
- color:rgba(16,22,19,.58);box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;
+ color:rgba(10,26,20,.74);box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;
  font-size:12.5px;font-weight:700;position:relative;transition:background .25s var(--ease),color .2s var(--ease),transform .28s var(--spring)}
  .tabbar button:hover{filter:none;transform:none}
  .tabbar button:active{transform:scale(.94)}
@@ -567,15 +571,19 @@
  .tab-pane{display:none}
  .tab-pane.on{display:block}
  @keyframes paneIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
- body.has-tabbar main{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+ /* respiro inferior: nenhum conteúdo de aba fica atrás da barra fixa */
+ body.has-tabbar main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+ .tab-pane{padding-bottom:8px}
  .pane-head{margin:6px 4px 2px}
  .pane-head h2{font-size:30px;margin:0}
- .pane-head p{margin:4px 0 0;color:var(--muted);font-size:15px}
+ .pane-head p{margin:4px 0 0;color:#2c463a;font-size:15px;font-weight:600}
+ body[data-device="tv"] .pane-head p{color:#e6dcc4}
  .dot-team{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px}
  .list-row{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid rgba(16,22,19,.08)}
  .list-row:last-child{border-bottom:0}
  .list-row .who{flex:1;min-width:0}.list-row .who b{display:block}
- .list-row .who small{display:block;color:var(--muted);font-weight:600}
+ .list-row .who small{display:block;color:#2c463a;font-weight:650}
+ body[data-device="tv"] .list-row .who small{color:#e6dcc4}
  .host-nav{position:sticky;top:86px;z-index:25;display:flex;gap:8px;overflow-x:auto;padding:8px;
  margin:0 0 4px;border-radius:999px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.7);
  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
@@ -723,6 +731,10 @@
  <!-- TELÃO -->
  <section id="telao" class="hidden"></section>
 </main>
+<!-- Barra inferior do participante: filha direta do body, fora de
+main/section, para position:fixed nunca ser quebrado por transform
+de ancestral. Preenchida por renderParticipant, visível só nele. -->
+<nav id="tabbar" class="tabbar hidden" role="tablist" aria-label="Partes do Delfesta"></nav>
 
 <script>
 let view='join', hostToken=localStorage.getItem('delfesta_host')||'', partToken=localStorage.getItem('delfesta_part')||'';
@@ -730,7 +742,7 @@ let S=null, gameState={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
-function show(v){ view=v; ['installGate','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); document.body.classList.toggle('has-tabbar',v==='participant'); refresh(true); }
+function show(v){ view=v; ['installGate','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); document.body.classList.toggle('has-tabbar',v==='participant'); $('tabbar').classList.toggle('hidden',v!=='participant'); refresh(true); }
 const ROUTE=location.pathname.replace(/\/+$/,'').split('/').pop();
 const IS_HOST_ROUTE=ROUTE==='anfitriao';
 const IS_TELAO_ROUTE=ROUTE==='telao';
@@ -1678,17 +1690,17 @@ function tabBadges(){
 }
 function tabbarHtml(){
  const badges=tabBadges();
- return `<nav class="tabbar" role="tablist" aria-label="Partes do Delfesta">${TABS.map(t=>`
+ return TABS.map(t=>`
  <button type="button" role="tab" data-tab="${t.id}" class="${currentTab===t.id?'on':''}"
   aria-selected="${currentTab===t.id?'true':'false'}" aria-label="${t.label}${badges[t.id]?' — tem novidade':''}"
   onclick="goTab('${t.id}')">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t.icon}</svg>
   <span>${t.label}</span>${badges[t.id]?`<span class="tab-badge">${badges[t.id]}</span>`:''}
- </button>`).join('')}</nav>`;
+ </button>`).join('');
 }
 function paneHead(title,sub){ return `<div class="pane-head"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`; }
 function renderParticipant(){
- if(!S.me){ $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
+ if(!S.me){ $('tabbar').innerHTML=''; $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
  if(pendingPixId) currentTab='delfins';
  applyPendingPix();
  const moment=momentHtml(true);
@@ -1758,8 +1770,8 @@ function renderParticipant(){
   <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou, ceia e bugiganga.</small></span></div>
   <div class="list-row"><span class="who"><b>Delfins</b><small>Enviar e receber a moeda da festa, lojinha e leilão cego.</small></span></div>
   <div class="list-row"><span class="who"><b>Karaokê</b><small>Fila de músicas e votação das performances.</small></span></div>
- </div>`)
- +tabbarHtml();
+ </div>`);
+ $('tabbar').innerHTML=tabbarHtml();
 }
 
 /* ---------- telão ---------- */
