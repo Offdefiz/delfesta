@@ -635,19 +635,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('dashboard do telão: estatísticas reais e prioridade do momento ao vivo',
       home.includes('function telaoDashboardHtml') && home.includes('A festa em números') &&
       home.includes('function telaoPriority') &&
-      home.includes("const effectiveView=priority?'main':telaoView") &&
+      home.includes("const effectiveView=directSong?'karaoke':(priority?'main':telaoView)") &&
       home.includes("e.key==='d'||e.key==='D'") && home.includes("e.key==='Escape'"));
     check('dashboard no Fire Stick: botão grande focável, foco inicial e voltar fecha',
       home.includes('id="telaoDashBtn"') && home.includes('autofocus>Dashboard</button>') &&
       home.includes('.telao-actions button:focus') && home.includes('min-height:72px') &&
-      home.includes('window.delfestaCloseDashboard') && home.includes('controle remoto: OK no botão Dashboard'));
+      home.includes('window.delfestaCloseDashboard') && home.includes('setas escolhem, OK confirma, voltar fecha'));
+    check('karaokê no telão: catálogo focável, clique toca embed dentro do app, voltar para',
+      home.includes('id="telaoKaraokeBtn"') && home.includes('function telaoKaraokeCatalogHtml') &&
+      home.includes('function playDirectSong') && home.includes('karaoke-grid') &&
+      home.includes('karaoke-song') && home.includes("e.key.startsWith('Arrow')") &&
+      home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
+      home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-telao-update1'") &&
+      home.includes("const APP_VERSION='2026-12-23-karaoke-telao1'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-telao-update1' &&
+      ver.version === '2026-12-23-karaoke-telao1' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.2' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -716,10 +722,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('delfins: economia ligada, ranking oculto, telão sem saldo individual',
       telaoEco.economy.enabled === true && telaoEco.economy.ranking.length === 0 &&
       telaoEco.wallets === undefined && telaoEco.me === undefined);
-    check('karaokê: catálogo com 20 clássicos sem videoId inventado',
+    check('karaokê: catálogo com 20 clássicos e karaokê verificado em todos',
       telaoEco.karaokeCatalog.length === 20 &&
       telaoEco.karaokeCatalog[0].title === 'Evidências' &&
-      telaoEco.karaokeCatalog.every((c) => c.videoId === null && /karaoke$/.test(c.searchQuery)));
+      telaoEco.karaokeCatalog.every((c) => /^[A-Za-z0-9_-]{11}$/.test(c.videoId || '') && !!c.channel),
+      JSON.stringify(telaoEco.karaokeCatalog.map((c) => [c.title, c.videoId])));
     const hostEco = await stateOf(host);
     check('delfins: anfitrião vê resumo de carteiras, participante não',
       hostEco.wallets.length === 3 && hostEco.wallets.every((w) => w.balance === 100) &&
@@ -849,11 +856,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('delfins: ajuste do anfitrião não deixa saldo negativo', r.status === 400);
     await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
 
-    // karaokê: pedir do catálogo (sem vídeo) e por link, 1 por pessoa
+    // karaokê: pedir do catálogo já entra com vídeo; por link também; 1 por pessoa
     r = await req('POST', '/api/participant/action',
-      { action: 'karaokeRequest', title: 'Evidências', artist: 'Chitãozinho & Xororó' }, rafa);
-    check('karaokê: pedido do catálogo entra na fila sem vídeo',
-      r.status === 200 && r.data.position === 1 && r.data.hasVideo === false);
+      { action: 'karaokeRequest', catalogIndex: 0 }, rafa);
+    check('karaokê: pedido do catálogo entra na fila com karaokê pronto',
+      r.status === 200 && r.data.position === 1 && r.data.hasVideo === true);
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeRequest', title: 'Outra', artist: 'Alguém' }, rafa);
     check('karaokê: 1 pedido ativo por pessoa', r.status === 400);
@@ -897,13 +904,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('karaokê: histórico guarda a performance e current limpa',
       karaokeAfter.current === null && karaokeAfter.history[0].personName === 'Gabi');
 
-    // item do catálogo sem vídeo: anfitrião cola o link na hora de tocar
+    // item do catálogo toca direto, sem colar link
     r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
-    check('karaokê: sem vídeo e sem link, não toca (pede o link)', r.status === 400);
-    r = await req('POST', '/api/host/action',
-      { action: 'karaokeNext', url: 'https://www.youtube.com/watch?v=evidencias1' }, host);
-    check('karaokê: anfitrião cola link do catálogo na hora',
-      r.status === 200 && r.data.current.title === 'Evidências' && r.data.current.videoId === 'evidencias1');
+    check('karaokê: catálogo toca direto no telão, sem colar link',
+      r.status === 200 && r.data.current.title === 'Evidências' &&
+      r.data.current.videoId === telaoEco.karaokeCatalog[0].videoId, JSON.stringify(r.data));
     await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
     r = await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
     check('karaokê: votação sem votos paga 0 ao cantor', r.data.result.singerEarned === 0);

@@ -430,34 +430,40 @@ function closeOpenMoment(exceptKind, exceptId) {
 }
 
 // ---------- economia Delfins + karaokê ----------
-// Catálogo curado de clássicos de festa brasileira: só título/artista,
-// videoId null (sem inventar vídeo). O pedido entra na fila assim e o
-// anfitrião cola o link na hora de tocar (karaokeNext com url/videoId),
-// ou o participante cola o link direto no pedido.
+// Catálogo curado de clássicos de festa brasileira com karaokê do YouTube
+// verificado em 23/12/2026 (vídeo existe e aparece incorporado fora do
+// YouTube; canais de karaokê com letra/playback). Clicar no telão toca o
+// embed dentro do app; pedir pelo celular já entra na fila com o vídeo.
 const KARAOKE_CATALOG = [
-  ['Evidências', 'Chitãozinho & Xororó', 'sertanejo'],
-  ['Pense em Mim', 'Leandro & Leonardo', 'sertanejo'],
-  ['É o Amor', 'Zezé Di Camargo & Luciano', 'sertanejo'],
-  ['Boate Azul', 'Bruno & Marrone', 'sertanejo'],
-  ['Infiel', 'Marília Mendonça', 'sertanejo'],
-  ['Dormi na Praça', 'Bruno & Marrone', 'sertanejo'],
-  ['Cheia de Manias', 'Raça Negra', 'pagode'],
-  ['Deixa Acontecer', 'Grupo Revelação', 'pagode'],
-  ['Deixa a Vida Me Levar', 'Zeca Pagodinho', 'samba'],
-  ['Telegrama', 'Exaltasamba', 'pagode'],
-  ['Tempo Perdido', 'Legião Urbana', 'rock'],
-  ['Eduardo e Mônica', 'Legião Urbana', 'rock'],
-  ['Anna Júlia', 'Los Hermanos', 'rock'],
-  ['Pintura Íntima', 'Kid Abelha', 'pop'],
-  ['Malandragem', 'Cássia Eller', 'mpb'],
-  ['País Tropical', 'Jorge Ben Jor', 'mpb'],
-  ['Não Quero Dinheiro', 'Tim Maia', 'soul'],
-  ['Olhos Coloridos', 'Sandra de Sá', 'soul'],
-  ['Garçom', 'Reginaldo Rossi', 'brega'],
-  ['Fogo e Paixão', 'Wando', 'brega'],
-].map(([title, artist, genre]) => ({
-  title, artist, genre, videoId: null, searchQuery: `${title} ${artist} karaoke`,
+  ['Evidências', 'Chitãozinho & Xororó', 'sertanejo', 'FEKcoaW2E2s', 'Ponto do Karaokê 2'],
+  ['Pense em Mim', 'Leandro & Leonardo', 'sertanejo', '2qFAS_9NYrQ', 'Karaokê Line'],
+  ['É o Amor', 'Zezé Di Camargo & Luciano', 'sertanejo', '9M8cr3nhYrg', 'PARTY TYME KARAOKE em português'],
+  ['Boate Azul', 'Bruno & Marrone', 'sertanejo', 'whTADS3tplA', 'Ponto do Karaokê 2'],
+  ['Infiel', 'Marília Mendonça', 'sertanejo', '8scz0n_26Ck', 'KaraFun Karaoke'],
+  ['Dormi na Praça', 'Bruno & Marrone', 'sertanejo', 'XE4Y2dyUntE', 'Karaokê Viny Teclas'],
+  ['Cheia de Manias', 'Raça Negra', 'pagode', '_o-LS5yz5tE', 'Karaokê Viny Teclas'],
+  ['Deixa Acontecer', 'Grupo Revelação', 'pagode', 'Q0Lr4BZLixg', 'Karaokê Show Oficial'],
+  ['Deixa a Vida Me Levar', 'Zeca Pagodinho', 'samba', 'hC_zmWZZ8_4', 'Samba-Okê'],
+  ['Telegrama', 'Exaltasamba', 'pagode', '54yc1rchRCI', 'PARTY TYME KARAOKE em português'],
+  ['Tempo Perdido', 'Legião Urbana', 'rock', '6r2mzyBOUGA', 'LiveSing Karaokê'],
+  ['Eduardo e Mônica', 'Legião Urbana', 'rock', 'l4preSy0hvw', 'Sua Voz e Violão'],
+  ['Anna Júlia', 'Los Hermanos', 'rock', 'd_sQIBh01GQ', 'Sfalsin Produções Karaokê'],
+  ['Pintura Íntima', 'Kid Abelha', 'pop', 'R4A061sNqBQ', 'Karaokê Show Oficial'],
+  ['Malandragem', 'Cássia Eller', 'mpb', '1NNm7C0sMm0', 'LiveSing Karaokê'],
+  ['País Tropical + Arerê', 'Ivete Sangalo (medley)', 'mpb', 'L5SvWhmZUQo', 'Karaoke Ample'],
+  ['Não Quero Dinheiro', 'Tim Maia', 'soul', 'wILoQyKYxiU', 'Clubinho do Karaokê'],
+  ['Olhos Coloridos', 'Sandra de Sá', 'soul', 'T4n5qaRVoRU', 'Alysson Peña Karaokê'],
+  ['Garçom', 'Reginaldo Rossi', 'brega', 'paEuuY8hyXs', 'Singer! Karaokê'],
+  ['Fogo e Paixão', 'Wando', 'brega', 'm7LUThIhxlQ', 'Cante Karaokê'],
+].map(([title, artist, genre, videoId, channel]) => ({
+  title, artist, genre, videoId, channel, searchQuery: `${title} ${artist} karaoke`,
 }));
+function catalogVideoFor(title, artist) {
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const hit = KARAOKE_CATALOG.find((c) => c.videoId && norm(c.title) === norm(title)
+    && (!artist || norm(c.artist) === norm(artist)));
+  return hit ? hit.videoId : null;
+}
 const START_BALANCE = 100;
 const SKIP_QUEUE_PRICE = 40;
 function ensureEconomyShapes() {
@@ -473,6 +479,11 @@ function ensureEconomyShapes() {
   if (!Array.isArray(state.karaoke.history)) state.karaoke.history = [];
   if (!state.karaoke.skipUsed || typeof state.karaoke.skipUsed !== 'object') state.karaoke.skipUsed = {};
   if (state.karaoke.current !== null && typeof state.karaoke.current !== 'object') state.karaoke.current = null;
+  // Pedido antigo do catálogo (sem vídeo gravado) ganha o karaokê verificado.
+  for (const q of state.karaoke.queue) if (!q.videoId) q.videoId = catalogVideoFor(q.title, q.artist);
+  if (state.karaoke.current && !state.karaoke.current.videoId) {
+    state.karaoke.current.videoId = catalogVideoFor(state.karaoke.current.title, state.karaoke.current.artist);
+  }
 }
 const economyOn = () => { ensureEconomyShapes(); return state.economy.enabled; };
 // Carteira nasce com 100 delfins (adulto e criança igual), uma vez só:
@@ -819,7 +830,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-telao-update1';
+const APP_VERSION = '2026-12-23-karaoke-telao1';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.2', versionCode: 3, url: '/delfesta-telao.apk' };
@@ -1840,7 +1851,8 @@ app.post('/api/host/action', async (req, res) => {
         if (closedVoting) return done({ closedVoting, current: null });
         return fail('Fila do karaokê vazia.');
       }
-      // Item do catálogo entra sem vídeo: o anfitrião cola o link aqui.
+      if (!next.videoId) next.videoId = catalogVideoFor(next.title, next.artist);
+      // Fora do catálogo e sem vídeo: o anfitrião cola o link aqui.
       if (p.url || p.videoId) {
         const videoId = extractVideoId(p.videoId || p.url);
         if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
@@ -2007,10 +2019,15 @@ app.post('/api/participant/action', async (req, res) => {
     case 'karaokeRequest': {
       ensureEconomyShapes();
       let videoId = null;
+      const catalogItem = Number.isInteger(p.catalogIndex) ? KARAOKE_CATALOG[p.catalogIndex] : null;
+      if (catalogItem) {
+        p.title = catalogItem.title; p.artist = catalogItem.artist; videoId = catalogItem.videoId || null;
+      }
       if (p.url || p.videoId) {
         videoId = extractVideoId(p.videoId || p.url);
         if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
       }
+      if (!videoId && !p.url && !p.videoId) videoId = catalogVideoFor(p.title, p.artist);
       const title = String(p.title || '').trim().slice(0, 80) || (videoId ? 'Música do link' : '');
       if (!title) return fail('Informe a música (título ou link do YouTube).');
       const active = state.karaoke.queue.some((q) => q.personId === me.id)

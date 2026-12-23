@@ -538,6 +538,16 @@
  .karaoke-now .singer{font-size:clamp(20px,3vw,32px);font-weight:750;color:var(--terra)}
  body[data-device="tv"] .karaoke-now .singer{color:#e88a6d}
  .big-stars{font-size:clamp(40px,7vw,76px);letter-spacing:8px;color:var(--mustard);line-height:1.1}
+ .karaoke-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin:14px 0}
+ .karaoke-song{text-align:left;min-height:104px;padding:18px 20px;border-radius:22px;font-size:24px;line-height:1.15}
+ .karaoke-song b{display:block;font-size:28px;letter-spacing:-.02em}
+ .karaoke-song small{display:block;margin-top:6px;font-size:19px;font-weight:650;opacity:.82}
+ .karaoke-song:focus{outline:5px solid #ffd34d;outline-offset:3px}
+ .karaoke-song:disabled{opacity:.45}
+ .karaoke-controls{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+ .karaoke-controls button{min-height:72px;padding:14px 30px;font-size:24px;border-radius:999px}
+ .karaoke-controls button:focus{outline:5px solid #ffd34d;outline-offset:3px}
+ body[data-device="tv"] .yt-wrap{max-height:72vh}
  .host-sub{border-top:2px dashed rgba(16,22,19,.14);padding-top:14px;margin-top:18px}
  body[data-device="tv"] .host-sub{border-top-color:rgba(255,255,255,.2)}
 
@@ -1308,12 +1318,12 @@ function catalogListHtml(){
  .filter(c=>!q||norm(c.title+' '+c.artist).includes(q));
  if(!items.length) return '<p class="muted">Nenhuma música do catálogo com essa busca. Cole um link do YouTube abaixo.</p>';
  return items.map(c=>`<button type="button" class="guest" onclick="requestCatalog(${c.idx})">
- <span class="who"><b>${esc(c.title)}</b><small>${esc(c.artist)}</small></span><span class="st">pedir</span></button>`).join('');
+ <span class="who"><b>${esc(c.title)}</b><small>${esc(c.artist)}${c.videoId?' · karaokê pronto':''}</small></span><span class="st">pedir</span></button>`).join('');
 }
 function onCatalogSearch(v){ catalogQuery=v; const el=$('karaokeCatalog'); if(el) el.innerHTML=catalogListHtml(); }
 async function requestCatalog(idx){
  const c=(karaokeState().catalog||[])[idx]; if(!c) return;
- await partAction('karaokeRequest',{title:c.title,artist:c.artist});
+ await partAction('karaokeRequest',{catalogIndex:idx,title:c.title,artist:c.artist,videoId:c.videoId||undefined});
 }
 async function requestKaraokeLink(){
  const url=(($('karaokeUrl')||{}).value||'').trim();
@@ -1358,7 +1368,7 @@ function karaokeHtml(){
  requestHtml='<p class="muted">Você está cantando agora. Depois pode pedir outra.</p>';
  }else{
  requestHtml=`<h3>Pedir uma música</h3>
- <p class="muted">Um pedido por pessoa. Toque numa música do catálogo ou cole um link do YouTube.</p>
+ <p class="muted">Um pedido por pessoa. Música do catálogo já entra com o karaokê pronto pro telão; ou cole um link do YouTube.</p>
  <label for="karaokeSearch">Buscar no catálogo</label>
  <input id="karaokeSearch" placeholder="Título ou artista…" autocomplete="off" value="${esc(catalogQuery)}" oninput="onCatalogSearch(this.value)">
  <div class="catalog-list" id="karaokeCatalog">${catalogListHtml()}</div>
@@ -1832,9 +1842,57 @@ visual — o telão mostra o principal e, quando acaba, volta para a
 dashboard se era lá que estava. O iframe do YouTube segue preservado
 pelo ytKey, como antes. */
 let telaoView='main';
-const APP_VERSION='2026-12-23-telao-update1';
+let directSong=null; /* karaokê tocado direto no telão: local, não mexe em fila/votação/delfins */
+let directPaused=false;
+function playDirectSong(idx){
+ const c=(karaokeState().catalog||[])[idx];
+ const cur=karaokeState().current;
+ if(!c||!c.videoId||cur) return;
+ directSong={title:c.title,artist:c.artist,videoId:c.videoId,channel:c.channel||''};
+ directPaused=false; karaokeUnlocked=true;
+ localStorage.setItem('delfesta_karaoke_unlocked','1');
+ telaoView='karaoke'; renderTelao();
+ setTimeout(()=>{ const b=$('directPauseBtn'); if(b) b.focus(); },50);
+}
+function stopDirectSong(){ directSong=null; directPaused=false; telaoView='karaoke'; renderTelao();
+ setTimeout(()=>{ const b=document.querySelector('.karaoke-song:not(:disabled)'); if(b) b.focus(); },50); }
+function toggleDirectPause(){
+ const f=document.getElementById('ytFrame'); if(!f||!directSong) return;
+ directPaused=!directPaused;
+ f.contentWindow.postMessage(JSON.stringify({event:'command',func:directPaused?'pauseVideo':'playVideo',args:[]}),'*');
+ const b=$('directPauseBtn'); if(b) b.textContent=directPaused?'▶ Continuar':'⏸ Pausar';
+}
+function telaoKaraokeCatalogHtml(){
+ const k=karaokeState(), cur=k.current;
+ const busy=!!cur;
+ const queueNote=k.queue.length
+  ?'A fila ('+k.queue.length+' pedido(s)) continua guardada e toca depois, na ordem. Tocar aqui não muda fila, votação nem delfins.'
+  :'Toque numa música e ela toca agora, aqui no telão, sem abrir o YouTube.';
+ return `<div class="card"><h2>Karaokê — escolha a música</h2>
+ <p class="dash-note" style="font-size:22px">${busy?'Tem performance rolando agora ('+esc(cur.personName)+' — '+esc(cur.title)+'). Quando acabar, o catálogo libera.':queueNote}</p>
+ <div class="karaoke-grid">${(k.catalog||[]).map((c,i)=>`<button type="button" id="karaokeSong${i}" class="karaoke-song" ${(!c.videoId||busy)?'disabled':''} onclick="playDirectSong(${i})">
+ <b>${esc(c.title)}</b><small>${esc(c.artist)}${c.videoId?' · karaokê com letra':' · sem vídeo verificado'}</small></button>`).join('')}</div>
+ <p class="muted">Controle remoto: setas escolhem, OK toca. Voltar sai da música e volta pra esta lista.</p></div>`;
+}
+function directSongHtml(){
+ if(!directSong) return '';
+ const k=karaokeState();
+ return `<div class="card"><h2>🎤 ${esc(directSong.title)}</h2>
+ <p class="singer" style="text-align:center">${esc(directSong.artist)}${directSong.channel?' · karaokê: '+esc(directSong.channel):''}</p>
+ <div class="yt-wrap" id="ytSlot"></div>
+ <div class="karaoke-controls">
+ <button type="button" id="directPauseBtn" onclick="toggleDirectPause()">${directPaused?'▶ Continuar':'⏸ Pausar'}</button>
+ <button type="button" id="directStopBtn" class="secondary" onclick="stopDirectSong()">⏹ Parar e voltar à lista</button>
+ </div>
+ <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle para a música.</p></div>`;
+}
+const APP_VERSION='2026-12-23-karaoke-telao1';
 window.delfestaTelaoView=()=>telaoView;
-window.delfestaCloseDashboard=()=>{ if(telaoView==='dashboard'){ setTelaoView('main'); return true; } return false; };
+window.delfestaCloseDashboard=()=>{
+ if(directSong){ stopDirectSong(); return true; }
+ if(telaoView!=='main'){ setTelaoView('main'); return true; }
+ return false;
+};
 let telaoFocusInit=false;
 let apkUpdateUrl=null;
 function telaoApkVersion(){ const m=/DelfestaTelao\/(\d+)\.(\d+)/.exec(navigator.userAgent); return m?[+m[1],+m[2]]:null; }
@@ -1856,12 +1914,14 @@ async function checkAppVersion(){
   const k=karaokeState().current;
   // Recarrega com URL versionada: expulsa qualquer HTML antigo preso no
   // cache da WebView, sem cortar karaokê tocando.
-  if(d.version&&d.version!==APP_VERSION&&!(k&&k.status==='playing')) location.replace('/telao?v='+Date.now());
+  if(d.version&&d.version!==APP_VERSION&&!directSong&&!(k&&k.status==='playing')) location.replace('/telao?v='+Date.now());
  }catch(e){}
 }
 setInterval(checkAppVersion,45000);
 setTimeout(checkAppVersion,3000);
-function setTelaoView(v){ telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); const b=$(v==='dashboard'?'telaoBackBtn':'telaoDashBtn'); if(b) b.focus(); }
+function setTelaoView(v){ telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'});
+ const b=v==='karaoke'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn'):$(v==='dashboard'?'telaoBackBtn':'telaoDashBtn');
+ if(b) b.focus(); }
 function telaoPriority(){
  const k=karaokeState();
  if(k.current&&(k.current.status==='playing'||k.current.status==='voting')) return true;
@@ -1947,7 +2007,8 @@ function telaoDashboardHtml(){
 function renderTelao(){
  const focusId=document.activeElement&&$('telao').contains(document.activeElement)?document.activeElement.id:null;
  const kcur=karaokeState().current;
- const newYtKey=(kcur&&kcur.status==='playing'&&kcur.videoId&&karaokeUnlocked)?kcur.videoId:'';
+ if(kcur&&directSong){ directSong=null; directPaused=false; }
+ const newYtKey=directSong?directSong.videoId:((kcur&&kcur.status==='playing'&&kcur.videoId&&karaokeUnlocked)?kcur.videoId:'');
  const oldFrame=document.getElementById('ytFrame');
  const ytNode=(oldFrame&&ytKey&&ytKey===newYtKey)?oldFrame:null;
  const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
@@ -1964,18 +2025,20 @@ function renderTelao(){
  :presentTotal===0?'Esperando a família chegar — entrem pelo celular'
  :S.missionWave&&S.missionWave.active?' Missão secreta rolando… quem será?':' Placar ao vivo';
  const priority=telaoPriority();
- const effectiveView=priority?'main':telaoView;
+ const effectiveView=directSong?'karaoke':(priority?'main':telaoView);
  const topBar=`<div class="telao-top">
  <div><span class="tv-state">${tvState}</span><h1>${esc(S.party?S.party.name:'Delfesta')}</h1></div>
  <div class="telao-actions">
- ${effectiveView==='dashboard'
- ?'<button type="button" id="telaoBackBtn" onclick="setTelaoView(\'main\')" autofocus>← Voltar ao telão</button>'
- :'<button type="button" id="telaoDashBtn" onclick="setTelaoView(\'dashboard\')" autofocus>Dashboard</button>'}
+ ${effectiveView!=='main'
+ ?'<button type="button" id="telaoBackBtn" onclick="setTelaoView(\'main\')">← Voltar ao telão</button>'
+ :'<button type="button" id="telaoDashBtn" onclick="setTelaoView(\'dashboard\')" autofocus>Dashboard</button><button type="button" id="telaoKaraokeBtn" class="secondary" onclick="setTelaoView(\'karaoke\')">🎤 Karaokê</button>'}
  ${apkUpdateUrl?'<button type="button" class="secondary" onclick="updateTelaoApp()">Atualizar app</button>':''}
  <button type="button" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
  </div></div>
  ${priority&&telaoView==='dashboard'?'<p class="dash-note" style="text-align:center">Momento ao vivo em destaque — a dashboard volta sozinha quando ele acabar.</p>':''}`;
- $('telao').innerHTML=topBar+(effectiveView==='dashboard'
+ $('telao').innerHTML=topBar+(effectiveView==='karaoke'
+ ?(directSong?directSongHtml():telaoKaraokeCatalogHtml())
+ :effectiveView==='dashboard'
  ?`<h2 style="font-size:clamp(30px,4vw,48px);margin:4px 0 16px">A festa em números</h2>${telaoDashboardHtml()}`
  :`
  ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy"></div>
@@ -2004,18 +2067,18 @@ function renderTelao(){
  <span class="hc">${h.present}/${h.total}</span></div>`).join('')}</div>
  </div>
  </div>`)
- +'<p class="muted" style="text-align:center">Delfesta · placar ao vivo · controle remoto: OK no botão Dashboard abre as estatísticas, voltar fecha</p>';
+ +'<p class="muted" style="text-align:center">Delfesta · controle remoto: setas escolhem, OK confirma, voltar fecha</p>';
  /* Iframe do YouTube: só nasce/troca quando o vídeo muda. Se é o mesmo
  vídeo, o nó antigo volta pro lugar — o polling não reinicia a música. */
  if(newYtKey){
  const slot=document.getElementById('ytSlot');
  if(slot){
  if(ytNode) slot.replaceWith(ytNode);
- else slot.innerHTML='<iframe id="ytFrame" title="Karaokê no YouTube" src="https://www.youtube.com/embed/'+encodeURIComponent(newYtKey)+'?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+ else slot.innerHTML='<iframe id="ytFrame" title="Karaokê no YouTube" src="https://www.youtube.com/embed/'+encodeURIComponent(newYtKey)+'?autoplay=1&rel=0&enablejsapi=1&playsinline=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
  }
  }
  ytKey=newYtKey;
- const fb=$(focusId||(!telaoFocusInit?'telaoDashBtn':''));
+ const fb=$(focusId||(!telaoFocusInit&&effectiveView==='main'?'telaoDashBtn':''));
  if(fb&&(focusId||!telaoFocusInit)) fb.focus();
  telaoFocusInit=true;
 }
@@ -2081,7 +2144,25 @@ document.addEventListener('keydown',e=>{
  if(view!=='telao') return;
  if(e.key==='f'||e.key==='F') toggleFullscreen();
  else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
- else if(e.key==='Escape'||e.key==='Backspace') setTelaoView('main');
+ else if(e.key==='k'||e.key==='K') setTelaoView('karaoke');
+ else if(e.key==='Escape'||e.key==='Backspace'){ if(directSong) stopDirectSong(); else setTelaoView('main'); }
+ else if(e.key.startsWith('Arrow')){
+  const btns=[...document.querySelectorAll('#telao button:not(:disabled)')].filter(b=>b.offsetParent!==null);
+  if(!btns.length) return;
+  e.preventDefault();
+  const cur=document.activeElement;
+  if(!btns.includes(cur)){ btns[0].focus(); return; }
+  const r=cur.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+  let best=null,bestScore=1e18;
+  for(const b of btns){ if(b===cur) continue; const q=b.getBoundingClientRect(), x=q.left+q.width/2, y=q.top+q.height/2;
+   const dx=x-cx, dy=y-cy;
+   const ok=e.key==='ArrowRight'?dx>10:e.key==='ArrowLeft'?dx<-10:e.key==='ArrowDown'?dy>10:dy<-10;
+   if(!ok) continue;
+   const score=(e.key==='ArrowLeft'||e.key==='ArrowRight')?Math.abs(dx)+Math.abs(dy)*3:Math.abs(dy)+Math.abs(dx)*3;
+   if(score<bestScore){bestScore=score;best=b;}
+  }
+  if(best){ best.focus(); best.scrollIntoView({block:'nearest'}); }
+ }
 });
 function toggleFullscreen(){
  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
