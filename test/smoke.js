@@ -133,7 +133,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-anfitriao-ok' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-anfitriao-no-app' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -484,7 +484,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest servido (Delfesta, standalone, ícones 192/512/maskable)',
       manifestRes.ok && manifest.short_name === 'Delfesta' && manifest.display === 'standalone' &&
       manifest.icons.some((i) => i.sizes === '192x192') &&
-      manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+      manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable') &&
+      manifest.scope === '/' && manifest.start_url === '/');
     for (const iconPath of ['/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/favicon-32.png']) {
       const iconRes = await fetch(BASE + iconPath);
       check('ícone servido: ' + iconPath, iconRes.ok && (await iconRes.arrayBuffer()).byteLength > 100);
@@ -691,7 +692,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-anfitriao-ok'") &&
+      home.includes("const APP_VERSION='2026-12-23-anfitriao-no-app'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -700,7 +701,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-anfitriao-ok' &&
+      ver.version === '2026-12-23-anfitriao-no-app' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1308,6 +1309,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeUx.includes('Mais: enviar/receber delfins') &&
       homeUx.includes('Mais: lojinha da festa') &&
       homeUx.includes('Mais: ceia e outras coisas'));
+    check('ux: anfitrião discreto no Mais da aba Eu, dentro do app (PWA iPhone)',
+      homeUx.includes('Mais: ceia e outras coisas') &&
+      homeUx.indexOf('Anfitrião</b><small>Só para quem conduz') > homeUx.indexOf('Mais: ceia e outras coisas') &&
+      homeUx.includes('function openHostFromApp') &&
+      homeUx.includes("history.pushState(null,'','/anfitriao')") &&
+      homeUx.includes('function backToParty') &&
+      homeUx.includes("addEventListener('popstate'") &&
+      homeUx.includes('← Voltar à festa'));
     check('ux: cockpit do anfitrião com desfazer',
       homeUx.includes('function hostCockpitHtml') && homeUx.includes('Agora na festa') &&
       homeUx.includes('Desfazer:'));

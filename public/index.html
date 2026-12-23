@@ -1026,6 +1026,7 @@
  <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password"
  onkeydown="if(event.key==='Enter')hostLogin()">
  <button class="big" onclick="hostLogin()"><span class="ic"></span><span>Entrar</span></button>
+ <button type="button" class="secondary" style="width:100%;margin-top:10px" onclick="backToParty()">← Voltar à festa</button>
  </div>
  </section>
 
@@ -1103,10 +1104,24 @@ const ROUTE=location.pathname.replace(/\/+$/,'').split('/').pop();
 const IS_HOST_ROUTE=ROUTE==='anfitriao';
 const IS_TELAO_ROUTE=ROUTE==='telao';
 function goHome(){
- if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
- else if(IS_TELAO_ROUTE) show('telao');
+ const r=location.pathname.replace(/\/+$/,'').split('/').pop();
+ if(r==='anfitriao') show(hostToken?'host':'hostAuth');
+ else if(r==='telao') show('telao');
  else show(partToken?'participant':'join');
 }
+/* Anfitrião dentro do próprio app (iPhone na tela de início): troca de
+ tela sem recarregar e sem sair do PWA — o manifest tem scope '/', então
+ /anfitriao mora dentro do app. A sessão de participante (delfesta_part)
+ não é tocada: voltar cai na festa do mesmo jeito que estava. */
+function openHostFromApp(){
+ try{ history.pushState(null,'','/anfitriao'); }catch(e){}
+ show(hostToken?'host':'hostAuth'); window.scrollTo({top:0,behavior:'instant'});
+}
+function backToParty(){
+ try{ history.pushState(null,'','/'); }catch(e){}
+ show(partToken?'participant':'join'); window.scrollTo({top:0,behavior:'instant'});
+}
+window.addEventListener('popstate',()=>goHome());
 async function api(path,opts={},token){
  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),12000);
  let r;
@@ -2386,7 +2401,7 @@ function renderHost(){
  const openPoll=(S.polls||[]).find(x=>x.status==='open');
  const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
  const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
- $('host').innerHTML=hostCockpitHtml()+`
+ $('host').innerHTML='<div style="margin:0 0 10px"><button type="button" class="secondary" onclick="backToParty()">← Voltar à festa</button></div>'+hostCockpitHtml()+`
  <nav class="host-nav" aria-label="Seções do anfitrião"><button type="button" onclick="document.getElementById('host-inicio').scrollIntoView({behavior:'smooth'})">Início</button><button type="button" onclick="document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">Conduzir</button><button type="button" onclick="hostPanel='delfins';refresh(true);setTimeout(()=>document.getElementById('host-delfins').scrollIntoView({behavior:'smooth'}),350)">Delfins e karaokê</button><button type="button" onclick="document.getElementById('host-config').scrollIntoView({behavior:'smooth'})">Configurações</button><button type="button" onclick="document.getElementById('host-feed').scrollIntoView({behavior:'smooth'})">Acontecendo</button></nav>
  <div class="card" id="host-inicio"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
  <div class="status-strip">
@@ -2736,6 +2751,8 @@ function renderParticipant(){
  <details class="mais"><summary>Mais: ceia e outras coisas</summary>
  <div class="list-row"><span class="who"><b>Ceia: quem leva o quê</b><small>A lista de pratos, numa página só dela.</small></span>
  <button class="secondary" onclick="openCeia()">Abrir</button></div>
+ <div class="list-row"><span class="who"><b>Anfitrião</b><small>Só para quem conduz a festa, com código próprio.</small></span>
+ <button class="secondary" onclick="openHostFromApp()">Abrir</button></div>
  </details>
  ${installInviteHtml()}
  ${pushCardHtml()}
@@ -2969,7 +2986,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-anfitriao-ok';
+const APP_VERSION='2026-12-23-anfitriao-no-app';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
