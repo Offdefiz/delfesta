@@ -648,12 +648,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-fila-livre30'") &&
+      home.includes("const APP_VERSION='2026-12-23-fila-telao-host'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-fila-livre30' &&
+      ver.version === '2026-12-23-fila-telao-host' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1064,6 +1064,37 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: dudaQueueId }, host);
     check('karaokê: anfitrião remove pedido da fila (sobra a que a Gabi enfileirou cantando)',
       r.status === 200 && (await req('GET', '/api/state')).data.karaoke.queue.length === 1);
+
+    // poder de anfitrião no telão: selecionar qualquer da fila e iniciar
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', catalogIndex: 2 }, rafa);
+    const rafaPickId = r.data.queueId;
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', catalogIndex: 3 }, duda);
+    const dudaPickId = r.data.queueId;
+    r = await req('POST', '/api/telao/karaoke-start', { queueId: dudaPickId });
+    const afterPick = (await req('GET', '/api/state')).data.karaoke;
+    check('telão: OK numa música fora de ordem inicia ela e o resto mantém a ordem',
+      r.status === 200 && r.data.current.personName === 'Duda' &&
+      afterPick.current.personName === 'Duda' &&
+      afterPick.queue.map((q) => q.personName).join(',') === 'Gabi,Rafa',
+      JSON.stringify(afterPick.queue));
+    r = await req('POST', '/api/telao/karaoke-start', { queueId: rafaPickId });
+    check('telão: trocar com música tocando pede confirmação e não corta',
+      r.status === 409 && r.data.needsConfirm === true &&
+      (await req('GET', '/api/state')).data.karaoke.current.personName === 'Duda');
+    r = await req('POST', '/api/telao/karaoke-start', { queueId: rafaPickId, confirmReplace: true });
+    const afterReplace = (await req('GET', '/api/state')).data.karaoke;
+    check('telão: confirmar troca encerra a anterior sem votação e inicia a escolhida',
+      r.status === 200 && afterReplace.current.personName === 'Rafa' &&
+      afterReplace.queue.length === 1 && afterReplace.queue[0].personName === 'Gabi');
+    await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
+    await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
+    check('telão: fila selecionável, confirmação e automático no front',
+      home.includes('Fila do karaokê — setas escolhem, OK toca agora') &&
+      home.includes('queue-pick') && home.includes('/api/telao/karaoke-start') &&
+      home.includes('Sim, tocar essa agora') && home.includes('function maybeAutoStartNext') &&
+      home.includes('Pausar automático'));
 
     // ranking top 3 só quando o anfitrião liga
     await req('POST', '/api/host/action', { action: 'economyRanking', show: true }, host);

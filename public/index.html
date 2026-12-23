@@ -541,6 +541,11 @@
  .queue-skip{flex:none;min-height:44px;padding:8px 12px;border-radius:999px;font-weight:850}
  .queue-skip small{display:block;font-weight:700;opacity:.85}
  .queue-row .who b{display:block}
+ .queue-pick{width:100%;min-height:72px;text-align:left;cursor:pointer;font:inherit}
+ .queue-pick:focus{outline:5px solid #ffd34d;outline-offset:3px}
+ .queue-pick .play-hint{flex:none;font-weight:900;font-size:20px;opacity:.9}
+ .queue-confirm{border:3px solid #ffd34d;border-radius:22px;padding:20px;margin:14px 0;text-align:center}
+ .queue-confirm .row{justify-content:center}
  .shop-grid{display:grid;gap:10px}
  .shop-item{display:flex;gap:12px;align-items:center;padding:14px;border-radius:20px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6)}
  body[data-device="tv"] .shop-item{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18)}
@@ -1663,6 +1668,44 @@ function unlockKaraoke(){
  karaokeUnlocked=true; localStorage.setItem('delfesta_karaoke_unlocked','1');
  renderTelao();
 }
+/* Fila selecionável na tela principal (poder de anfitrião): setas
+ escolhem qualquer música da fila, OK inicia na hora, mesmo fora de
+ ordem. Com música tocando/votando, confirma antes de trocar.
+ Automático: fechou a votação, a próxima entra sozinha depois de
+ alguns segundos mostrando a nota — salvo se ele pausar o automático
+ no botão da fila ou estiver tocando direto do catálogo. */
+let pendingQueueStart=null;
+let karaokeAutoPaused=localStorage.getItem('delfesta_karaoke_auto_paused')==='1';
+let karaokeAutoStartedFor='';
+function toggleKaraokeAuto(){ karaokeAutoPaused=!karaokeAutoPaused;
+ localStorage.setItem('delfesta_karaoke_auto_paused',karaokeAutoPaused?'1':'0'); renderTelao();
+ setTimeout(()=>{ const b=$('karaokeAutoBtn'); if(b) b.focus({preventScroll:true}); },50); }
+async function startQueueSong(queueId,confirmReplace){
+ karaokeUnlocked=true; localStorage.setItem('delfesta_karaoke_unlocked','1');
+ try{
+  const r=await fetch('/api/telao/karaoke-start',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({queueId,confirmReplace:!!confirmReplace})});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===409&&d.needsConfirm){ pendingQueueStart=queueId; ytFull=false; renderTelao();
+   setTimeout(()=>{ const b=$('queueConfirmBtn'); if(b) b.focus({preventScroll:true}); },50); return; }
+  if(!r.ok){ ytErrorMsg=d.error||'Não consegui iniciar essa música agora.'; renderTelao(); return; }
+  pendingQueueStart=null; ytFull=true; telaoView='main';
+  await refresh(true);
+ }catch(e){ ytErrorMsg='Não consegui falar com o servidor para iniciar a música.'; renderTelao(); }
+}
+function cancelQueueStart(){ const id=pendingQueueStart; pendingQueueStart=null; renderTelao();
+ setTimeout(()=>{ const b=id&&$('queueSong-'+id); if(b) b.focus({preventScroll:true}); },50); }
+function maybeAutoStartNext(){
+ if(view!=='telao'||karaokeAutoPaused||directSong||pendingQueueStart) return;
+ const k=karaokeState(), last=(k.history||[])[0];
+ if(k.current||!k.queue.length||!last||!last.result||!last.finishedAt) return;
+ const key=String(last.finishedAt);
+ if(karaokeAutoStartedFor===key) return;
+ if(Date.now()-last.finishedAt<8000) return; /* nota fica 8s no telão */
+ karaokeAutoStartedFor=key;
+ startQueueSong(k.queue[0].id,false);
+}
+setInterval(()=>{ try{ maybeAutoStartNext(); }catch(e){} },1000);
 function telaoKaraokeHtml(){
  const k=karaokeState(), cur=k.current;
  const last=(k.history||[])[0];
@@ -1697,11 +1740,23 @@ function telaoKaraokeHtml(){
  const n=k.queue[0];
  main=`<div class="karaoke-now"><p class="muted" style="font-size:20px">Próxima no karaokê</p>
  <div class="song">${esc(n.title)}</div><div class="singer">${esc(n.personName)}${n.artist?' · '+esc(n.artist):''}</div>
- <p class="muted">${n.hasVideo?'Aguardando o anfitrião tocar.':'Anfitrião: cole o link do YouTube para tocar.'}</p></div>`;
+ <p class="muted">${n.hasVideo?'Selecione na fila abaixo e aperte OK para tocar.':'Anfitrião: cole o link do YouTube para tocar.'}</p></div>`;
  }
- const queue=k.queue.length?`<h3>A seguir</h3>${k.queue.slice(0,6).map((q,i)=>`<div class="queue-row">
+ const pendingItem=pendingQueueStart?k.queue.find(q=>q.id===pendingQueueStart):null;
+ const confirmHtml=pendingItem&&cur?`<div class="queue-confirm" role="alertdialog" aria-label="Confirmar troca de música">
+ <p style="font-size:26px;margin:0 0 8px">Trocar agora para <b>${esc(pendingItem.title)}</b> (${esc(pendingItem.personName)})?</p>
+ <p class="muted">${cur.status==='voting'?'A votação atual fecha contando os votos já dados.':'A música atual para na hora, sem votação.'}</p>
+ <div class="row"><button type="button" id="queueConfirmBtn" onclick="startQueueSong('${pendingItem.id}',true)">▶ Sim, tocar essa agora</button>
+ <button type="button" id="queueCancelBtn" class="secondary" onclick="cancelQueueStart()">Cancelar</button></div></div>`:'';
+ const autoNote=k.queue.length?`<p class="muted" style="font-size:20px">${karaokeAutoPaused
+  ?'Automático pausado por você: a próxima só entra quando você selecionar na fila e apertar OK.'
+  :'Automático ligado: terminou a música e a votação, a próxima da fila entra sozinha (a nota fica 8s no telão).'}
+ <button type="button" id="karaokeAutoBtn" class="secondary" onclick="toggleKaraokeAuto()">${karaokeAutoPaused?'▶ Ligar automático':'⏸ Pausar automático'}</button></p>`:'';
+ const queue=k.queue.length?`<h3>Fila do karaokê — setas escolhem, OK toca agora</h3>${autoNote}${confirmHtml}${k.queue.map((q,i)=>`<button type="button" id="queueSong-${q.id}" class="queue-row queue-pick"
+ onclick="startQueueSong('${q.id}',false)" aria-label="Tocar agora ${esc(q.title)}, pedido de ${esc(q.personName)}, posição ${i+1} da fila">
  <span class="pos-n">${i+1}</span><span class="who"><b>${esc(q.title)}</b>
- <span class="muted">${esc(q.personName)}${q.artist?' · '+esc(q.artist):''}</span></span></div>`).join('')}`:'';
+ <span class="muted">${esc(q.personName)}${q.artist?' · '+esc(q.artist):''}</span></span>
+ <span class="play-hint">▶ tocar</span></button>`).join('')}`:'';
  return `<div class="card"><h2>Karaokê</h2>${main}${queue}</div>`;
 }
 function telaoAuctionHtml(){
@@ -2186,9 +2241,10 @@ function directSongHtml(){
  <button type="button" id="directStopBtn" onclick="stopDirectSong()">⏹ Parar e voltar à lista</button>`)}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-fila-livre30';
+const APP_VERSION='2026-12-23-fila-telao-host';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
+ if(pendingQueueStart){ cancelQueueStart(); return true; }
  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); return true; }
  if(directSong){ stopDirectSong(); return true; }
  if(telaoView!=='main'){ setTelaoView('main'); return true; }
@@ -2458,9 +2514,9 @@ function renderTelao(){
     abriu, trocou de camada): foco vai pro botão principal óbvio. */
  const stateKey=effectiveView+'|'+(directSong?'direct:'+directSong.videoId
   :kcur?kcur.status+':'+(kcur.id||'')
-  :'idle')+'|'+(ytErrorMsg?'erro':'');
+  :'idle')+'|'+(ytErrorMsg?'erro':'')+'|'+(pendingQueueStart?'confirm':'');
  const stateChanged=telaoLastStateKey!==null&&stateKey!==telaoLastStateKey;
- const primaryId=ytErrorMsg?(directSong?'ytErrorBackBtn':'ytErrorOfficialBtn')
+ const primaryId=pendingQueueStart?'queueConfirmBtn':ytErrorMsg?(directSong?'ytErrorBackBtn':'ytErrorOfficialBtn')
   :directSong?'directPauseBtn'
   :kcur&&kcur.status==='playing'?(kcur.embeddable===false?'openYtBtn':karaokeUnlocked?'ytPauseBtn':'unlockKaraokeBtn')
   :effectiveView==='karaoke'?'telaoBackBtn'
@@ -2601,7 +2657,8 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
  else if(e.key==='k'||e.key==='K') setTelaoView('karaoke');
  else if(e.key==='Escape'||e.key==='Backspace'){
-  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
+  if(pendingQueueStart) cancelQueueStart();
+  else if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
    ytFull=false; renderTelao();
    setTimeout(()=>{ const b=$('ytSizeBtn'); if(b) b.focus({preventScroll:true}); },50); }
   else if(directSong) stopDirectSong(); else setTelaoView('main'); }

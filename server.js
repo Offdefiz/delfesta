@@ -1033,7 +1033,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-fila-livre30';
+const APP_VERSION = '2026-12-23-fila-telao-host';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -2121,6 +2121,44 @@ app.post('/api/telao/karaoke-ended', async (req, res) => {
   res.json({ ok: true, votingEndsAt: cur.votingEndsAt });
 });
 setInterval(() => { try { maybeAutoCloseKaraokeVoting(); } catch (e) { console.error(e); } }, 1000);
+
+// Poder de anfitrião no telão (Daniel fica no controle o tempo todo):
+// selecionar QUALQUER música da fila na tela principal e iniciar na
+// hora, mesmo fora de ordem. A escolhida sai da fila e vira a atual;
+// as outras mantêm a ordem. Com música tocando, exige confirmação
+// (confirmReplace) e a anterior encerra SEM votação (foi cortada pelo
+// anfitrião, não cantada até o fim). Com votação aberta, fecha a
+// votação contando os votos já dados e aí troca.
+app.post('/api/telao/karaoke-start', async (req, res) => {
+  ensureEconomyShapes();
+  const queueId = String(req.body?.queueId || '');
+  const idx = state.karaoke.queue.findIndex((q) => q.id === queueId);
+  if (idx < 0) return res.status(404).json({ error: 'Essa música não está mais na fila.' });
+  const item = state.karaoke.queue[idx];
+  if (!item.videoId) item.videoId = catalogVideoFor(item.title, item.artist);
+  if (!item.videoId) return res.status(400).json({ error: `"${item.title}" está sem vídeo. Cole o link no painel do anfitrião.` });
+  const cur = state.karaoke.current;
+  if (cur && !req.body?.confirmReplace) {
+    return res.status(409).json({ ok: false, needsConfirm: true,
+      current: { personName: cur.personName, title: cur.title, status: cur.status } });
+  }
+  let closedVoting = null;
+  if (cur && cur.status === 'voting') closedVoting = closeKaraokeVoting();
+  else if (cur && cur.status === 'playing') {
+    state.karaoke.history.unshift({ ...cur, status: 'interrupted', result: null, finishedAt: Date.now() });
+    state.karaoke.history = state.karaoke.history.slice(0, 20);
+    state.karaoke.current = null;
+    feed(`🎤 ${cur.personName} foi interrompido pelo anfitrião no karaokê.`);
+  }
+  state.karaoke.queue.splice(idx, 1);
+  state.karaoke.current = { ...item, startedAt: Date.now(), status: 'playing', votes: {} };
+  feed(`🎤 Agora no karaokê: ${item.personName} — ${item.title}`);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, closedVoting, current: {
+    id: item.id, personName: item.personName, title: item.title,
+    artist: item.artist || '', videoId: item.videoId, status: 'playing',
+  }, queueLength: state.karaoke.queue.length });
+});
 
 // Busca inteligente do botão Adicionar música: não grava nada na festa,
 // só apresenta opções de karaokê com letra já conferidas como
