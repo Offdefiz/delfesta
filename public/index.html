@@ -187,6 +187,16 @@
  .ios-menu .target{background:#e8f5ee;color:var(--pine);font-weight:900}
  .skip-install{width:100%;margin-top:10px;background:none;border:none;color:var(--muted);
  font:inherit;font-weight:800;text-decoration:underline;padding:12px;cursor:pointer}
+
+ .ios-step{display:none}
+ .ios-step.on{display:block}
+ .ios-dots{display:flex;gap:6px;justify-content:center;margin:10px 0 2px}
+ .ios-dots i{width:8px;height:8px;border-radius:50%;background:rgba(13,59,46,.18)}
+ .ios-dots i.on{background:var(--pine)}
+ .ios-next{width:100%;margin-top:10px}
+ .ios-open-safari{background:rgba(255,241,205,.8);border:1px solid rgba(255,255,255,.65);
+ border-radius:16px;padding:12px 14px;margin:12px 0;font-weight:750;color:var(--ink);text-align:left}
+ @media (prefers-reduced-motion:reduce){ .arrow-down{animation:none} }
  .garland{display:flex;gap:6px;margin:4px 0 16px}
  .garland i{width:16px;height:10px;border-radius:0 0 16px 16px;flex:none}
  .garland i:nth-child(4n+1){background:var(--terra)} .garland i:nth-child(4n+2){background:var(--mustard)}
@@ -515,22 +525,33 @@
  <button id="gateInstallPwa" class="big secondary hidden" onclick="installApp()"><span class="ic"></span><span>Instalar sem baixar arquivo<small>Opção do navegador, com notificações da festa</small></span></button>
  </div>
  <div id="gateIos" class="hidden">
+ <div id="iosOpenSafari" class="ios-open-safari hidden">Você está dentro de outro aplicativo. Toque em <b>•••</b> e escolha <b>Abrir no Safari</b>. Depois siga aqui.</div>
+ <div class="ios-step on" data-ios-step="1">
  <div class="ios-demo">
- <div class="cap">1. Toque em Compartilhar, aqui embaixo no Safari:</div>
- <span class="arrow-down">⬇</span>
+ <div class="cap">1 de 3 — Toque em Compartilhar</div>
+ <span class="arrow-down" aria-hidden="true">⬇</span>
  <div class="safari-bar"><span>‹</span><span>›</span><span class="share">⎙</span><span></span><span>▦</span></div>
- <p class="muted" style="margin:8px 0 0">É o botão com a setinha para cima. Se você chegou pelo WhatsApp, copie o link e abra no Safari primeiro.</p>
+ <p class="muted" style="margin:8px 0 0">É o botão com a setinha para cima, aqui embaixo no Safari.</p>
  </div>
+ <button class="big ios-next" onclick="iosStep(2)"><span>Toquei, próximo</span></button>
+ </div>
+ <div class="ios-step" data-ios-step="2">
  <div class="ios-demo">
- <div class="cap">2. Na lista que abrir, toque nesta opção:</div>
- <span class="arrow-down">⬇</span>
+ <div class="cap">2 de 3 — Toque nesta opção</div>
+ <span class="arrow-down" aria-hidden="true">⬇</span>
  <div class="ios-menu">
- <div><span>Copiar</span><span>⧉</span></div>
  <div class="target"><span>Adicionar à Tela de Início</span><span></span></div>
- <div><span>Adicionar aos Favoritos</span><span></span></div>
  </div>
- <p class="muted" style="margin:8px 0 0">Depois toque em <b>Adicionar</b> e abra o Delfesta pelo ícone novo na tela inicial.</p>
  </div>
+ <button class="big ios-next" onclick="iosStep(3)"><span>Toquei, próximo</span></button>
+ </div>
+ <div class="ios-step" data-ios-step="3">
+ <div class="ios-demo">
+ <div class="cap">3 de 3 — Toque em Adicionar</div>
+ <p class="muted" style="margin:0">Depois abra o Delfesta pelo ícone novo na tela inicial.</p>
+ </div>
+ </div>
+ <div class="ios-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
  </div>
  <button class="big" onclick="skipInstallGate()"><span class="ic"></span><span>Pronto, fiz isso<small>Continuar para o código da festa</small></span></button>
  <button class="skip-install" onclick="skipInstallGate()">Continuar sem instalar</button>
@@ -1273,8 +1294,15 @@ function chooseOs(os){
  $('gateIos').classList.toggle('hidden',os!=='ios');
  $('gateInstallPwa').classList.toggle('hidden',!(os==='android'&&deferredInstall));
 }
+
+function iosStep(n){
+ document.querySelectorAll('[data-ios-step]').forEach(el=>el.classList.toggle('on',+el.dataset.iosStep===n));
+ document.querySelectorAll('.ios-dots i').forEach((el,i)=>el.classList.toggle('on',i<n));
+}
+const isInAppBrowser=()=>/WhatsApp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
 function renderInstall(){
  chooseOs(gateOs||(isIos()?'ios':'android'));
+ $('iosOpenSafari').classList.toggle('hidden',!isInAppBrowser());
 }
 /* Primeira tela do celular: baixar (Android) ou adicionar à tela inicial
  (iPhone) ANTES de entrar. Não aparece para quem já instalou (standalone

@@ -554,6 +554,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !home.includes('id="home"') && home.includes("ROUTE==='anfitriao'") &&
       home.includes("ROUTE==='telao'") && home.includes('Seu celular é Android ou iPhone?') &&
       home.includes('Pronto, fiz isso') && home.includes('arrow-down'));
+    check('tutorial iPhone enxuto: 3 passos um de cada vez, setinha e abrir no Safari',
+      home.includes('1 de 3 — Toque em Compartilhar') && home.includes('2 de 3 — Toque nesta opção') &&
+      home.includes('3 de 3 — Toque em Adicionar') && home.includes('function iosStep') &&
+      home.includes('iosOpenSafari') && home.includes('Abrir no Safari') &&
+      home.includes('@media (prefers-reduced-motion:reduce){ .arrow-down{animation:none} }'));
     const hostPage = await (await fetch(BASE + '/anfitriao')).text();
     const telaoPage = await (await fetch(BASE + '/telao')).text();
     check('links próprios do anfitrião e do telão servem o app',
