@@ -1832,20 +1832,35 @@ visual — o telão mostra o principal e, quando acaba, volta para a
 dashboard se era lá que estava. O iframe do YouTube segue preservado
 pelo ytKey, como antes. */
 let telaoView='main';
-const APP_VERSION='2026-12-23-telao-dash2';
+const APP_VERSION='2026-12-23-telao-update1';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{ if(telaoView==='dashboard'){ setTelaoView('main'); return true; } return false; };
 let telaoFocusInit=false;
+let apkUpdateUrl=null;
+function telaoApkVersion(){ const m=/DelfestaTelao\/(\d+)\.(\d+)/.exec(navigator.userAgent); return m?[+m[1],+m[2]]:null; }
+function updateTelaoApp(){ if(apkUpdateUrl&&window.DelfestaNative&&DelfestaNative.updateApk) DelfestaNative.updateApk(location.origin+apkUpdateUrl); }
 async function checkAppVersion(){
  if(view!=='telao') return;
  try{
   const r=await fetch('/api/version',{cache:'no-store'});
   const d=await r.json();
+  // Atualização do APK por dentro do app: só oferece quando o app instalado
+  // sabe baixar/instalar sozinho (ponte nativa, APK 1.2+) e há versão maior.
+  const cur=telaoApkVersion();
+  if(cur&&d.apkTelao&&window.DelfestaNative&&DelfestaNative.updateApk){
+   const srv=String(d.apkTelao.versionName||'').split('.').map(Number);
+   const newer=(srv[0]>cur[0])||(srv[0]===cur[0]&&srv[1]>cur[1]);
+   const url=newer?d.apkTelao.url:null;
+   if(url!==apkUpdateUrl){ apkUpdateUrl=url; renderTelao(); }
+  }
   const k=karaokeState().current;
-  if(d.version&&d.version!==APP_VERSION&&!(k&&k.status==='playing')) location.reload();
+  // Recarrega com URL versionada: expulsa qualquer HTML antigo preso no
+  // cache da WebView, sem cortar karaokê tocando.
+  if(d.version&&d.version!==APP_VERSION&&!(k&&k.status==='playing')) location.replace('/telao?v='+Date.now());
  }catch(e){}
 }
 setInterval(checkAppVersion,45000);
+setTimeout(checkAppVersion,3000);
 function setTelaoView(v){ telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); const b=$(v==='dashboard'?'telaoBackBtn':'telaoDashBtn'); if(b) b.focus(); }
 function telaoPriority(){
  const k=karaokeState();
@@ -1956,6 +1971,7 @@ function renderTelao(){
  ${effectiveView==='dashboard'
  ?'<button type="button" id="telaoBackBtn" onclick="setTelaoView(\'main\')" autofocus>← Voltar ao telão</button>'
  :'<button type="button" id="telaoDashBtn" onclick="setTelaoView(\'dashboard\')" autofocus>Dashboard</button>'}
+ ${apkUpdateUrl?'<button type="button" class="secondary" onclick="updateTelaoApp()">Atualizar app</button>':''}
  <button type="button" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
  </div></div>
  ${priority&&telaoView==='dashboard'?'<p class="dash-note" style="text-align:center">Momento ao vivo em destaque — a dashboard volta sozinha quando ele acabar.</p>':''}`;

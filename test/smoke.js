@@ -642,13 +642,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('.telao-actions button:focus') && home.includes('min-height:72px') &&
       home.includes('window.delfestaCloseDashboard') && home.includes('controle remoto: OK no botão Dashboard'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-telao-dash2'") &&
+      home.includes("const APP_VERSION='2026-12-23-telao-update1'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-telao-dash2' &&
+      ver.version === '2026-12-23-telao-update1' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
+    check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
+      ver.apkTelao && ver.apkTelao.versionName === '1.2' && ver.apkTelao.url === '/delfesta-telao.apk' &&
+      home.includes('Atualizar app') && home.includes('DelfestaNative.updateApk') &&
+      home.includes("location.replace('/telao?v='+Date.now())"));
     const telaoRes = await fetch(BASE + '/telao');
     check('/telao sai no-cache (WebView do Fire Stick não prende página antiga)',
       (telaoRes.headers.get('cache-control') || '').includes('no-cache'));
