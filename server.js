@@ -53,6 +53,12 @@ function emptyState() {
     processedOps: {}, // opId -> resultado (idempotência de reenvio/duplo toque)
     hostUndo: null, // última ação do anfitrião que dá para desfazer com segurança
     onboardingRewards: {}, // chave pessoa/roster -> { dishAt, tourAt } (+10 ceia, +10 tour, uma vez)
+    // Pré-lançamento (23/12/2026): app bloqueado para participantes até
+    // o anfitrião liberar no dia 25. Sem liberação automática.
+    appLocked: false,
+    prelaunchVersion: 0, // migração única que liga o bloqueio na divulgação
+    avatars: {}, // chave rosterId|personId -> { kind, style, seed, bg, photo, version } (foto fora do polling)
+    contributions: {}, // chave rosterId|personId -> declaração voluntária p/ presentes (sem pagamento no app)
   };
 }
 let state = emptyState();
@@ -272,6 +278,31 @@ function normalizeState() {
   const DISH_HOUSE = { 'Tia Sandra': 2, 'Tia Bia': 6, 'Tia Sônia': 1, 'Bianca': 5,
     'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7 };
   if (!state.onboardingRewards || typeof state.onboardingRewards !== 'object') state.onboardingRewards = {};
+  if (!state.avatars || typeof state.avatars !== 'object') state.avatars = {};
+  for (const [k, a] of Object.entries(state.avatars)) {
+    if (!a || typeof a !== 'object' || !['dicebear', 'photo'].includes(a.kind)) { delete state.avatars[k]; continue; }
+    a.style = AVATAR_STYLES[a.style] ? a.style : 'lorelei';
+    a.seed = String(a.seed || 'delfesta').slice(0, 60);
+    a.bg = /^[0-9a-f]{6}$/i.test(String(a.bg || '')) ? String(a.bg).toLowerCase() : 'b6e3f4';
+    a.photo = a.kind === 'photo' && validAvatarPhoto(a.photo) ? a.photo : null;
+    if (a.kind === 'photo' && !a.photo) { delete state.avatars[k]; continue; }
+    a.version = Math.max(1, Math.trunc(Number(a.version) || 1));
+  }
+  if (!state.contributions || typeof state.contributions !== 'object') state.contributions = {};
+  for (const [k, c] of Object.entries(state.contributions)) {
+    const amount = Math.round((Number(c && c.amount) || 0) * 100) / 100;
+    if (!c || amount < 5 || amount > 20) { delete state.contributions[k]; continue; }
+    c.amount = amount;
+    c.name = String(c.name || '').slice(0, 40);
+  }
+  // Migração única do pré-lançamento: na divulgação o app nasce
+  // bloqueado para a família (nome/avatar/prato/contribuição/espera).
+  // Quem libera é o anfitrião, no dia 25 — nunca o relógio.
+  if (Number(state.prelaunchVersion) !== 1) {
+    state.appLocked = true;
+    state.prelaunchVersion = 1;
+  }
+  state.appLocked = !!state.appLocked;
   if (Array.isArray(state.dishes)) {
     for (const d of state.dishes) if (d.house === undefined) d.house = DISH_HOUSE[d.who] || null;
     for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
@@ -361,8 +392,8 @@ function hashPin(pin, salt) {
 }
 // audience 'host' = só o anfitrião vê (ex.: missão secreta). O filtro de
 // verdade acontece em publicState, na API — não é só esconder no CSS.
-function feed(text, audience = 'public') {
-  state.feed.unshift({ id: id(), text, at: Date.now(), audience });
+function feed(text, audience = 'public', personId = null) {
+  state.feed.unshift({ id: id(), text, at: Date.now(), audience, ...(personId ? { personId } : {}) });
   state.feed = state.feed.slice(0, 30);
 }
 const SECRET_RE = /miss[aã]o secreta/i;
@@ -513,9 +544,9 @@ function awardTeamPoints(team, points, reason, origin, opts = {}) {
   state.scoreEntries.unshift({ id: id(), team, personId: person ? person.id : null, value: points, reason, origin, at: Date.now() });
   const who = person ? `${person.name} fez` : TEAM_LABEL[team] + ':';
   if (opts.secret) {
-    feed(`${who} ${points} ponto(s) para o ${TEAM_LABEL[team]} — ${reason}`, 'host');
+    feed(`${who} ${points} ponto(s) para o ${TEAM_LABEL[team]} — ${reason}`, 'host', person ? person.id : null);
     feed(`${TEAM_LABEL[team]} ganhou ${points} ponto(s) — conquista da festa 🎉`);
-  } else feed(`${who} ${points} ponto(s) para o ${TEAM_LABEL[team]} — ${reason}`);
+  } else feed(`${who} ${points} ponto(s) para o ${TEAM_LABEL[team]} — ${reason}`, 'public', person ? person.id : null);
   return { pending: false, team, points: state.teams.points[team] };
 }
 function awardPoints(person, points, reason, origin, opts = {}) {
@@ -540,10 +571,10 @@ function awardHousePoints(house, points, reason, origin, opts = {}) {
   });
   const who = person ? `${person.name} fez` : 'Casa ' + house + ':';
   if (opts.secret) {
-    feed(`${who} ${points} ponto(s) para a Casa ${house} — ${reason}`, 'host');
+    feed(`${who} ${points} ponto(s) para a Casa ${house} — ${reason}`, 'host', person ? person.id : null);
     feed(`${who} ${points} ponto(s) para a Casa ${house} — conquista da festa 🎉`);
   } else {
-    feed(`${who} ${points} ponto(s) para a Casa ${house} — ${reason}`);
+    feed(`${who} ${points} ponto(s) para a Casa ${house} — ${reason}`, 'public', person ? person.id : null);
   }
   return { pending: false, house, points: state.housePoints[house] };
 }
@@ -901,7 +932,7 @@ function closeKaraokeVoting() {
   state.karaoke.current = null;
   feed(stars.length
     ? `🎤 ${cur.personName} tirou ${String(avg).replace('.', ',')}★ no karaokê (${stars.length} voto${stars.length === 1 ? '' : 's'})!`
-    : `🎤 ${cur.personName} cantou "${cur.title}" no karaokê!`);
+    : `🎤 ${cur.personName} cantou "${cur.title}" no karaokê!`, 'public', cur.personId);
   return result;
 }
 
@@ -1025,7 +1056,7 @@ function sellAuction() {
   a.result = { winnerId: person.id, winnerName: person.name, paid: leader.amount };
   const item = a.itemId ? auctionItemById(a.itemId) : null;
   if (item) { item.status = 'sold'; item.soldTo = person.name; item.soldFor = leader.amount; }
-  feed(`🔨 VENDIDO! ${person.name} levou "${a.item}" por ${leader.amount} delfins!`);
+  feed(`🔨 VENDIDO! ${person.name} levou "${a.item}" por ${leader.amount} delfins!`, 'public', person.id);
   return { result: a.result, annulled: annulled.length, auction: auctionView(null) };
 }
 function cancelAuction() {
@@ -1116,6 +1147,66 @@ function partyStats() {
   };
 }
 
+// ---------- avatar (DiceBear local) + contribuição declarada ----------
+// DiceBear (github.com/dicebear/dicebear): código MIT, estilos de
+// design CC0 (Lorelei, Notionists, Open Peeps, Pixel Art). Geração no
+// próprio servidor — nenhum nome da família sai para API de terceiro.
+// Licenças registradas em THIRD-PARTY-LICENSES.md.
+const AVATAR_STYLES = {
+  lorelei: '@dicebear/lorelei',
+  notionists: '@dicebear/notionists',
+  openPeeps: '@dicebear/open-peeps',
+  pixelArt: '@dicebear/pixel-art',
+};
+const AVATAR_PHOTO_MAX = 200000; // dataURL comprimida no aparelho (~150 KB)
+function validAvatarPhoto(photo) {
+  return typeof photo === 'string' && photo.length <= AVATAR_PHOTO_MAX &&
+    /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
+}
+const avatarKey = (person) => person.rosterId || person.id;
+function avatarOf(person) {
+  if (!person || !state.avatars) return null;
+  return state.avatars[avatarKey(person)] || null;
+}
+function avatarView(person) {
+  const a = avatarOf(person);
+  if (!a) return null;
+  return { kind: a.kind, style: a.style || null, seed: a.seed || null, bg: a.bg || null,
+    version: a.version || 1, url: `/api/avatar/${person.id}?v=${a.version || 1}` };
+}
+let dicebearModules = null;
+async function renderAvatarSvg(style, seed, bg) {
+  if (!dicebearModules) {
+    const [core, lorelei, notionists, openPeeps, pixelArt] = await Promise.all([
+      import('@dicebear/core'), import('@dicebear/lorelei'), import('@dicebear/notionists'),
+      import('@dicebear/open-peeps'), import('@dicebear/pixel-art'),
+    ]);
+    dicebearModules = { core, styles: { lorelei, notionists, openPeeps, pixelArt } };
+  }
+  const styleMod = dicebearModules.styles[style] || dicebearModules.styles.lorelei;
+  return dicebearModules.core.createAvatar(styleMod, {
+    seed: String(seed || 'delfesta').slice(0, 60),
+    backgroundColor: [/^[0-9a-f]{6}$/i.test(String(bg || '')) ? String(bg).toLowerCase() : 'b6e3f4'],
+    size: 256,
+  }).toString();
+}
+// Contribuição voluntária declarada (R$ 5–20) para os presentes do
+// leilão/lojinha. O app só registra a declaração e soma o total —
+// nenhum pagamento, QR ou chave passa por aqui.
+function contributionsView() {
+  const list = Object.values(state.contributions || {})
+    .filter((c) => c && Number(c.amount) >= 5)
+    .sort((a, b) => (a.at || 0) - (b.at || 0))
+    .map((c) => {
+      const person = c.personId ? personById(c.personId) : null;
+      return { personId: c.personId || null, rosterId: c.rosterId || null,
+        name: person ? person.name : c.name, amount: c.amount, at: c.at || null,
+        avatar: person ? avatarView(person) : null };
+    });
+  return { list, total: Math.round(list.reduce((a, c) => a + Number(c.amount || 0), 0) * 100) / 100,
+    count: list.length };
+}
+
 // ---------- visibilidade por papel ----------
 function publicState(role, personId) {
   const s = state;
@@ -1123,10 +1214,13 @@ function publicState(role, personId) {
   const out = {
     version: Number(s.stateVersion) || 0,
     appVersion: APP_VERSION, apkTelao: APK_TELAO,
+    appLocked: !!s.appLocked,
+    contributions: contributionsView(),
     party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined, joinCode: role === 'telao' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, present: p.present,
       rosterId: p.rosterId || null, house: p.house || null, note: p.note || null, role: p.role || null,
+      avatar: avatarView(p),
       ...(role === 'host' ? { preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
     })),
     // Telão/participante: só a contagem de presentes por casa (sem lista
@@ -1239,6 +1333,14 @@ function publicState(role, personId) {
     const mission = s.missions.find((m) => m.personId === me.id);
     out.me = {
       id: me.id, name: me.name, type: me.type,
+      avatar: avatarView(me),
+      prelaunch: (() => {
+        const rec = (s.onboardingRewards || {})[onboardingKey(me)] || {};
+        const contrib = (s.contributions || {})[avatarKey(me)] || null;
+        return { avatarDone: !!avatarOf(me), dishDone: !!rec.dishAt,
+          contribution: contrib ? contrib.amount : null,
+          contributionSeen: !!rec.contributionAt || !!contrib };
+      })(),
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
       team: s.teams?.assignments?.[me.id] || null,
       karaokeSkipUsed: !!(s.karaoke.skipUsed && s.karaoke.skipUsed[me.id]),
@@ -1330,11 +1432,46 @@ app.get('/api/auction-photo/:itemId', (req, res) => {
     .send(Buffer.from(m[2], 'base64'));
 });
 
+// Avatar da pessoa: foto própria ou SVG DiceBear gerado aqui, fora do
+// polling de 1s e com cache (a versão na URL muda ao trocar).
+app.get('/api/avatar/:personId', async (req, res) => {
+  const person = personById(String(req.params.personId || ''));
+  const a = person && avatarOf(person);
+  if (!a) return res.status(404).json({ error: 'Sem avatar.' });
+  if (a.kind === 'photo' && a.photo) {
+    const m = a.photo.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (!m) return res.status(404).json({ error: 'Foto inválida.' });
+    return res.type(m[1]).set('Cache-Control', 'public, max-age=86400, immutable')
+      .send(Buffer.from(m[2], 'base64'));
+  }
+  try {
+    const svg = await renderAvatarSvg(a.style, a.seed, a.bg);
+    res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400, immutable').send(svg);
+  } catch (e) {
+    console.error('Erro ao gerar avatar:', e.message);
+    res.status(503).json({ error: 'Não consegui gerar o avatar agora.' });
+  }
+});
+// Prévia do criador de avatar: estilo/seed/fundo validados, geração
+// local. Seed é escolha da pessoa no aparelho, nunca o nome dela.
+app.get('/api/avatar-preview', async (req, res) => {
+  const style = AVATAR_STYLES[req.query.style] ? String(req.query.style) : 'lorelei';
+  const seed = String(req.query.seed || 'delfesta').slice(0, 60);
+  const bg = /^[0-9a-f]{6}$/i.test(String(req.query.bg || '')) ? String(req.query.bg).toLowerCase() : 'b6e3f4';
+  try {
+    const svg = await renderAvatarSvg(style, seed, bg);
+    res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(svg);
+  } catch (e) {
+    console.error('Erro ao gerar prévia de avatar:', e.message);
+    res.status(503).json({ error: 'Não consegui gerar a prévia agora.' });
+  }
+});
+
 app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceBlocked ? 'blocked' : (pgPool ? 'postgres' : 'file'), version: Number(state.stateVersion) || 0 }));
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-telao-botoes';
+const APP_VERSION = '2026-12-23-pre-lancamento';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1766,28 +1903,22 @@ app.post('/api/entry', (req, res) => {
   if (hostFailures >= 5) { hostLockUntil = now + 60_000; hostFailures = 0; }
   return res.status(401).json({ error: 'Código incorreto. Tente de novo.' });
 });
-// Lista oficial para a tela de entrada: exige o código da festa (a lista
-// de nomes da família não fica pública para a internet inteira). Devolve
-// nome/casa/apelido e quem já entrou — nunca código pessoal de ninguém.
+// Lista oficial para a tela de entrada. Pré-lançamento (23/12/2026,
+// decisão do Daniel): convidado NÃO digita código — o link que ele
+// divulga no grupo abre direto na lista de nomes. Código continua
+// existindo só para anfitrião/telão, fora do caminho da família.
 app.post('/api/roster', (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
-  if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
-  const { partyCode } = req.body || {};
-  if (String(partyCode || '').trim().toLowerCase() !== String(state.party.code).toLowerCase()) {
-    noteJoinFailure(req);
-    return res.status(401).json({ error: 'Código da festa incorreto.' });
-  }
-  res.json({ guests: rosterView(), houses: housesView() });
+  res.json({ guests: rosterView(), houses: housesView(), appLocked: !!state.appLocked });
 });
 
 app.post('/api/join', async (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
   if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
-  const { partyCode, name, type, rosterId } = req.body || {};
-  if (String(partyCode || '').trim().toLowerCase() !== String(state.party.code).toLowerCase()) {
-    noteJoinFailure(req);
-    return res.status(401).json({ error: 'Código da festa incorreto.' });
-  }
+  const { name, type, rosterId } = req.body || {};
+  // Sem código para convidado (pré-lançamento): tocar no próprio nome
+  // identifica a pessoa. O bloqueio até o dia 25 é do app, não da
+  // identificação — avatar, prato e contribuição acontecem antes.
   // Caminho principal: escolher o próprio nome na lista oficial. Nome
   // digitado que bate com um convidado da lista cai no mesmo caminho,
   // para não duplicar a pessoa fora da lista.
@@ -1818,7 +1949,8 @@ app.post('/api/join', async (req, res) => {
       rosterId: guest.id, house: guest.house, note: guest.note || null, role: guest.role || null, rosterClaimed: true,
     };
     state.people.push(person);
-    feed(`${person.name} (Casa ${guest.house}) entrou na festa 🎉`);
+    feed(state.appLocked ? `${person.name} (Casa ${guest.house}) chegou no Delfesta 🎄`
+      : `${person.name} (Casa ${guest.house}) entrou na festa 🎉`, 'public', person.id);
   } else {
     person = {
       id: id(), name: cleanName, type: type === 'crianca' ? 'crianca' : 'adulto',
@@ -1827,12 +1959,25 @@ app.post('/api/join', async (req, res) => {
       rosterId: null, house: null, note: null, role: null,
     };
     state.people.push(person);
-    feed(`${person.name} entrou na festa 🎉`);
+    feed(state.appLocked ? `${person.name} chegou no Delfesta 🎄`
+      : `${person.name} entrou na festa 🎉`, 'public', person.id);
   }
   person.present = true;
+  // Avatar/contribuição sobrevivem a reset e a troca de aparelho:
+  // religam à pessoa atual pela chave da lista oficial.
+  const aKey = avatarKey(person);
+  if (state.avatars && state.avatars[aKey]) {
+    state.avatars[aKey].personId = person.id;
+    state.avatars[aKey].name = person.name;
+  }
+  if (state.contributions && state.contributions[aKey]) {
+    state.contributions[aKey].personId = person.id;
+    state.contributions[aKey].name = person.name;
+  }
   ensureWallet(person); // 100 delfins ao entrar (uma vez; criança igual)
   try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar sua entrada agora. Tente de novo em instantes.' }); }
-  res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id });
+  res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id,
+    appLocked: !!state.appLocked });
 });
 
 app.get('/api/state', (req, res) => {
@@ -1849,6 +1994,15 @@ app.get('/api/state', (req, res) => {
 // poder ser tocado por quem é de verdade. Sessão do aparelho cai no
 // próximo polling porque o token aponta para uma pessoa que não existe.
 function removePersonData(person) {
+  // Trocar de pessoa/liberar nome apaga também avatar e declaração
+  // feitos naquela identidade — a pessoa certa começa do zero.
+  if (state.avatars) delete state.avatars[avatarKey(person)];
+  if (state.contributions) {
+    delete state.contributions[avatarKey(person)];
+    for (const [k, c] of Object.entries(state.contributions)) {
+      if (c && c.personId === person.id) delete state.contributions[k];
+    }
+  }
   state.people = state.people.filter((x) => x.id !== person.id);
   state.missions = state.missions.filter((m) => m.personId !== person.id);
   ensureEconomyShapes();
@@ -1895,6 +2049,21 @@ app.post('/api/host/action', async (req, res) => {
   const fail = (msg) => res.status(400).json({ error: msg });
 
   switch (action) {
+    case 'setAppLocked': {
+      // Liberação do pré-lançamento: só o anfitrião, no dia 25.
+      // Bloquear de novo segura as funções da festa na hora.
+      const locked = p.locked !== false;
+      const was = !!state.appLocked;
+      state.appLocked = locked;
+      state.prelaunchVersion = 1;
+      if (was && !locked) {
+        feed('🎉 O Delfesta foi liberado! A festa começou no celular de todo mundo.');
+        pushToAll({ title: 'Delfesta liberado 🎉', body: 'O app abriu! Entra aí que a festa começou.', url: '/' }).catch(() => {});
+      } else if (!was && locked) {
+        feed('🔒 O Delfesta foi bloqueado pelo anfitrião por enquanto.', 'host');
+      }
+      return done({ appLocked: state.appLocked });
+    }
     case 'setPhase': {
       if (!['preparacao', 'em_andamento', 'premiacao', 'encerrada'].includes(p.phase)) return fail('Fase inválida.');
       state.party.phase = p.phase;
@@ -2276,7 +2445,7 @@ app.post('/api/host/action', async (req, res) => {
       if (gift.opened) return fail('Esse presente já foi aberto — use roubar.');
       gift.opened = true;
       gift.ownerId = person.id;
-      feed(`🎁 ${person.name} abriu: ${gift.description}`);
+      feed(`🎁 ${person.name} abriu: ${gift.description}`, 'public', person.id);
       return done();
     }
     case 'bugigangaSteal': {
@@ -2323,10 +2492,23 @@ app.post('/api/host/action', async (req, res) => {
       // Itens do leilão com foto são preparo do anfitrião: sobrevivem ao
       // reset de teste, todos de volta para "aguardando".
       const auctionItems = (state.auctionItems || []).map((i) => ({ ...i, status: 'waiting', soldTo: null, soldFor: null }));
+      // Pré-lançamento sobrevive ao reset: bloqueio, avatares,
+      // contribuições declaradas e recompensas de boas-vindas não são
+      // teste — são a família já se preparando para o dia 25.
+      const prelaunch = {
+        appLocked: !!state.appLocked, avatars: state.avatars || {},
+        contributions: state.contributions || {},
+        onboardingRewards: state.onboardingRewards || {},
+      };
       state = emptyState();
       state.push = push;
       state.roster = roster;
       state.auctionItems = auctionItems;
+      state.appLocked = prelaunch.appLocked;
+      state.prelaunchVersion = 1;
+      state.avatars = prelaunch.avatars;
+      state.contributions = prelaunch.contributions;
+      state.onboardingRewards = prelaunch.onboardingRewards;
       // Reset preserva PIN e código da festa (inclusive troca do
       // anfitrião): nada de código aleatório quebrando o combinado.
       state.party = { ...party, phase: 'preparacao' };
@@ -2735,6 +2917,9 @@ app.post('/api/telao/auction-cancel', async (req, res) => {
 app.post('/api/participant/karaoke-search', async (req, res) => {
   const a = requireParticipant(req, res);
   if (!a) return;
+  if (state.appLocked) {
+    return res.status(423).json({ error: 'O Delfesta abre no dia 25, quando o anfitrião liberar. 🎄' });
+  }
   const query = String(req.body?.query || '').trim().slice(0, 120);
   if (query.length < 2) return res.status(400).json({ error: 'Escreve o nome da música para buscar.' });
   const result = await searchKaraokeOptions(query, 6);
@@ -2747,6 +2932,13 @@ app.post('/api/participant/action', async (req, res) => {
   if (!a) return;
   const me = personById(a.personId);
   const { action, opId, ...p } = req.body || {};
+  // Bloqueio do pré-lançamento é do servidor, não só da tela: enquanto
+  // bloqueado, só identificação/avatar/prato/contribuição/troca passam.
+  const LOCKED_ALLOWED = new Set(['leaveParty', 'confirmDish', 'addDish',
+    'setAvatar', 'declareContribution', 'skipContribution']);
+  if (state.appLocked && !LOCKED_ALLOWED.has(action)) {
+    return res.status(423).json({ error: 'O Delfesta abre no dia 25, quando o anfitrião liberar. 🎄' });
+  }
   const replay = replayOp(opId ? me.id + ':' + opId : null);
   if (replay) return res.json({ ok: true, ...replay, replayed: true });
   const done = async (extra = {}) => {
@@ -2757,6 +2949,66 @@ app.post('/api/participant/action', async (req, res) => {
   const fail = (msg) => res.status(400).json({ error: msg });
 
   switch (action) {
+    case 'setAvatar': {
+      // Mini avatar DiceBear (estilo/seed/fundo) ou foto própria
+      // comprimida no aparelho. Vale no pré-lançamento e depois, na
+      // página de configuração — trocar reflete em toda notificação.
+      const key = avatarKey(me);
+      const prev = state.avatars[key] || null;
+      let avatar;
+      if (p.kind === 'photo') {
+        if (!validAvatarPhoto(p.photo)) {
+          return fail('Foto grande demais ou inválida. Tenta outra foto.');
+        }
+        avatar = { kind: 'photo', photo: p.photo, style: null, seed: null, bg: null };
+      } else {
+        const style = AVATAR_STYLES[p.style] ? String(p.style) : null;
+        if (!style) return fail('Escolhe um estilo de avatar.');
+        const seed = String(p.seed || '').trim().slice(0, 60);
+        if (!seed) return fail('Sorteia um avatar primeiro.');
+        const bg = /^[0-9a-f]{6}$/i.test(String(p.bg || '')) ? String(p.bg).toLowerCase() : 'b6e3f4';
+        avatar = { kind: 'dicebear', style, seed, bg, photo: null };
+      }
+      avatar.version = (prev ? Math.trunc(Number(prev.version) || 1) : 0) + 1;
+      avatar.personId = me.id;
+      avatar.name = me.name;
+      avatar.updatedAt = Date.now();
+      state.avatars[key] = avatar;
+      if (!prev) feed(`🎨 ${me.name} criou o avatar dele(a) no Delfesta!`, 'public', me.id);
+      return done({ avatar: avatarView(me), message: prev ? 'Avatar atualizado!' : 'Avatar criado! 🎨' });
+    }
+    case 'declareContribution': {
+      // Declaração voluntária de R$ 5 a R$ 20 para os presentes do
+      // leilão/lojinha. Só registra e soma — pagamento é por fora,
+      // combinado no grupo. Editar e retirar são permitidos.
+      const key = avatarKey(me);
+      const rec = onboardingRecord(me);
+      if (p.amount === null || p.amount === '' || p.amount === 0) {
+        delete state.contributions[key];
+        rec.contributionAt = Date.now();
+        return done({ contribution: null, contributions: contributionsView(),
+          message: 'Declaração retirada. Sem problema nenhum!' });
+      }
+      const amount = Math.round((Number(String(p.amount).replace(',', '.')) || 0) * 100) / 100;
+      if (!(amount >= 5 && amount <= 20)) {
+        return fail('A contribuição é de R$ 5 a R$ 20 — ou pula, que participa igual.');
+      }
+      const prev = state.contributions[key] || null;
+      state.contributions[key] = {
+        personId: me.id, rosterId: me.rosterId || null, name: me.name,
+        amount, at: prev ? prev.at : Date.now(), updatedAt: Date.now(),
+      };
+      rec.contributionAt = Date.now();
+      feed(`🎁 ${me.name} declarou R$ ${amount.toFixed(2).replace('.', ',')} para os presentes da festa!`,
+        'public', me.id);
+      return done({ contribution: amount, contributions: contributionsView(),
+        message: `Obrigado! R$ ${amount.toFixed(2).replace('.', ',')} declarados para os presentes. 🎁` });
+    }
+    case 'skipContribution': {
+      const rec = onboardingRecord(me);
+      rec.contributionAt = Date.now();
+      return done({ contribution: null, message: 'Sem problema — você participa igual!' });
+    }
     case 'leaveParty': {
       // "Não sou eu / trocar de pessoa": apaga esta entrada para o nome
       // voltar a ficar livre e a pessoa certa tocar no nome dela.
@@ -2819,6 +3071,9 @@ app.post('/api/participant/action', async (req, res) => {
       rec.dishAt = Date.now();
       rec.dishMode = mode;
       credit(me.id, 10, mode === 'none' ? 'Confirmou a ceia (sem prato)' : 'Confirmou o prato da ceia');
+      feed(mode === 'none'
+        ? `🍽️ ${me.name} confirmou a ceia (não traz prato desta vez).`
+        : `🍽️ ${me.name} confirmou o prato da ceia!`, 'public', me.id);
       return done({ earned: 10, balance: effectiveBalance(me.id),
         message: mode === 'none'
           ? 'Tudo bem! +10 delfins por confirmar. A gente se vê na festa!'
@@ -2883,7 +3138,7 @@ app.post('/api/participant/action', async (req, res) => {
         return fail(`Saldo insuficiente: "${item.name}" custa ${item.price} e você tem ${effectiveBalance(me.id)} delfins.`);
       }
       if (item.stock !== null) item.stock -= 1;
-      feed(`🛍️ ${me.name} comprou "${item.name}" na lojinha!`);
+      feed(`🛍️ ${me.name} comprou "${item.name}" na lojinha!`, 'public', me.id);
       return done({ balance: effectiveBalance(me.id), item: { id: item.id, name: item.name, desc: item.desc || '', link: item.link || null, price: item.price, stock: item.stock } });
     }
     case 'auctionBid': {
@@ -2983,7 +3238,7 @@ app.post('/api/participant/action', async (req, res) => {
         requestedAt: Date.now(), skipPaid: false,
       };
       state.karaoke.queue.push(item);
-      feed(`🎤 ${me.name} pediu "${title}" no karaokê`);
+      feed(`🎤 ${me.name} pediu "${title}" no karaokê`, 'public', me.id);
       return done({ position: state.karaoke.queue.length, queueId: item.id,
         hasVideo: !!videoId, embeddable: item.embeddable, swapped,
         message: swapped
@@ -3013,7 +3268,7 @@ app.post('/api/participant/action', async (req, res) => {
       if (!state.karaoke.skipUsed) state.karaoke.skipUsed = {};
       state.karaoke.skipUsed[me.id] = true;
       state.karaoke.queue.unshift(item); // frente da fila, atrás da current
-      feed(`🎤 ${me.name} furou a fila do karaokê com "${item.title}"!`);
+      feed(`🎤 ${me.name} furou a fila do karaokê com "${item.title}"!`, 'public', me.id);
       return done({ balance: effectiveBalance(me.id), position: 1, queueId: item.id, title: item.title,
         message: `"${item.title}" furou a fila por ${SKIP_QUEUE_PRICE} delfins e agora é a nº 1. Saldo: ${effectiveBalance(me.id)} delfins.` });
     }
@@ -3025,7 +3280,7 @@ app.post('/api/participant/action', async (req, res) => {
         return fail('Você só pode tirar da fila uma música pedida por você.');
       }
       const [removed] = state.karaoke.queue.splice(idx, 1);
-      feed(`🎤 ${me.name} tirou "${removed.title}" da fila do karaokê`);
+      feed(`🎤 ${me.name} tirou "${removed.title}" da fila do karaokê`, 'public', me.id);
       return done({ queueId: removed.id, title: removed.title,
         message: `"${removed.title}" saiu da fila.` });
     }

@@ -139,6 +139,19 @@ PIN com confirmação dupla e trava após tentativas erradas; ponto de quem não
 descartado em silêncio); as dinâmicas fecham com quem está presente, sem
 exigir pré-cadastro de todo mundo.
 
+## Pré-lançamento (divulgação antes do dia 25)
+
+O app pode ser divulgado no grupo antes da festa: quem abre o link toca
+no próprio nome (sem código), cria um mini avatar (DiceBear local ou foto
+própria), confirma o prato da ceia e pode declarar uma contribuição
+voluntária de R$ 5 a R$ 20 para os presentes do leilão/lojinha — o app só
+registra a declaração e soma o total; o recebimento é combinado por fora.
+Enquanto bloqueado, o servidor nega as funções da festa; o anfitrião
+libera (e pode bloquear de novo) pelo botão no cockpit do painel, no dia
+da festa. Sem liberação automática por relógio. Avatar/foto aparece ao
+lado de toda atualização gerada pelo usuário. Licenças dos avatares em
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
 ## Licença
 
 Uso pessoal/familiar. Feito para a família Delfino — se a sua família adotar, que a festa seja boa. 🦾

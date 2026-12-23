@@ -984,6 +984,45 @@
  .queue-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
  .queue-remove{min-height:52px;padding:8px 14px;border-radius:999px;font-weight:850}
  .guest-search{font-size:20px;min-height:64px}
+ /* Pré-lançamento: avatar, contribuição e espera até o dia 25 */
+ .avatar-img{border-radius:50%;object-fit:cover;flex:none;background:#e8dfca;
+  border:2px solid rgba(16,22,19,.14);display:inline-block;vertical-align:middle}
+ .avatar-initials{border-radius:50%;flex:none;display:inline-flex;align-items:center;
+  justify-content:center;color:#fff;font-weight:900;vertical-align:middle;
+  border:2px solid rgba(16,22,19,.14)}
+ .feed-row{display:flex;gap:10px;align-items:center;padding:7px 0;
+  border-bottom:1px solid rgba(16,22,19,.06)}
+ .feed-row:last-child{border-bottom:0}
+ .bid-row{align-items:center}
+ .bid-row .who-line{display:flex;gap:10px;align-items:center;min-width:0}
+ .queue-row .who-line{display:flex;gap:10px;align-items:center;min-width:0}
+ .prelaunch{text-align:center}
+ .prelaunch .steps-line{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+ .prelaunch .steps-line span{padding:7px 12px;border-radius:999px;background:rgba(29,42,77,.08);
+  font-weight:800;font-size:15px;color:#3f4a63}
+ .prelaunch .steps-line span.on{background:var(--pine);color:#fff}
+ .prelaunch .steps-line span.done{background:#e2f2e7;color:#14532d}
+ .avatar-preview{width:168px;height:168px;border-radius:50%;object-fit:cover;
+  border:4px solid var(--mustard);background:#e8dfca;display:block;margin:14px auto}
+ .avatar-styles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+ .avatar-styles button{padding:8px 4px;border-radius:18px;background:#fffdf7;
+  border:2px solid var(--line);color:#2e2118;font-weight:850;font-size:15px}
+ .avatar-styles button.on{border-color:var(--berry,#c92a30);outline:3px solid rgba(201,42,48,.25)}
+ .avatar-styles img{width:64px;height:64px;border-radius:50%;display:block;margin:0 auto 6px;background:#e8dfca}
+ .bg-swatches{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+ .bg-swatches button{width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;
+  border:3px solid rgba(16,22,19,.18)}
+ .bg-swatches button.on{border-color:var(--berry,#c92a30);outline:3px solid rgba(201,42,48,.3)}
+ .contrib-total{font-size:40px;font-weight:900;letter-spacing:-.02em;color:var(--pine)}
+ .contrib-row{display:flex;gap:12px;align-items:center;padding:10px 2px;
+  border-bottom:1px solid rgba(16,22,19,.08);text-align:left}
+ .contrib-row:last-child{border-bottom:0}
+ .contrib-row .who{flex:1;min-width:0}
+ .contrib-row .amt{font-weight:900;font-size:19px}
+ .countdown-big{font-size:clamp(30px,7vw,46px);font-weight:900;letter-spacing:-.02em;color:var(--terra2)}
+ #queueToast,#auctionToast{display:flex;gap:12px;align-items:center}
+ #queueToast .avatar-img,#auctionToast .avatar-img{width:52px;height:52px}
+ body[data-device="tv"] .feed-row{font-size:22px}
  .house-jump{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
  .house-jump button{min-height:52px;padding:8px 14px;border-radius:999px}
  .house-title{scroll-margin-top:170px}
@@ -1084,14 +1123,12 @@
  <!-- JOIN -->
  <section id="join" class="hidden">
  <div class="card hero">
- <div class="kicker">Bem-vindo à festa</div>
- <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa </h1>
- <label for="joinCode">Código da festa</label>
- <input id="joinCode" maxlength="12" placeholder="código" autocomplete="off" autocapitalize="none"
- style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
- onkeydown="if(event.key==='Enter')loadRoster()">
+ <div class="kicker">Natal da família 🎄</div>
+ <h1 style="font-size:clamp(28px,6vw,40px)">Quem é você?</h1>
+ <p class="muted">Toque no seu nome para se preparar para a festa: criar seu
+ avatar, confirmar o prato da ceia e, se quiser, ajudar nos presentes.
+ O app abre de verdade no dia 25. Sem código, sem criar conta.</p>
  <div id="pushBox" class="install-box phone-only hidden"></div>
- <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic"></span><span>Entrar</span></button>
  <div id="rosterBox" class="hidden">
  <label for="guestSearch">Quem é você? Toque no seu nome</label>
  <input id="guestSearch" class="guest-search" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()"><div class="house-jump" aria-label="Ir para uma casa"><button type="button" class="secondary" onclick="document.getElementById('house-1')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 1</button><button type="button" class="secondary" onclick="document.getElementById('house-2')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 2</button><button type="button" class="secondary" onclick="document.getElementById('house-3')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 3</button><button type="button" class="secondary" onclick="document.getElementById('house-4')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 4</button><button type="button" class="secondary" onclick="document.getElementById('house-5')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 5</button><button type="button" class="secondary" onclick="document.getElementById('house-6')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 6</button><button type="button" class="secondary" onclick="document.getElementById('house-7')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 7</button></div>
@@ -1109,7 +1146,8 @@
  <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
  <button class="big" onclick="joinFreeName()"><span class="ic"></span><span>Entrar com esse nome</span></button>
  </div>
- <p class="muted">Digite o código da festa e toque no seu nome. Sem criar conta, sem baixar nada, sem código pessoal.</p>
+ <p class="muted">Sem código e sem conta: é só tocar no seu nome.</p>
+ <button type="button" class="secondary" style="width:100%;opacity:.75" onclick="openHostFromApp()">Anfitrião</button>
  <a class="big secondary telao-download" href="/delfesta-telao.apk" download="delfesta-telao.apk" style="text-decoration:none"><span class="ic">⬇</span><span>Baixar app do telão (TV)<small>Para Fire Stick ou Android TV: instala e abre direto no telão, em tela cheia</small></span></a>
  </div>
  </section>
@@ -1281,24 +1319,11 @@ let rosterGuests=[], selectedGuest=null;
  código próprio do anfitrião cai direto no painel. Um campo só. */
 async function loadRoster(){
  try{
- const code=$('joinCode').value.trim();
- const r=await post('/api/entry',{code});
- if(r.kind==='host'){
-  hostToken=r.token; localStorage.setItem('delfesta_host',hostToken);
-  $('joinCode').value='';
-  try{ history.pushState(null,'','/anfitriao'); }catch(e){}
-  msg('Bem-vindo, anfitrião! Painel aberto.');
-  show('host'); window.scrollTo({top:0,behavior:'instant'});
-  return;
- }
- localStorage.setItem('delfesta_party_code',code);
+ const r=await post('/api/roster',{});
  rosterGuests=r.guests; selectedGuest=null;
  $('rosterBox').classList.remove('hidden');
  $('selectedBox').classList.add('hidden');
  renderRoster();
- const fromQr=new URLSearchParams(location.search).has('code');
- if(fromQr) $('rosterBox').scrollIntoView({block:'start'});
- else $('guestSearch').focus({preventScroll:true});
  }catch(e){ msg(e.message,'err'); }
 }
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -1335,15 +1360,15 @@ function selectGuest(id){
 async function joinParty(){
  if(!selectedGuest){ msg('Toque no seu nome na lista primeiro.','warn'); return; }
  try{
- const r=await post('/api/join',{partyCode:$('joinCode').value,rosterId:selectedGuest.id});
+ const r=await post('/api/join',{rosterId:selectedGuest.id});
  partToken=r.token; localStorage.setItem('delfesta_part',partToken);
  localStorage.removeItem('delfesta_personal');
- msg('Você entrou, '+selectedGuest.name+'!');
+ msg('Oi, '+selectedGuest.name+'!');
  show('participant');
  }catch(e){ msg(e.message,'err'); loadRosterQuiet(); }
 }
 async function loadRosterQuiet(){
- try{ const r=await post('/api/roster',{partyCode:$('joinCode').value});
+ try{ const r=await post('/api/roster',{});
  rosterGuests=r.guests;
  if(selectedGuest) selectedGuest=rosterGuests.find(g=>g.id===selectedGuest.id)||selectedGuest;
  renderRoster();
@@ -1351,7 +1376,7 @@ async function loadRosterQuiet(){
 }
 async function joinFreeName(){
  try{
- const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value});
+ const r=await post('/api/join',{name:$('joinName').value,type:$('joinType').value});
  partToken=r.token; localStorage.setItem('delfesta_part',partToken);
  localStorage.removeItem('delfesta_personal');
  msg('Você entrou!');
@@ -1431,6 +1456,7 @@ const HOST_FEEDBACK={
  auctionOpen:'Leilão aberto no telão e no celular de todo mundo!', auctionSold:'VENDIDO! Debitado só do vencedor.',
  auctionClose:'VENDIDO! Debitado só do vencedor.',
  auctionCancel:'Leilão cancelado — ninguém pagou nada. O item voltou pra lista.',
+ setAppLocked:'',
  karaokeNext:'Karaokê tocando no telão!', karaokeFinish:'Música encerrada — votação aberta nos celulares!',
  karaokeCloseVoting:'Votação do karaokê fechada!', karaokeRemove:'Pedido removido da fila.',
  karaokeClearQueue:'Fila do karaokê limpa.',
@@ -1454,7 +1480,8 @@ async function hostAction(action,payload={}){
 const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.',
  transfer:'', buyShopItem:'', karaokeVote:'',
  auctionBid:'',
- confirmDish:'', completeTour:'', karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
+ confirmDish:'', completeTour:'', setAvatar:'', declareContribution:'', skipContribution:'',
+ karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
 async function partAction(action,payload={}){
  return guardedAction(async()=>{
  try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); /* campos preservados: ação não apaga o que estava digitado */
@@ -1473,8 +1500,7 @@ async function partAction(action,payload={}){
 function sessionDropped(){
  partToken=''; localStorage.removeItem('delfesta_part'); localStorage.removeItem('delfesta_personal');
  show('join');
- const code=localStorage.getItem('delfesta_party_code')||'';
- if(code){ $('joinCode').value=code; loadRosterQuiet().then(()=>{ $('rosterBox').classList.remove('hidden'); }); }
+ loadRosterQuiet().then(()=>{ $('rosterBox').classList.remove('hidden'); });
  msg('Sua entrada foi liberada neste aparelho. Toque no seu nome para entrar de novo.','warn');
 }
 async function switchPerson(){
@@ -1488,6 +1514,236 @@ async function switchPerson(){
   await post('/api/participant/action',{action:'leaveParty',opId:opId()},partToken);
   sessionDropped();
  }catch(e){ msg('Não consegui trocar agora: '+e.message,'err'); }
+}
+
+/* ---------- avatar nas notificações + pré-lançamento ----------
+ Avatar/foto ao lado de toda atualização gerada por um usuário:
+ feed, fila do karaokê, lances, compras, prato e contribuição.
+ Sem avatar, iniciais coloridas. A imagem vem de /api/avatar/:id
+ (cache, fora do polling) — aqui só mora a URL versionada. */
+const AVATAR_COLORS=['#b3392e','#1f5c46','#b7791f','#5b4a8a','#2e6f8e','#8a4a6b','#4a7a2e'];
+function initialsOf(name){
+ const parts=String(name||'?').trim().split(/\s+/).filter(Boolean);
+ return ((parts[0]||'?')[0]+(parts.length>1?parts[parts.length-1][0]:'')).toUpperCase();
+}
+function avatarHtml(personId,name,size=40){
+ const person=(S&&S.people||[]).find(x=>x.id===personId);
+ const av=person&&person.avatar;
+ if(av&&av.url) return `<img class="avatar-img" src="${esc(av.url)}" alt="" width="${size}" height="${size}" loading="lazy" style="width:${size}px;height:${size}px">`;
+ const color=AVATAR_COLORS[[...String(name||'?')].reduce((a,c)=>a+c.charCodeAt(0),0)%AVATAR_COLORS.length];
+ return `<span class="avatar-initials" aria-hidden="true" style="width:${size}px;height:${size}px;background:${color};font-size:${Math.round(size*0.4)}px">${esc(initialsOf(name))}</span>`;
+}
+function money(v){ return 'R$ '+Number(v||0).toFixed(2).replace('.',','); }
+
+/* Criador de mini avatar (DiceBear local no servidor): estilo,
+ sortear variação, cor de fundo — ou foto própria com corte quadrado
+ e compressão no aparelho antes de subir. */
+const AVATAR_STYLES_UI=[['lorelei','Lorelei'],['notionists','Notionists'],
+ ['openPeeps','Open Peeps'],['pixelArt','Pixel']];
+const AVATAR_BGS=['b6e3f4','ffd5dc','d1f4d9','ffe9b8','e3d7ff','ffc9a8','c9f0e8','f4c6c6'];
+let avDraft=null, avatarConfigOpen=false, contribEditOpen=false;
+function randomSeed(){ return Math.random().toString(36).slice(2,10); }
+function ensureAvDraft(){
+ if(avDraft) return avDraft;
+ const cur=S&&S.me&&S.me.avatar;
+ avDraft=cur&&cur.kind==='dicebear'
+  ? {kind:'dicebear',style:cur.style||'lorelei',seed:cur.seed||randomSeed(),bg:cur.bg||AVATAR_BGS[0],photo:''}
+  : {kind:'dicebear',style:'lorelei',seed:randomSeed(),bg:AVATAR_BGS[Math.floor(Math.random()*AVATAR_BGS.length)],photo:''};
+ return avDraft;
+}
+function avatarPreviewUrl(style,seed,bg){
+ return '/api/avatar-preview?style='+encodeURIComponent(style)
+  +'&seed='+encodeURIComponent(seed)+'&bg='+encodeURIComponent(bg);
+}
+function avatarEditorHtml(){
+ const d=ensureAvDraft();
+ const preview=d.kind==='photo'&&d.photo?d.photo:avatarPreviewUrl(d.style,d.seed,d.bg);
+ return `<img class="avatar-preview" src="${esc(preview)}" alt="Prévia do seu avatar">
+ <div class="avatar-styles" role="group" aria-label="Estilo do avatar">
+ ${AVATAR_STYLES_UI.map(([id,label])=>`<button type="button" class="${d.kind==='dicebear'&&d.style===id?'on':''}"
+  onclick="setAvStyle('${id}')"><img src="${esc(avatarPreviewUrl(id,d.seed,d.bg))}" alt="">${label}</button>`).join('')}
+ </div>
+ <button type="button" class="big secondary" style="width:100%;justify-content:center" onclick="shuffleAvatar()"><span>🎲 Sortear outro</span></button>
+ <p class="muted" style="margin:12px 0 4px">Cor de fundo</p>
+ <div class="bg-swatches">${AVATAR_BGS.map(bg=>`<button type="button" aria-label="Fundo ${bg}"
+  class="${d.bg===bg?'on':''}" style="background:#${bg}" onclick="setAvBg('${bg}')"></button>`).join('')}</div>
+ <label class="big secondary" style="width:100%;justify-content:center;cursor:pointer">
+  <span>📷 Usar uma foto minha</span>
+  <input type="file" accept="image/*" class="hidden" onchange="onAvatarPhoto(this)">
+ </label>
+ <p class="muted">A foto é cortada em quadrado e comprimida aqui no seu aparelho antes de subir.</p>`;
+}
+function refreshAvatarEditor(){
+ const box=document.getElementById('avatarEditor');
+ if(box) box.innerHTML=avatarEditorHtml();
+}
+function setAvStyle(style){ const d=ensureAvDraft(); d.kind='dicebear'; d.photo=''; d.style=style; refreshAvatarEditor(); }
+function setAvBg(bg){ const d=ensureAvDraft(); d.bg=bg; if(d.kind==='photo'){d.kind='dicebear';d.photo='';} refreshAvatarEditor(); }
+function shuffleAvatar(){ const d=ensureAvDraft(); d.kind='dicebear'; d.photo=''; d.seed=randomSeed(); refreshAvatarEditor(); }
+async function onAvatarPhoto(input){
+ const file=input.files&&input.files[0]; if(!file) return;
+ try{
+  const bmp=await createImageBitmap(file).catch(()=>null);
+  const img=bmp||await new Promise((resolve,reject)=>{
+   const i=new Image(); i.onload=()=>resolve(i); i.onerror=reject;
+   i.src=URL.createObjectURL(file);
+  });
+  const side=Math.min(img.width,img.height), size=256;
+  const canvas=document.createElement('canvas'); canvas.width=size; canvas.height=size;
+  canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
+  const d=ensureAvDraft(); d.kind='photo'; d.photo=canvas.toDataURL('image/jpeg',0.82);
+  refreshAvatarEditor();
+  msg('Foto pronta! Confere a prévia e salva.');
+ }catch(e){ msg('Não consegui ler essa foto. Tenta outra.','err'); }
+}
+async function saveAvatar(){
+ const d=ensureAvDraft();
+ const payload=d.kind==='photo'?{kind:'photo',photo:d.photo}
+  :{kind:'dicebear',style:d.style,seed:d.seed,bg:d.bg};
+ const r=await partAction('setAvatar',payload);
+ if(!r) return;
+ avDraft=null;
+ if(avatarConfigOpen){ avatarConfigOpen=false; closeWelcome(); }
+ preserveRender(renderParticipant);
+}
+function openAvatarConfig(){
+ avDraft=null; ensureAvDraft(); avatarConfigOpen=true;
+ $('welcomeCard').innerHTML=`<h2 id="welcomeTitle">Seu avatar</h2>
+  <p>Troca quando quiser: sorteia outro, muda o estilo ou usa uma foto sua.
+  Ele aparece do lado do seu nome em tudo que você fizer na festa.</p>
+  <div id="avatarEditor">${avatarEditorHtml()}</div>
+  <button class="big" onclick="saveAvatar()"><span>Salvar avatar</span></button>
+  <button class="secondary" onclick="avatarConfigOpen=false;avDraft=null;closeWelcome()">Voltar</button>`;
+ $('welcomeBox').classList.remove('hidden');
+ document.body.classList.add('welcome-open');
+}
+
+/* Painel de contribuições declaradas: quem já declarou, quanto e o
+ total de todos — com avatar de cada um. */
+function contributionsHtml(){
+ const c=S.contributions||{list:[],total:0,count:0};
+ const rows=c.list.length?c.list.map(x=>`<div class="contrib-row">
+  ${x.avatar&&x.avatar.url
+    ?`<img class="avatar-img" src="${esc(x.avatar.url)}" alt="" width="48" height="48" style="width:48px;height:48px">`
+    :avatarHtml(x.personId,x.name,48)}
+  <span class="who"><b>${esc(x.name)}</b>${S.me&&x.personId===S.me.id?' <small>(você)</small>':''}</span>
+  <span class="amt">${money(x.amount)}</span></div>`).join('')
+  :'<p class="muted">Ninguém declarou ainda. Quem abre os trabalhos?</p>';
+ return `<div class="card"><h2>🎁 Presentes da festa</h2>
+  <div class="contrib-total">${money(c.total)}</div>
+  <p class="muted">${c.count} pessoa(s) já declararam contribuição.</p>${rows}</div>`;
+}
+function contributionFormHtml(){
+ const mine=S.me&&S.me.prelaunch?S.me.prelaunch.contribution:null;
+ return `<div class="card prelaunch"><h2>🎁 Ajuda nos presentes?</h2>
+  <p>Estamos juntando uma <b>contribuição voluntária de R$ 5 a R$ 20</b> de quem
+  quiser, para comprar os <b>presentes do leilão e da lojinha</b> que a família
+  vai disputar com delfins no dia 25.</p>
+  <p class="muted">É só declarar aqui quanto você contribuiu — o recebimento você
+  combina com o Daniel no grupo. Quem não contribuir participa igual, sem
+  diferença nenhuma.</p>
+  <div class="chip-row" style="justify-content:center">${[5,10,15,20].map(v=>
+   `<button type="button" class="secondary" onclick="document.getElementById('contribAmount').value='${v}'">${money(v)}</button>`).join('')}</div>
+  <label for="contribAmount">Quanto você contribuiu? (R$ 5 a R$ 20)</label>
+  <input id="contribAmount" type="number" inputmode="decimal" min="5" max="20" step="0.01"
+   placeholder="Ex.: 10" value="${mine||''}" style="font-size:24px;text-align:center;font-weight:800">
+  <button class="big" style="width:100%;justify-content:center" onclick="declareContribution()"><span>Registrar minha contribuição</span></button>
+  ${mine?`<button class="secondary" style="width:100%" onclick="removeContribution()">Retirar minha declaração</button>`
+        :`<button class="secondary" style="width:100%" onclick="skipContribution()">Agora não</button>`}
+ </div>${contributionsHtml()}`;
+}
+async function declareContribution(){
+ const raw=(($('contribAmount')||{}).value||'').replace(',','.');
+ const amount=parseFloat(raw);
+ if(!(amount>=5&&amount<=20)){ msg('A contribuição é de R$ 5 a R$ 20 — ou toca em “Agora não”.','warn'); return; }
+ const r=await partAction('declareContribution',{amount});
+ if(r){ contribEditOpen=false; preserveRender(renderParticipant); }
+}
+async function removeContribution(){
+ const r=await partAction('declareContribution',{amount:null});
+ if(r){ contribEditOpen=false; preserveRender(renderParticipant); }
+}
+async function skipContribution(){
+ const r=await partAction('skipContribution',{});
+ if(r) preserveRender(renderParticipant);
+}
+function countdownHtml(){
+ const target=new Date('2026-12-25T18:00:00-03:00').getTime();
+ const diff=target-Date.now();
+ if(diff<=0) return '<p class="countdown-big">É hoje! 🎄</p><p class="muted">Só falta o Daniel liberar o app.</p>';
+ const d=Math.floor(diff/86400000), h=Math.floor(diff%86400000/3600000),
+       m=Math.floor(diff%3600000/60000);
+ const parts=[d?d+' dia'+(d>1?'s':''):'',h?h+'h':'',(!d&&m)?m+'min':''].filter(Boolean).join(' e ');
+ return `<p class="countdown-big">Faltam ${parts}</p>
+  <p class="muted">O Delfesta abre no dia 25, quando o Daniel liberar. 🎄</p>`;
+}
+function prelaunchStepsHtml(step){
+ const steps=[['avatar','Avatar'],['ceia','Ceia'],['contrib','Presentes'],['espera','Esperar']];
+ const idx=steps.findIndex(x=>x[0]===step);
+ return `<div class="steps-line">${steps.map(([id,label],i)=>
+  `<span class="${i<idx?'done':i===idx?'on':''}">${i<idx?'✓ ':''}${label}</span>`).join('')}</div>`;
+}
+/* Primeira coisa ao acessar, antes da liberação: avatar -> prato ->
+ contribuição -> espera. Sem abas, sem explicar delfins a fundo. */
+function renderPrelaunch(){
+ $('tabbar').innerHTML=''; $('tabbar').classList.add('hidden');
+ document.body.classList.remove('has-tabbar');
+ const me=S.me, pre=me.prelaunch||{};
+ const first=me.name.split(' ')[0];
+ let step='espera';
+ if(!pre.avatarDone) step='avatar';
+ else if(!pre.dishDone) step='ceia';
+ else if(!pre.contributionSeen||contribEditOpen) step='contrib';
+ let body='';
+ if(step==='avatar'){
+  body=`<div class="card prelaunch"><h2>Oi, ${esc(first)}! Cria seu mini avatar 🎨</h2>
+   <p class="muted">Ele vai aparecer do lado do seu nome em tudo na festa:
+   lances, karaokê, compras e avisos.</p>
+   <div id="avatarEditor">${avatarEditorHtml()}</div>
+   <button class="big" style="width:100%;justify-content:center" onclick="saveAvatar()"><span>Esse é o meu avatar</span></button>
+  </div>`;
+ }else if(step==='ceia'){
+  const ob=myOnboarding();
+  const mine=(ob.myDishIds||[]).map(id=>(S.dishes||[]).find(d=>d.id===id)).filter(Boolean);
+  body=`<div class="card prelaunch"><h2>Antes de tudo: a ceia 🍽️</h2>
+   ${mine.length?`<p>Na lista da família, você ficou de trazer:</p>
+    <div class="welcome-dish">${mine.map(d=>`<div><b>${esc(d.dish)}</b></div>`).join('')}</div>
+    <button class="big" style="width:100%;justify-content:center" onclick="confirmMyDish('confirm')"><span>Isso mesmo, eu levo</span></button>
+    <label for="welcomeDish">Vai levar outra coisa também?</label>
+    <input id="welcomeDish" placeholder="Ex.: salpicão" autocomplete="off">
+    <button class="secondary" style="width:100%" onclick="confirmMyDish('add')">Adicionar esse prato</button>`
+   :`<p>Você não tem prato pré-setado na lista da ceia. Vai levar alguma coisa?</p>
+    <label for="welcomeDish">O que você vai levar</label>
+    <input id="welcomeDish" placeholder="Ex.: salpicão" autocomplete="off">
+    <button class="big" style="width:100%;justify-content:center" onclick="confirmMyDish('add')"><span>Vou levar isso</span></button>
+    <button class="secondary" style="width:100%" onclick="confirmMyDish('none')">Não vou trazer nada</button>`}
+   <p class="muted">No dia da festa tem a moeda do Delfesta — confirmar aqui já guarda um bônus pra você. 🪙</p>
+  </div>`;
+ }else if(step==='contrib'){
+  body=contributionFormHtml();
+ }else{
+  const ob=myOnboarding();
+  const mine=(ob.myDishIds||[]).map(id=>(S.dishes||[]).find(d=>d.id===id)).filter(Boolean);
+  body=`<div class="card prelaunch">
+   ${avatarHtml(me.id,me.name,120)}
+   <h2>Tudo pronto, ${esc(first)}! 🎄</h2>
+   ${countdownHtml()}
+   <p>${mine.length?'Seu prato: <b>'+mine.map(d=>esc(d.dish)).join(' · ')+'</b>':'Ceia confirmada.'}
+   ${pre.contribution?'<br>Sua contribuição declarada: <b>'+money(pre.contribution)+'</b> 🎁':''}</p>
+   <button class="secondary" style="width:100%" onclick="openAvatarConfig()">🎨 Trocar meu avatar ou foto</button>
+   <button class="secondary" style="width:100%" onclick="contribEditOpen=true;preserveRender(renderParticipant)">${pre.contribution?'Editar minha contribuição':'🎁 Contribuir com os presentes'}</button>
+  </div>
+  ${contributionsHtml()}
+  <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>
+  ${installInviteHtml()}
+  ${pushCardHtml()}
+  <details class="mais"><summary>Mais</summary>
+   <div class="list-row"><span class="who"><b>Anfitrião</b><small>Só para quem conduz a festa, com código próprio.</small></span>
+   <button class="secondary" onclick="openHostFromApp()">Abrir</button></div>
+   <button class="danger switch-person" onclick="switchPerson()">Não sou eu / trocar de pessoa</button>
+  </details>`;
+ }
+ $('participant').innerHTML=`<div class="prelaunch">${prelaunchStepsHtml(step)}</div>${body}`;
 }
 
 /* ---------- boas-vindas: ceia primeiro, depois tour guiado ----------
@@ -1512,7 +1768,7 @@ const TOUR_STEPS=[
 ];
 function myOnboarding(){ return (S&&S.me&&S.me.onboarding)||{dishDone:true,tourDone:true,myDishIds:[]}; }
 function maybeWelcome(){
- if(view!=='participant'||!S||!S.me) return;
+ if(view!=='participant'||!S||!S.me||S.appLocked) return;
  const ob=myOnboarding();
  if(welcomeStep) return;
  if(!ob.dishDone){ welcomeStep='ceia'; renderWelcome(); return; }
@@ -1566,6 +1822,7 @@ async function confirmMyDish(mode){
  if(mode==='add'&&!dish){ msg('Escreve o prato que você vai levar.','warn'); return; }
  const r=await partAction('confirmDish',{mode,dish});
  if(!r) return; /* erro já apareceu; janela continua aberta */
+ if(S.appLocked){ closeWelcome(); preserveRender(renderParticipant); return; }
  const ob=myOnboarding();
  if(!ob.tourDone&&tourSkippedFor!==(S.me&&S.me.id)){
   welcomeStep='tour'; tourIdx=0; renderWelcome();
@@ -1671,7 +1928,9 @@ function momentHtml(interactive){
  }
  return '';
 }
-function feedHtml(){ return '<div class="feed">'+(S.feed.map(f=>`<div>${esc(f.text)}</div>`).join('')||'<div class="muted">Nada ainda.</div>')+'</div>'; }
+function feedHtml(){ return '<div class="feed">'+(S.feed.map(f=>
+ `<div class="feed-row">${f.personId?avatarHtml(f.personId,(S.people.find(x=>x.id===f.personId)||{}).name||'',36):''}<span>${esc(f.text)}</span></div>`
+ ).join('')||'<div class="muted">Nada ainda.</div>')+'</div>'; }
 function bugigangaHtml(){
  const b=S.bugiganga; if(!b.gifts.length) return '<p class="muted">Nenhum presente cadastrado ainda (teto de R$ 20, crianças em pool separado).</p>';
  const name=id=>{const p=S.people.find(x=>x.id===id);return p?esc(p.name):'?';};
@@ -1863,7 +2122,7 @@ function auctionBidsHtml(a,limit){
   const when=b.at?new Date(b.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
   const mine=S.me&&b.personId===S.me.id;
   return `<div class="bid-row ${i===0?'top':''} ${mine?'mine':''}" data-bid-seq="${b.seq}">
-   <span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b>${mine?' (você)':''}</span>
+   <span class="who-line">${avatarHtml(b.personId,b.personName,40)}<span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b>${mine?' (você)':''}</span></span>
    <span class="when">${when}</span></div>`;}).join('')+'</div>';
 }
 function auctionHtml(){
@@ -1887,7 +2146,7 @@ function auctionHtml(){
  <p class="auction-joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
  ${a.currentBid
   ?`<div class="auction-current"><span class="amt">${a.currentBid}</span>
-     <span class="auction-leader">delfins<br>${a.iAmLeader?'👑 Você está ganhando!':'👑 '+esc(a.leaderName||'')+' está ganhando'}</span></div>`
+     <span class="auction-leader">delfins<br>${a.iAmLeader?'👑 Você está ganhando!':'👑 '+esc(a.leaderName||'')+' está ganhando'}</span>${a.leaderId?avatarHtml(a.leaderId,a.leaderName,56):''}</div>`
   :`<p class="moment-big">Lances a partir de <b>${a.minPrice} delfins</b>. Quem abre?</p>`}
  <p>Seu saldo: <b>${balance} delfins</b>${a.myBid&&!a.iAmLeader?' · seu maior lance: <b>'+a.myBid+'</b> (coberto!)':''}</p>
  ${!ecoOn()?'<p class="muted">A economia Delfins está desligada agora.</p>'
@@ -2058,6 +2317,7 @@ function karaokeHtml(){
  const lastHtml=last&&last.result?`<p class="muted">Última performance: <b>${esc(last.personName)}</b> — média <b>${fmtAvg(last.result.avg)}★</b> (${last.result.votes} voto(s))${last.result.singerEarnedCents?', ganhou '+last.result.singerEarnedCents+' centavos de delfin':''}.</p>`:'';
  const myBalance=(me.wallet&&me.wallet.balance)||0;
  const queueHtml=k.queue.length?k.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
+ ${avatarHtml(q.personId,q.personName,44)}
  <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
  <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span>
  ${q.personId===me.id?`<span class="queue-actions">${i>0&&ecoOn()?(me.karaokeSkipUsed
@@ -2428,7 +2688,7 @@ function telaoKaraokeHtml(){
  <button type="button" id="karaokeAutoBtn" class="secondary" onclick="toggleKaraokeAuto()">${karaokeAutoPaused?'▶ Ligar automático':'⏸ Pausar automático'}</button></p>`:'';
  const queue=k.queue.length?`<h3>Fila do karaokê — setas escolhem, OK toca agora</h3>${autoNote}${confirmHtml}${k.queue.map((q,i)=>`<button type="button" id="queueSong-${q.id}" class="queue-row queue-pick"
  onclick="startQueueSong('${q.id}',false)" aria-label="Tocar agora ${esc(q.title)}, pedido de ${esc(q.personName)}, posição ${i+1} da fila">
- <span class="pos-n">${i+1}</span><span class="who"><b>${esc(q.title)}</b>
+ <span class="pos-n">${i+1}</span>${avatarHtml(q.personId,q.personName,52)}<span class="who"><b>${esc(q.title)}</b>
  <span class="muted">${esc(q.personName)}${q.artist?' · '+esc(q.artist):''}</span></span>
  <span class="play-hint">▶ tocar</span></button>`).join('')}`:'';
  return `<div class="card"><h2>Karaokê</h2>${main}${queue}
@@ -2459,7 +2719,7 @@ function telaoAuctionPageHtml(){
   :'<div class="no-photo" aria-hidden="true">🎁</div>';
  if(a.status==='sold') return `<div class="card auction-sold-celebration">
   <div class="sold-word">VENDIDO! 🔨</div>
-  <p class="leader" style="font-size:clamp(30px,4vw,56px);font-weight:900">${esc(a.result?a.result.winnerName:'?')} levou
+  <p class="leader" style="font-size:clamp(30px,4vw,56px);font-weight:900">${a.result&&a.result.winnerId?avatarHtml(a.result.winnerId,a.result.winnerName,72):''} ${esc(a.result?a.result.winnerName:'?')} levou
   "${esc(a.item)}" por ${a.result?a.result.paid:0} delfins! 🎉</p>
   <div class="telao-auction" style="text-align:left"><div>${photo}</div>
   <div><p class="joke">${esc(a.joke||'')}</p>${auctionBidsHtml(a,6)}
@@ -2469,7 +2729,7 @@ function telaoAuctionPageHtml(){
   <p class="muted" style="font-size:22px">O item voltou pra lista do anfitrião.</p></div>`;
  const lastSeq=a.bids&&a.bids.length?a.bids[a.bids.length-1].seq:null;
  const bids=[...(a.bids||[])].reverse().slice(0,6).map((b,i)=>
-  `<div class="bid-row ${i===0?'top':''} ${b.seq===lastSeq?'new':''}"><span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b></span>
+  `<div class="bid-row ${i===0?'top':''} ${b.seq===lastSeq?'new':''}"><span class="who-line">${avatarHtml(b.personId,b.personName,44)}<span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b></span></span>
    <span class="when">${b.at?new Date(b.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</span></div>`).join('');
  const confirmHtml=pendingAuctionSold
   ?`<div class="queue-confirm" role="alertdialog" aria-label="Confirmar vendido">
@@ -2494,7 +2754,7 @@ function telaoAuctionPageHtml(){
  <div><p class="joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
  ${a.currentBid
   ?`<div class="current-amt">${a.currentBid}</div>
-    <p class="leader">delfins · 👑 ${esc(a.leaderName||'')} está ganhando</p>`
+    <p class="leader">${a.leaderId?avatarHtml(a.leaderId,a.leaderName,64):''} delfins · 👑 ${esc(a.leaderName||'')} está ganhando</p>`
   :`<p class="leader">Lances a partir de ${a.minPrice} delfins</p>
     <p class="muted" style="font-size:24px">Família: aba <b>Leilão</b> no celular. Quem abre?</p>`}
  ${bids||''}
@@ -2514,7 +2774,7 @@ function watchAuctionToasts(){
  const b=fresh[fresh.length-1];
  let el=document.getElementById('auctionToast');
  if(!el){ el=document.createElement('div'); el.id='auctionToast'; el.setAttribute('role','status'); document.body.appendChild(el); }
- el.innerHTML='🔨 <b>'+esc(b.personName)+'</b> ofertou <b>'+b.amount+' delfins</b> no leilão';
+ el.innerHTML=avatarHtml(b.personId,b.personName,52)+'<span>🔨 <b>'+esc(b.personName)+'</b> ofertou <b>'+b.amount+' delfins</b> no leilão</span>';
  requestAnimationFrame(()=>el.classList.add('on'));
  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),4500);
 }
@@ -2591,6 +2851,14 @@ function hostCockpitHtml(){
   btns.push(`<button class="secondary" onclick="openHostPanel('quiz')">🧠 Abrir quiz</button>`);
  }
  const undo=S.hostUndo?`<button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
+ const contrib=S.contributions||{total:0,count:0};
+ lines.unshift(S.appLocked
+  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Libera no dia 25.'
+  :'🎉 <b>App liberado</b> para a família.');
+ lines.push('🎁 <b>Contribuições declaradas:</b> '+money(contrib.total)+' de '+contrib.count+' pessoa(s) para os presentes.');
+ btns.unshift(S.appLocked
+  ?`<button onclick="confirmHostAction('Liberar o Delfesta para a família agora? Todo mundo cai direto na festa.','setAppLocked',{locked:false},'🎉 Liberar o app')">🎉 Liberar o app</button>`
+  :`<button class="secondary" onclick="confirmHostAction('Bloquear o Delfesta de novo? A família volta para a tela de espera.','setAppLocked',{locked:true},'🔒 Bloquear')">🔒 Bloquear o app</button>`);
  return `<div class="card cockpit" id="host-cockpit"><h2>🎛 Agora na festa</h2>
  <div class="now">${lines.map(l=>'<div>'+l+'</div>').join('')}</div>
  <div class="row" style="margin-top:12px;flex-wrap:wrap">${btns.join('')}${undo}</div>
@@ -2944,6 +3212,7 @@ function tabbarHtml(){
 }
 function paneHead(title,sub){ return `<div class="pane-head"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`; }
 function renderParticipant(){
+ if(S.me&&S.appLocked){ renderPrelaunch(); return; }
  if(!S.me){
   if(partToken){ sessionDropped(); return; }
   $('tabbar').innerHTML=''; $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return;
@@ -3018,6 +3287,8 @@ function renderParticipant(){
   <div class="list-row"><span class="who"><b>${esc(S.me.name)}</b><small>${S.me.house?'Casa '+S.me.house+' · ':''}${S.me.type==='crianca'?'Criança':'Adulto'}</small></span>${teamPill}</div>
   ${ecoOn()?`<div class="list-row"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span>
   <button class="secondary" onclick="goTab('delfins')">Abrir carteira</button></div>`:''}
+  <div class="list-row">${avatarHtml(S.me.id,S.me.name,56)}<span class="who"><b>Meu avatar</b><small>Aparece do lado do seu nome em tudo na festa.</small></span>
+  <button class="secondary" onclick="openAvatarConfig()">Trocar</button></div>
   <div class="list-row"><span class="who"><b>Tour do Delfesta</b><small>${S.me.onboarding&&S.me.onboarding.tourDone?'Já visto — rever não dá delfins de novo.':'Veja até o fim e ganhe 10 delfins.'}</small></span>
   <button class="secondary" onclick="startTour(true)">Ver tour</button></div>
  </div>
@@ -3041,6 +3312,8 @@ function renderParticipant(){
  </div>`);
 
  $('tabbar').innerHTML=tabbarHtml();
+ $('tabbar').classList.remove('hidden');
+ document.body.classList.add('has-tabbar');
  maybeWelcome();
 }
 
@@ -3207,7 +3480,7 @@ function watchQueueToasts(){
  const q=karaokeState().queue||[];
  if(knownQueueIds===null){ knownQueueIds=new Set(q.map(x=>x.id)); return; }
  q.forEach((item,i)=>{ if(!knownQueueIds.has(item.id))
-  queueToastBacklog.push({personName:item.personName,title:item.title,pos:i+1}); });
+  queueToastBacklog.push({personId:item.personId,personName:item.personName,title:item.title,pos:i+1}); });
  knownQueueIds=new Set(q.map(x=>x.id));
  pumpQueueToast();
 }
@@ -3217,7 +3490,7 @@ function pumpQueueToast(){
  const t=queueToastBacklog.shift();
  let el=document.getElementById('queueToast');
  if(!el){ el=document.createElement('div'); el.id='queueToast'; el.setAttribute('role','status'); document.body.appendChild(el); }
- el.innerHTML='🎤 <b>'+esc(t.personName)+'</b> adicionou <b>'+esc(t.title)+'</b> na fila · nº '+t.pos;
+ el.innerHTML=avatarHtml(t.personId,t.personName,52)+'<span>🎤 <b>'+esc(t.personName)+'</b> adicionou <b>'+esc(t.title)+'</b> na fila · nº '+t.pos+'</span>';
  requestAnimationFrame(()=>el.classList.add('on'));
  setTimeout(()=>{ el.classList.remove('on');
   setTimeout(()=>{ queueToastBusy=false; pumpQueueToast(); },350); },4500);
@@ -3260,7 +3533,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-telao-botoes';
+const APP_VERSION='2026-12-23-pre-lancamento';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -3608,7 +3881,7 @@ function renderTelao(){
  ${missionRevealHtml()}
  ${rankingHtml()}
  ${S.showCeiaTelao?`<div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('telao')}</div>`:''}
- <div class="card"><h2>Acontecendo</h2><div class="feed">${(S.feed||[]).slice(0,6).map(f=>`<div>${esc(f.text)}</div>`).join('')||'<div class="muted">Nada ainda.</div>'}</div></div>
+ <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>
  </div>
  <div>
  <div class="card join-qr tv-only"><h2>Entre pelo celular</h2>
@@ -4017,9 +4290,6 @@ renderInstall();
 renderPushBox();
 
 (function init(){
- const code=new URLSearchParams(location.search).get('code')
-  ||localStorage.getItem('delfesta_party_code')||'';
- if(code) $('joinCode').value=code;
  if(IS_HOST_ROUTE||IS_TELAO_ROUTE){
  $('deviceBadge').classList.remove('hidden');
  $('homeBtn').classList.remove('hidden');
@@ -4027,7 +4297,7 @@ renderPushBox();
  if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
  else if(IS_TELAO_ROUTE) show('telao');
  else if(partToken) show('participant');
- else { show('join'); if(code) loadRoster(); }
+ else { show('join'); loadRoster(); }
 })();
 </script>
 </body>

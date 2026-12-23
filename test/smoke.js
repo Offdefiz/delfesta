@@ -90,13 +90,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('estado público/telão sem código nem hash do anfitrião',
       !JSON.stringify(r.data).includes('pinHash') && !JSON.stringify(r.data).includes('pinSalt'));
 
-    r = await req('POST', '/api/join', { partyCode: '000000', name: 'Ana' });
-    check('código da festa errado recusado', r.status === 401);
-    r = await req('POST', '/api/join', { partyCode: code, name: 'Ana', type: 'adulto' });
-    check('participante entra sem código pessoal', r.status === 200 && r.data.token && !('personalCode' in r.data));
+    // pré-lançamento: convidado não digita código nenhum; app nasce
+    // bloqueado e só o anfitrião libera (dia 25, sem relógio).
+    r = await req('POST', '/api/roster', {});
+    check('pré-lançamento: lista de nomes abre sem código', r.status === 200 && r.data.guests.length === 24 && r.data.appLocked === true);
+    r = await req('POST', '/api/join', { name: 'Ana', type: 'adulto' });
+    check('participante se identifica sem código', r.status === 200 && r.data.token && r.data.appLocked === true && !('personalCode' in r.data));
     const ana = r.data.token;
-    r = await req('POST', '/api/join', { partyCode: code, name: 'Ana' });
-    check('reentrar só com código da festa funciona', r.status === 200 && r.data.token);
+    const anaId0 = (await req('GET', '/api/state', null, ana)).data.me.id;
+    r = await req('POST', '/api/participant/action', { action: 'transfer', toPersonId: anaId0, amount: 1 }, ana);
+    check('bloqueado: função da festa negada no servidor', r.status === 423, JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action', { action: 'completeTour' }, ana);
+    check('bloqueado: tour só depois da liberação', r.status === 423);
+    r = await req('POST', '/api/participant/action',
+      { action: 'setAvatar', style: 'lorelei', seed: 'ana-teste', bg: 'ffd5dc' }, ana);
+    check('bloqueado: criar mini avatar DiceBear funciona', r.status === 200 && r.data.avatar && r.data.avatar.kind === 'dicebear', JSON.stringify(r.data));
+    const avRes = await fetch(BASE + '/api/avatar/' + anaId0);
+    const avSvg = await avRes.text();
+    check('avatar gerado localmente (SVG, sem API de terceiro)',
+      avRes.status === 200 && avSvg.includes('<svg') && (avRes.headers.get('content-type') || '').includes('svg'));
+    const prevRes = await fetch(BASE + '/api/avatar-preview?style=notionists&seed=x1&bg=b6e3f4');
+    check('prévia do criador de avatar gera SVG local',
+      prevRes.status === 200 && (await prevRes.text()).includes('<svg'));
+    r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 25 }, ana);
+    check('contribuição fora de R$ 5–20 recusada', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 10 }, ana);
+    check('contribuição declarada registra e soma', r.status === 200 && r.data.contributions.total === 10 && r.data.contributions.count === 1, JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 15 }, ana);
+    check('contribuição editável (total acompanha)', r.status === 200 && r.data.contributions.total === 15);
+    const anaFeedState = (await req('GET', '/api/state', null, ana)).data;
+    check('feed de contribuição leva o autor (avatar ao lado)',
+      anaFeedState.feed.some((f) => f.personId === anaId0 && /declarou R\$ 15,00/.test(f.text)));
+    check('estado mostra avatar e contribuição no painel',
+      anaFeedState.me.avatar && anaFeedState.contributions.list[0].avatar &&
+      anaFeedState.me.prelaunch.contribution === 15);
+    r = await req('POST', '/api/host/action', { action: 'setAppLocked', locked: false }, host);
+    check('anfitrião libera o app', r.status === 200 && r.data.appLocked === false);
+    r = await req('POST', '/api/join', { name: 'Ana' });
+    check('reentrar tocando no nome funciona', r.status === 200 && r.data.token);
     // entrada única: um campo só decide convidado x anfitrião
     r = await req('POST', '/api/entry', { code: 'natal' });
     check('entrada única: código da festa abre a lista', r.status === 200 && r.data.kind === 'guest' && r.data.guests.length === 24);
@@ -140,7 +171,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-telao-botoes' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-pre-lancamento' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -309,9 +340,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('push: contagem cai após limpeza (1)', r.data.pushSubscribers === 1);
 
     // lista oficial de convidados (24 pessoas, 7 casas)
-    r = await req('POST', '/api/roster', { partyCode: '000000' });
-    check('lista oficial exige código da festa', r.status === 401);
-    r = await req('POST', '/api/roster', { partyCode: code });
+    r = await req('POST', '/api/roster', {});
+    check('lista oficial abre sem código (pré-lançamento)', r.status === 200);
     const guests = r.data.guests || [];
     check('lista oficial tem 24 convidados em 7 casas',
       guests.length === 24 && new Set(guests.map((g) => g.house)).size === 7,
@@ -500,16 +530,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('participante NÃO troca código da festa', r.status === 401);
     r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: '4321' }, host);
     check('anfitrião troca código da festa', r.status === 200 && r.data.partyCode === '4321', JSON.stringify(r.data));
-    r = await req('POST', '/api/roster', { partyCode: 'natal' });
-    check('código antigo deixa de abrir a lista', r.status === 401);
-    r = await req('POST', '/api/roster', { partyCode: '4321' });
-    check('código novo abre a lista oficial', r.status === 200 && r.data.guests.length === 24);
-    r = await req('POST', '/api/join', { partyCode: '4321', rosterId: 'c1-sonia' });
-    check('entrada com código novo funciona', r.status === 200);
+    r = await req('POST', '/api/roster', {});
+    check('lista oficial abre sem código (pré-lançamento)', r.status === 200 && r.data.guests.length === 24);
+    r = await req('POST', '/api/join', { rosterId: 'c1-sonia' });
+    check('entrada tocando no nome funciona', r.status === 200);
     r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: 'natal' }, host);
     check('anfitrião volta o código para natal', r.status === 200 && r.data.partyCode === 'natal');
-    r = await req('POST', '/api/roster', { partyCode: 'natal' });
-    check('lista abre com natal de novo', r.status === 200 && r.data.guests.length === 24);
+    r = await req('POST', '/api/roster', {});
+    check('lista segue aberta sem código', r.status === 200 && r.data.guests.length === 24);
 
     // persistência em arquivo JSON
     await sleep(400);
@@ -758,7 +786,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-telao-botoes'") &&
+      home.includes("const APP_VERSION='2026-12-23-pre-lancamento'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -767,7 +795,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-telao-botoes' &&
+      ver.version === '2026-12-23-pre-lancamento' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -914,7 +942,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !docsText.includes('sorteia times'));
     check('frontend troca código nas Configurações e placeholder não fala 6 dígitos',
       home.includes('changePartyCode') && home.includes('changeHostCode') && home.includes('Seu código de anfitrião') && home.includes('setPartyCode') &&
-      home.includes('placeholder="código"') && !home.includes('placeholder="6 dígitos"'));
+      !home.includes('placeholder="6 dígitos"'));
 
     // reset preserva o código combinado (nada de aleatório novo)
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
@@ -931,18 +959,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await startServer();
     r = await req('POST', '/api/roster', { partyCode: 'natal' });
     check('migração: código antigo sem flag vira natal na carga', r.status === 200 && r.data.guests.length === 24);
-    r = await req('POST', '/api/roster', { partyCode: '999999' });
-    check('migração: código antigo não é mais aceito', r.status === 401);
+    r = await req('POST', '/api/entry', { code: '999999' });
+    check('migração: código antigo não é mais aceito na entrada', r.status === 401);
     saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
     check('migração persistida com flag', saved.party.code === 'natal' && saved.party.codeCustomized === true);
     server.kill(); await sleep(300);
     saved.party.code = '4321'; saved.party.codeCustomized = true; saved.party.codeVersion = 2;
     fs.writeFileSync(dataFile, JSON.stringify(saved));
     await startServer();
-    r = await req('POST', '/api/roster', { partyCode: '4321' });
-    check('migração não sobrescreve código customizado', r.status === 200 && r.data.guests.length === 24);
-    r = await req('POST', '/api/roster', { partyCode: 'natal' });
-    check('código customizado é o único aceito após reinício', r.status === 401);
+    r = await req('POST', '/api/roster', {});
+    check('lista sem código após reinício', r.status === 200 && r.data.guests.length === 24);
+    r = await req('POST', '/api/entry', { code: '4321' });
+    check('migração não sobrescreve código customizado (entrada do anfitrião/festa)',
+      r.status === 200 && r.data.kind === 'guest');
 
     // ---------- economia Delfins + karaokê ----------
     // Estado limpo aqui (reset + migração): código é 4321, ninguém entrou.
@@ -1380,12 +1409,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !homeUx.includes("confirm('") && !homeUx.includes('confirm(`') &&
       !homeUx.includes("prompt('") && homeUx.includes('function askConfirm') &&
       homeUx.includes('confirmBox'));
-    check('ux: entrada em 2 toques, instalação é convite depois de entrar',
-      homeUx.includes('?code=') && homeUx.includes('joinCode') &&
+    check('ux: entrada sem código, instalação é convite depois de entrar',
+      homeUx.includes('Quem é você?') && homeUx.includes('renderPrelaunch') &&
+      homeUx.includes('avatarEditorHtml') && homeUx.includes('contributionsHtml') &&
       homeUx.includes('function installInviteHtml') &&
-      homeUx.includes('nunca portão') &&
+      homeUx.includes('instalação é convite') &&
       homeUx.includes('if(!selectedGuest.noApp){ joinParty(); return; }') &&
-      homeUx.includes('/api/entry') && !homeUx.includes('joinPersonal'));
+      homeUx.includes('setAppLocked') && !homeUx.includes('joinPersonal'));
     check('ux: momento único com banner e badge sem competição',
       homeUx.includes('function activeMoment') && homeUx.includes('Agora é isso') &&
       homeUx.includes('momentBannerHtml'));
@@ -1395,7 +1425,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeUx.includes('Mais: ceia e outras coisas'));
     check('ux: anfitrião discreto no Mais da aba Eu, dentro do app (PWA iPhone)',
       homeUx.includes('Mais: ceia e outras coisas') &&
-      homeUx.indexOf('Anfitrião</b><small>Só para quem conduz') > homeUx.indexOf('Mais: ceia e outras coisas') &&
+      homeUx.lastIndexOf('Anfitrião</b><small>Só para quem conduz') > homeUx.indexOf('Mais: ceia e outras coisas') &&
       homeUx.includes('function openHostFromApp') &&
       homeUx.includes("history.pushState(null,'','/anfitriao')") &&
       homeUx.includes('function backToParty') &&
@@ -1419,6 +1449,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ux: acessibilidade mínima (fonte, alvos, contraste)',
       homeUx.includes('--muted:#5f4b36') && homeUx.includes('button{min-height:56px') &&
       homeUx.includes('.option{min-height:64px'));
+
+    // pré-lançamento: bloquear de novo segura, liberar destrava;
+    // foto própria e troca de avatar refletem no estado/feed.
+    r = await req('POST', '/api/host/action', { action: 'setAppLocked', locked: true }, host);
+    check('anfitrião bloqueia de novo', r.status === 200 && r.data.appLocked === true);
+    r = await req('POST', '/api/participant/action', { action: 'buyShopItem', itemId: 'x' }, duda);
+    check('bloqueado de novo: lojinha negada no servidor', r.status === 423);
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    r = await req('POST', '/api/participant/action', { action: 'setAvatar', kind: 'photo', photo: tinyPng }, duda);
+    check('foto própria como avatar (bloqueado também pode)', r.status === 200 && r.data.avatar.kind === 'photo');
+    const dudaState2 = (await req('GET', '/api/state', null, duda)).data;
+    check('troca de avatar reflete no estado (URL versionada)',
+      dudaState2.me.avatar.kind === 'photo' && /v=\d+/.test(dudaState2.me.avatar.url));
+    r = await req('POST', '/api/host/action', { action: 'setAppLocked', locked: false }, host);
+    check('liberar de novo destrava para o resto da suíte', r.status === 200 && r.data.appLocked === false);
+    check('front do pré-lançamento sem chave/QR de pagamento',
+      homeUx.includes('combina com o Daniel no grupo') &&
+      !/dfsgomes/.test(homeUx) && homeUx.includes('Liberar o app'));
 
     // limite de 2 pedidos na fila por pessoa
     await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
