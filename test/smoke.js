@@ -102,7 +102,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-personas-fix' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
+      telao.appVersion === '2026-12-23-lance-conexao' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -654,7 +654,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-personas-fix'") &&
+      home.includes("const APP_VERSION='2026-12-23-lance-conexao'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -663,7 +663,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-personas-fix' &&
+      ver.version === '2026-12-23-lance-conexao' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1320,6 +1320,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ux leilão: lance registra de verdade (bug do confirm nativo)',
       r.status === 200 && uxAuction.currentBid === 10 && uxAuction.leaderName === 'Duda',
       JSON.stringify(r.data));
+    // Conexão do lance (23/12/2026): keep-alive do servidor maior que o
+    // do proxy, para a requisição reusada não morrer no meio da resposta.
+    const ka = await fetch(BASE + '/healthz');
+    check('conexão: keep-alive de 65s (proxy não reusa socket morto)',
+      /timeout=65/.test(ka.headers.get('keep-alive') || ''), ka.headers.get('keep-alive') || '');
     r = await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
     check('ux leilão: cancelar não debita ninguém',
       r.status === 200 && (await balOf(duda)) === dudaBalBefore);
@@ -1341,6 +1346,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.status === 200 &&
       !(await stateOf(host)).auctionItems.some((i) => i.id === uxItemId),
       JSON.stringify(r.data));
+
+    // Lances simultâneos + polling: todas as respostas chegam inteiras
+    // (persistência coalescida, sem fila de gravações integrais).
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'TESTE simultâneo', joke: 'pode ser nada', minPrice: 10 }, host);
+    const simItemId = r.data.item && r.data.item.id;
+    await req('POST', '/api/host/action', { action: 'auctionStart', itemId: simItemId }, host);
+    const simultaneas = await Promise.all([
+      req('POST', '/api/participant/action', { action: 'auctionBid', amount: 10, opId: 'sim-1' }, duda),
+      req('POST', '/api/participant/action', { action: 'auctionBid', amount: 11, opId: 'sim-2' }, rafa),
+      req('GET', '/api/state'),
+      req('GET', '/api/state', null, gabi),
+    ]);
+    const simAuction = (await req('GET', '/api/state')).data.auction;
+    check('conexão: lances simultâneos + polling respondem todos, líder é o maior',
+      simultaneas.every((x) => x.status === 200 || x.status === 400) &&
+      simultaneas.slice(2).every((x) => x.status === 200) &&
+      simAuction.currentBid === 11 && simAuction.leaderName === 'Rafa',
+      JSON.stringify(simultaneas.map((x) => x.status)));
+    await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
+    await req('POST', '/api/host/action', { action: 'auctionItemRemove', itemId: simItemId }, host);
 
     // trocar de pessoa: sai, nome libera, sessão antiga cai, entra de novo
     const troca = await joinEco('Troca Teste', 'adulto');

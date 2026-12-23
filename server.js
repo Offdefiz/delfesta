@@ -95,34 +95,62 @@ if (process.env.DATABASE_URL) {
     max: 5,
   });
 }
-// Persistência serializada: cada gravação entra numa fila com o retrato
-// do estado daquele instante; uma gravação antiga nunca sobrescreve uma
-// nova, e quem chama pode aguardar a confirmação antes de responder
-// sucesso ao cliente. Arquivo local é escrito de forma atômica
+// Persistência serializada e coalescida: quem chama aguarda a
+// confirmação antes de responder sucesso ao cliente, mas ações
+// simultâneas (ex.: dois lances + karaokê) não enfileiram uma gravação
+// integral do estado para cada uma — a gravação pendente é substituída
+// pelo retrato mais novo, que já contém as mutações anteriores, e todos
+// os aguardantes resolvem quando ela confirma. Sem isso, a resposta do
+// lance esperava N gravações integrais no Supabase e a conexão caía no
+// meio (RemoteDisconnected/IncompleteRead em 23/12/2026), embora o lance
+// já estivesse registrado. Arquivo local é escrito de forma atômica
 // (temporário + rename): queda no meio não corrompe o estado.
-let saveQueue = Promise.resolve();
 let persistenceBlocked = false; // carga do banco falhou: não sobrescrever às cegas
+let saveInFlight = false;
+let pendingSave = null; // { snapshot, waiters: [{ resolve, reject }] }
+async function writeSnapshot(snapshot) {
+  if (persistenceBlocked) throw new Error('Persistência bloqueada: a carga inicial do banco falhou.');
+  if (pgPool) {
+    await pgPool.query(
+      `INSERT INTO delfesta_state (id, state, updated_at) VALUES (1, $1, now())
+       ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+      [snapshot]
+    );
+  } else {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFileSync(tmp, snapshot);
+    fs.renameSync(tmp, DATA_FILE);
+  }
+}
 function save() {
   state.stateVersion = (Number(state.stateVersion) || 0) + 1;
   const snapshot = JSON.stringify(state);
-  const run = async () => {
-    if (persistenceBlocked) throw new Error('Persistência bloqueada: a carga inicial do banco falhou.');
-    if (pgPool) {
-      await pgPool.query(
-        `INSERT INTO delfesta_state (id, state, updated_at) VALUES (1, $1, now())
-         ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
-        [snapshot]
-      );
+  return new Promise((resolve, reject) => {
+    if (pendingSave) {
+      // Retrato mais novo contém as mutações de quem já aguardava.
+      pendingSave.snapshot = snapshot;
+      pendingSave.waiters.push({ resolve, reject });
     } else {
-      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-      const tmp = DATA_FILE + '.tmp';
-      fs.writeFileSync(tmp, snapshot);
-      fs.renameSync(tmp, DATA_FILE);
+      pendingSave = { snapshot, waiters: [{ resolve, reject }] };
     }
-  };
-  saveQueue = saveQueue.then(run, run);
-  saveQueue.catch((e) => console.error('Erro ao persistir estado:', e.message));
-  return saveQueue;
+    if (saveInFlight) return;
+    saveInFlight = true;
+    (async () => {
+      while (pendingSave) {
+        const job = pendingSave;
+        pendingSave = null;
+        try {
+          await writeSnapshot(job.snapshot);
+          for (const w of job.waiters) w.resolve();
+        } catch (e) {
+          console.error('Erro ao persistir estado:', e.message);
+          for (const w of job.waiters) w.reject(e);
+        }
+      }
+      saveInFlight = false;
+    })();
+  });
 }
 // Migração tolerante: estado antigo (times sorteados, impostor, jogos
 // livres) entra sem quebrar. O que foi cortado some da experiência e do
@@ -1189,7 +1217,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-personas-fix';
+const APP_VERSION = '2026-12-23-lance-conexao';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -2754,5 +2782,11 @@ app.use((req, res) => {
 
 load().then(() => {
   ensurePush();
-  app.listen(PORT, '0.0.0.0', () => console.log(`Delfesta rodando em http://0.0.0.0:${PORT}`));
+  const server = app.listen(PORT, '0.0.0.0', () => console.log(`Delfesta rodando em http://0.0.0.0:${PORT}`));
+  // Keep-alive maior que o do proxy (Render/Cloudflare): o padrão do
+  // Node (5s) fecha o socket ocioso antes do proxy e a próxima
+  // requisição reusada morre no meio da resposta — foi o que derrubou
+  // a resposta dos lances em 23/12/2026, com o lance já registrado.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 70_000;
 });
