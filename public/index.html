@@ -539,7 +539,8 @@
  .karaoke-now .singer{font-size:clamp(20px,3vw,32px);font-weight:750;color:var(--terra)}
  body[data-device="tv"] .karaoke-now .singer{color:#e88a6d}
  .big-stars{font-size:clamp(40px,7vw,76px);letter-spacing:8px;color:var(--mustard);line-height:1.1}
- .karaoke-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin:14px 0}
+ .karaoke-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:14px 0}
+@media (max-width:1400px){.karaoke-grid{grid-template-columns:repeat(3,1fr)}}
  .karaoke-song{text-align:left;min-height:104px;padding:18px 20px;border-radius:22px;font-size:24px;line-height:1.15}
  .karaoke-song b{display:block;font-size:28px;letter-spacing:-.02em}
  .karaoke-song small{display:block;margin-top:6px;font-size:19px;font-weight:650;opacity:.82}
@@ -573,7 +574,11 @@
  .yt-seek{display:flex;align-items:center;gap:16px;width:min(1100px,94vw);margin:0 auto}
  .yt-stage.full .yt-seek{position:absolute;left:50%;transform:translateX(-50%);bottom:108px;z-index:2}
  .yt-seek input[type=range]{flex:1;height:14px;accent-color:#ffd34d;cursor:pointer}
- .yt-seek input[type=range]:focus{outline:5px solid #ffd34d;outline-offset:6px}
+ .yt-seek input[type=range]:focus{outline:6px solid #ffd34d;outline-offset:8px}
+#telao button:focus,#telao [tabindex="0"]:focus{outline:6px solid #ffd34d!important;outline-offset:4px;box-shadow:0 0 0 10px rgba(255,211,77,.28)}
+.yt-seek:focus-within .yt-time{background:#ffd34d;color:#171006}
+.yt-seek-hint{color:#fff;font-size:19px;font-weight:800;background:rgba(10,14,28,.82);border-radius:999px;padding:8px 16px;white-space:nowrap}
+.yt-stage:not(.full) .yt-seek-hint{color:inherit;background:rgba(127,127,127,.18)}
  .yt-time{color:#fff;font-size:24px;font-weight:800;min-width:150px;text-align:center;
  background:rgba(10,14,28,.82);border-radius:999px;padding:8px 16px;border:1px solid rgba(255,255,255,.35)}
  .yt-stage:not(.full) .yt-time{color:inherit;background:rgba(127,127,127,.18)}
@@ -668,7 +673,8 @@
  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
  .telao-chip b{display:block;font-size:clamp(26px,3.4vw,42px);font-weight:900;letter-spacing:-.03em}
  .telao-chip span{color:#dbe2f2;font-weight:650;font-size:clamp(14px,1.7vw,19px)}
- .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
+ .dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media (max-width:1400px){.dash-grid{grid-template-columns:repeat(2,1fr)}}
  .dash-card{outline:none}
  .dash-card:focus{outline:5px solid #ffd34d;outline-offset:3px}
  .scroll-hint{position:fixed;right:26px;z-index:60;background:rgba(10,16,34,.88);color:#fff;
@@ -1561,7 +1567,7 @@ function telaoKaraokeHtml(){
  }else if(cur&&cur.status==='playing'){
  main=`<div class="karaoke-now"><div class="song">${esc(cur.title)}</div>
  <div class="singer">${esc(cur.personName)}${cur.artist?' · '+esc(cur.artist):''}</div>
- ${cur.videoId?'<p class="muted">Toque uma vez para o som do karaokê sair no telão.</p><button class="big" style="justify-content:center;max-width:480px;margin:12px auto" onclick="unlockKaraoke()"><span>Iniciar karaokê</span></button>'
+ ${cur.videoId?'<p class="muted">Toque uma vez para o som do karaokê sair no telão.</p><button type="button" id="unlockKaraokeBtn" class="big" style="justify-content:center;max-width:480px;margin:12px auto" onclick="unlockKaraoke()"><span>Iniciar karaokê</span></button>'
  :'<p class="muted">Aguardando o anfitrião colar o link do vídeo.</p>'}</div>`;
  }else if(cur&&cur.status==='voting'){
  main=`<div class="karaoke-now"><div class="song">${esc(cur.personName)} cantou!</div>
@@ -1926,6 +1932,7 @@ function ytStageHtml(caption,buttons){
  <input type="range" id="ytSeek" min="0" max="100" step="1" value="0"
   aria-label="Progresso da música: setas esquerda e direita avançam e voltam"
   oninput="ytSeekPreview(this.value)" onchange="ytSeekTo(this.value)">
+ <span class="yt-seek-hint">◀ ▶ ajusta · ↑ sai</span>
  </div>
  <div class="yt-bar">
  <button type="button" id="ytRestartBtn" onclick="ytRestart()" aria-label="Voltar a música do início">⏮ Início</button>
@@ -2031,11 +2038,11 @@ function playDirectSong(idx){
  ytErrorMsg=''; directSong={title:c.title,artist:c.artist,videoId:c.videoId,channel:c.channel||''};
  directPaused=false; ytFull=true; karaokeUnlocked=true;
  localStorage.setItem('delfesta_karaoke_unlocked','1');
- telaoView='karaoke'; renderTelao();
- setTimeout(()=>{ const b=$('directPauseBtn'); if(b) b.focus(); },50);
+ lastDirectSongId='karaokeSong'+idx; telaoView='karaoke'; renderTelao();
+ setTimeout(()=>{ const b=$('directPauseBtn'); if(b) b.focus({preventScroll:true}); },50);
 }
 function stopDirectSong(){ directSong=null; directPaused=false; telaoView='karaoke'; renderTelao();
- setTimeout(()=>{ const b=document.querySelector('.karaoke-song:not(:disabled)'); if(b) b.focus(); },50); }
+ setTimeout(()=>{ const b=(lastDirectSongId&&$(lastDirectSongId))||document.querySelector('.karaoke-song:not(:disabled)'); if(b&&!b.disabled) b.focus(); },50); }
 function toggleDirectPause(){
  const f=document.getElementById('ytFrame'); if(!f||!directSong) return;
  directPaused=!directPaused;
@@ -2064,7 +2071,7 @@ function directSongHtml(){
  <button type="button" id="directStopBtn" onclick="stopDirectSong()">⏹ Parar e voltar à lista</button>`)}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-karaoke-telao4';
+const APP_VERSION='2026-12-23-controle-telao5';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); return true; }
@@ -2073,6 +2080,9 @@ window.delfestaCloseDashboard=()=>{
  return false;
 };
 let telaoFocusInit=false;
+let telaoReturnFocusId=null; /* botão que abriu a camada atual: voltar devolve o foco pra ele */
+let telaoLastStateKey=null;
+let lastDirectSongId=null;
 let apkUpdateUrl=null;
 function telaoApkVersion(){ const m=/DelfestaTelao\/(\d+)\.(\d+)/.exec(navigator.userAgent); return m?[+m[1],+m[2]]:null; }
 function updateTelaoApp(){ if(apkUpdateUrl&&window.DelfestaNative&&DelfestaNative.updateApk) DelfestaNative.updateApk(location.origin+apkUpdateUrl); }
@@ -2098,9 +2108,15 @@ async function checkAppVersion(){
 }
 setInterval(checkAppVersion,45000);
 setTimeout(checkAppVersion,3000);
-function setTelaoView(v){ telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'});
- const b=v==='karaoke'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn'):$(v==='dashboard'?'telaoBackBtn':'telaoDashBtn');
- if(b) b.focus(); }
+function setTelaoView(v){
+ const cur=document.activeElement;
+ if(v!=='main'&&cur&&cur.id) telaoReturnFocusId=cur.id;
+ telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'});
+ const b=v==='karaoke'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn')
+  :v==='dashboard'?$('dashCard1')||$('telaoBackBtn')
+  :(telaoReturnFocusId&&$(telaoReturnFocusId))||$('telaoDashBtn');
+ if(b) b.focus({preventScroll:true});
+}
 function telaoPriority(){
  const k=karaokeState();
  if(k.current&&(k.current.status==='playing'||k.current.status==='voting')) return true;
@@ -2236,7 +2252,9 @@ function openOfficialYouTube(videoId){
  return false;
 }
 function renderTelao(){
- const focusId=document.activeElement&&$('telao').contains(document.activeElement)?document.activeElement.id:null;
+ const focusEl=document.activeElement&&$('telao').contains(document.activeElement)?document.activeElement:null;
+ const focusId=focusEl?focusEl.id:null;
+ const focusRect=focusEl?focusEl.getBoundingClientRect():null;
  const savedScrollY=window.scrollY;
  const kcur=karaokeState().current;
  if(kcur&&directSong){ directSong=null; directPaused=false; }
@@ -2268,8 +2286,8 @@ function renderTelao(){
  ${effectiveView!=='main'
  ?'<button type="button" id="telaoBackBtn" onclick="setTelaoView(\'main\')">← Voltar ao telão</button>'
  :'<button type="button" id="telaoDashBtn" onclick="setTelaoView(\'dashboard\')" autofocus>Dashboard</button><button type="button" id="telaoKaraokeBtn" class="secondary" onclick="setTelaoView(\'karaoke\')">🎤 Karaokê</button>'}
- ${apkUpdateUrl?'<button type="button" class="secondary" onclick="updateTelaoApp()">Atualizar app</button>':''}
- <button type="button" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
+ ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="secondary" onclick="updateTelaoApp()">Atualizar app</button>':''}
+ <button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
  </div></div>
  ${priority&&telaoView==='dashboard'?'<p class="dash-note" style="text-align:center">Momento ao vivo em destaque — a dashboard volta sozinha quando ele acabar.</p>':''}`;
  $('telao').innerHTML=topBar+(effectiveView==='karaoke'
@@ -2319,12 +2337,34 @@ function renderTelao(){
  }
  }
  ytKey=newYtKey;
- const fb=$(focusId||(!telaoFocusInit&&effectiveView==='main'?'telaoDashBtn':''));
- /* Polling não rouba foco nem volta a rolagem pro topo: foco sem rolar e
-    posição restaurada quando a vista é a mesma. */
- if(fb&&(focusId||!telaoFocusInit)) fb.focus({preventScroll:true});
- if(lastTelaoEffectiveView===effectiveView&&savedScrollY>0) window.scrollTo({top:savedScrollY,behavior:'instant'});
+ /* Foco do controle remoto: polling de 1s nunca pula nem some.
+    Mesmo estado: restaura o mesmo botão (ou o vizinho mais perto de onde
+    ele estava, se sumiu). Estado novo (música começou/acabou, votação
+    abriu, trocou de camada): foco vai pro botão principal óbvio. */
+ const stateKey=effectiveView+'|'+(directSong?'direct:'+directSong.videoId
+  :kcur?kcur.status+':'+(kcur.id||'')
+  :'idle')+'|'+(ytErrorMsg?'erro':'');
+ const stateChanged=telaoLastStateKey!==null&&stateKey!==telaoLastStateKey;
+ const primaryId=ytErrorMsg?(directSong?'ytErrorBackBtn':'ytErrorOfficialBtn')
+  :directSong?'directPauseBtn'
+  :kcur&&kcur.status==='playing'?(kcur.embeddable===false?'openYtBtn':karaokeUnlocked?'ytPauseBtn':'unlockKaraokeBtn')
+  :effectiveView==='karaoke'?'telaoBackBtn'
+  :effectiveView==='dashboard'?'dashCard1':'telaoDashBtn';
+ let fb=null;
+ if(stateChanged) fb=$(primaryId)||document.querySelector('.karaoke-song:not(:disabled)');
+ else if(focusId) fb=$(focusId);
+ if(!fb&&focusRect&&telaoFocusInit){
+  const cx=focusRect.left+focusRect.width/2, cy=focusRect.top+focusRect.height/2;
+  let bd=1e18;
+  for(const el of telaoFocusables()){ const q=el.getBoundingClientRect();
+   const d=Math.hypot(q.left+q.width/2-cx,q.top+q.height/2-cy);
+   if(d<bd){bd=d;fb=el;} }
+ }
+ if(!fb&&!telaoFocusInit) fb=$(primaryId);
+ if(fb) fb.focus({preventScroll:true});
+ if(lastTelaoEffectiveView===effectiveView&&!stateChanged&&savedScrollY>0) window.scrollTo({top:savedScrollY,behavior:'instant'});
  lastTelaoEffectiveView=effectiveView;
+ telaoLastStateKey=stateKey;
  telaoFocusInit=true;
  if(kcur&&kcur.status==='playing'&&kcur.videoId&&kcur.embeddable===false
     &&ytOfficialOpenedFor!==kcur.id&&window.DelfestaNative&&DelfestaNative.openYouTube){
@@ -2389,48 +2429,83 @@ let resizeTimer=null;
 window.addEventListener('resize',()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(applyDevice,180); });
 window.addEventListener('orientationchange',()=>setTimeout(applyDevice,180));
 
-/* Teclado/controle na TV: F = tela cheia, D = dashboard, Esc = voltar */
+/* ---------- navegação espacial do controle remoto (Fire Stick) ----------
+ Mapa previsível: setas vão pro vizinho visual óbvio naquela direção,
+ foco sempre visível e rolando junto. Regra dura: seta pra cima/baixo
+ NUNCA mexe no tempo da música — a barra de progresso só responde
+ esquerda/direita quando ela mesma está focada; cima/baixo saem dela
+ pros botões. (Bug de 23/12/2026: o handler ignorava INPUT focado e a
+ barra nativa adiantava a música com seta pra cima.)
+ Camada em tela cheia: só os controles do palco são focáveis, nada
+ escondido atrás do vídeo recebe foco. */
+function telaoFocusables(){
+ const stage=document.querySelector('#telao .yt-stage.full');
+ const root=stage||$('telao');
+ if(!root) return [];
+ return [...root.querySelectorAll('button:not(:disabled), [tabindex="0"], input[type=range]')]
+  .filter(el=>{ if(el.offsetParent===null&&getComputedStyle(el).position!=='fixed') return false;
+   const r=el.getBoundingClientRect(); return r.width>0&&r.height>0; });
+}
+function telaoSpatialPick(cur,key,items){
+ const r=cur.getBoundingClientRect();
+ let best=null,bestScore=1e18;
+ for(const el of items){ if(el===cur) continue;
+  const q=el.getBoundingClientRect();
+  let gap,misalign;
+  if(key==='ArrowRight'||key==='ArrowLeft'){
+   gap=key==='ArrowRight'?q.left-r.right:r.left-q.right;
+   if(gap<-8) continue;
+   const overlap=Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top);
+   misalign=overlap>0?0:Math.abs((q.top+q.height/2)-(r.top+r.height/2));
+  }else{
+   gap=key==='ArrowDown'?q.top-r.bottom:r.top-q.bottom;
+   if(gap<-8) continue;
+   const overlap=Math.min(r.right,q.right)-Math.max(r.left,q.left);
+   misalign=overlap>0?0:Math.abs((q.left+q.width/2)-(r.left+r.width/2));
+  }
+  /* desempate pelo centro: barra larga focada desce pro botão do meio */
+  const centerDist=Math.abs((q.left+q.width/2)-(r.left+r.width/2))+Math.abs((q.top+q.height/2)-(r.top+r.height/2));
+  const score=Math.max(0,gap)+misalign*3+centerDist*0.01;
+  if(score<bestScore){bestScore=score;best=el;}
+ }
+ return best;
+}
+function telaoFocusEl(el){
+ if(!el) return;
+ el.focus({preventScroll:true});
+ const inStage=!!el.closest('.yt-stage.full');
+ if(!inStage) el.scrollIntoView({block:el.classList.contains('dash-card')?'center':'nearest',behavior:'smooth'});
+ setTimeout(updateScrollHints,350);
+}
 document.addEventListener('keydown',e=>{
- if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||'')) return;
+ const ae=document.activeElement;
+ const typing=ae&&(/TEXTAREA|SELECT/.test(ae.tagName)||(ae.tagName==='INPUT'&&ae.type!=='range'));
+ if(typing) return;
  if(view!=='telao') return;
  if(e.key==='f'||e.key==='F') toggleFullscreen();
  else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
  else if(e.key==='k'||e.key==='K') setTelaoView('karaoke');
  else if(e.key==='Escape'||e.key==='Backspace'){
-  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); }
+  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
+   ytFull=false; renderTelao();
+   setTimeout(()=>{ const b=$('ytSizeBtn'); if(b) b.focus({preventScroll:true}); },50); }
   else if(directSong) stopDirectSong(); else setTelaoView('main'); }
  else if(e.key.startsWith('Arrow')){
-  if(document.activeElement&&document.activeElement.id==='ytSeek'
-     &&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
-   e.preventDefault(); ytSkip(e.key==='ArrowRight'?5:-5);
+  e.preventDefault();
+  /* Barra focada: esquerda/direita ajustam o tempo; cima/baixo SAEM
+     dela pros botões — nunca adiantam a música. */
+  if(ae&&ae.id==='ytSeek'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+   ytSkip(e.key==='ArrowRight'?5:-5);
    const bar=$('ytSeek'); if(bar) bar.value=Math.floor(ytCur); return;
   }
-  const btns=[...document.querySelectorAll('#telao button:not(:disabled), #telao [tabindex="0"], #telao input[type=range]')].filter(b=>b.offsetParent!==null);
-  e.preventDefault();
-  const cur=document.activeElement;
-  if(!btns.length||!btns.includes(cur)){
-   /* Sem botão pra onde ir: a seta rola a página (dashboard cortada na TV). */
-   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-    window.scrollBy({top:(e.key==='ArrowDown'?1:-1)*Math.round(window.innerHeight*0.7),behavior:'smooth'});
-    setTimeout(updateScrollHints,350); return;
-   }
-   if(btns.length){ btns[0].focus(); btns[0].scrollIntoView({block:'nearest'}); }
-   return;
-  }
-  const r=cur.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
-  let best=null,bestScore=1e18;
-  for(const b of btns){ if(b===cur) continue; const q=b.getBoundingClientRect(), x=q.left+q.width/2, y=q.top+q.height/2;
-   const dx=x-cx, dy=y-cy;
-   const ok=e.key==='ArrowRight'?dx>10:e.key==='ArrowLeft'?dx<-10:e.key==='ArrowDown'?dy>10:dy<-10;
-   if(!ok) continue;
-   const score=(e.key==='ArrowLeft'||e.key==='ArrowRight')?Math.abs(dx)+Math.abs(dy)*3:Math.abs(dy)+Math.abs(dx)*3;
-   if(score<bestScore){bestScore=score;best=b;}
-  }
-  if(best){ best.focus({preventScroll:true});
-   best.scrollIntoView({block:best.classList.contains('dash-card')?'center':'nearest',behavior:'smooth'});
-   setTimeout(updateScrollHints,350);
-  } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   /* Fim dos focáveis naquela direção: rola o resto da página. */
+  const items=telaoFocusables();
+  if(!items.length) return;
+  if(!items.includes(ae)){ telaoFocusEl(items[0]); return; }
+  const best=telaoSpatialPick(ae,e.key,items);
+  if(best){ telaoFocusEl(best); return; }
+  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!document.querySelector('#telao .yt-stage.full')){
+   /* Fim dos focáveis naquela direção: rola o resto da página.
+      Em tela cheia não rola nada atrás do vídeo: foco fica onde está. */
    window.scrollBy({top:(e.key==='ArrowDown'?1:-1)*Math.round(window.innerHeight*0.7),behavior:'smooth'});
    setTimeout(updateScrollHints,350);
   }

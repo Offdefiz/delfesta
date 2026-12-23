@@ -648,12 +648,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-karaoke-telao4'") &&
+      home.includes("const APP_VERSION='2026-12-23-controle-telao5'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-karaoke-telao4' &&
+      ver.version === '2026-12-23-controle-telao5' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -691,7 +691,54 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('function ytRestart') && home.includes('ytSkip(-10)') && home.includes('ytSkip(10)') &&
       home.includes('id="ytSeek"') && home.includes('function ytSeekTo') &&
       home.includes('id="ytTime"') && home.includes('infoDelivery') &&
-      home.includes("document.activeElement.id==='ytSeek'"));
+      home.includes("ae.id==='ytSeek'"));
+    // Navegação espacial do controle remoto: simula setas com retângulos
+    // falsos nas telas do telão (1920x1080 e 1280x720) usando a função real.
+    {
+      const pickSrc = home.slice(home.indexOf('function telaoSpatialPick'), home.indexOf('function telaoFocusEl'));
+      const telaoSpatialPick = eval('(' + pickSrc.replace('function telaoSpatialPick', 'function') + ')');
+      const el = (id, left, top, width, height) => ({ id, getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }) });
+      for (const [W, H] of [[1920, 1080], [1280, 720]]) {
+        const u = W / 1920;
+        // player em tela cheia: barra de progresso acima da linha de botões
+        const seek = el('ytSeek', 410 * u, H - 122, 1100 * u, 14);
+        const bar = ['ytRestartBtn', 'ytBackBtn', 'ytPauseBtn', 'ytFwdBtn', 'ytSizeBtn']
+          .map((id, i) => el(id, (W / 2 - 520 * u) + i * 220 * u, H - 94, 200 * u, 72));
+        const items = [seek, ...bar];
+        check(`controle ${W}x${H}: seta pra cima na barra sai pros botões, nunca adianta a música`,
+          telaoSpatialPick(seek, 'ArrowUp', items) === null && home.includes('Em tela cheia não rola nada atrás do vídeo') &&
+          telaoSpatialPick(bar[2], 'ArrowUp', items) === seek &&
+          telaoSpatialPick(seek, 'ArrowDown', items).id === 'ytPauseBtn');
+        check(`controle ${W}x${H}: setas laterais andam na linha de botões do player`,
+          telaoSpatialPick(bar[2], 'ArrowRight', items).id === 'ytFwdBtn' &&
+          telaoSpatialPick(bar[2], 'ArrowLeft', items).id === 'ytBackBtn' &&
+          telaoSpatialPick(bar[4], 'ArrowRight', items) === null);
+        // dashboard 3 colunas (1920) / 2 colunas (1280): cima/baixo por coluna
+        const cols = W > 1400 ? 3 : 2, cw = (W - 120) / cols;
+        const cards = Array.from({ length: 6 }, (_, i) =>
+          el('dashCard' + (i + 1), 40 + (i % cols) * cw, 260 + Math.floor(i / cols) * 420, cw - 20, 400));
+        const back = el('telaoBackBtn', W - 420, 30, 380, 72);
+        check(`controle ${W}x${H}: dashboard navega por coluna e volta pro botão Voltar`,
+          telaoSpatialPick(cards[0], 'ArrowDown', [back, ...cards]).id === 'dashCard' + (1 + cols) &&
+          telaoSpatialPick(cards[cols - 1], 'ArrowUp', [back, ...cards]).id === 'telaoBackBtn' &&
+          telaoSpatialPick(cards[0], 'ArrowRight', [back, ...cards]).id === 'dashCard2');
+        // catálogo karaokê em grade: direita anda, baixo desce de linha
+        const kcols = W > 1400 ? 4 : 3, kw = (W - 120) / kcols;
+        const songs = Array.from({ length: 20 }, (_, i) =>
+          el('karaokeSong' + i, 40 + (i % kcols) * kw, 300 + Math.floor(i / kcols) * 130, kw - 16, 112));
+        check(`controle ${W}x${H}: catálogo de karaokê anda na grade sem beco`,
+          telaoSpatialPick(songs[0], 'ArrowRight', songs).id === 'karaokeSong1' &&
+          telaoSpatialPick(songs[0], 'ArrowDown', songs).id === 'karaokeSong' + kcols &&
+          telaoSpatialPick(songs[kcols], 'ArrowUp', songs).id === 'karaokeSong0');
+      }
+      check('controle: regra dura no código (cima/baixo nunca mexem no tempo, camada tela cheia isolada)',
+        home.includes("ae.type!=='range'") &&
+        home.includes('cima/baixo SAEM') &&
+        home.includes("document.querySelector('#telao .yt-stage.full')") &&
+        home.includes('◀ ▶ ajusta · ↑ sai') &&
+        home.includes('telaoReturnFocusId') && home.includes('telaoLastStateKey') &&
+        home.includes('stateChanged') && home.includes('primaryId'));
+    }
     check('karaokê fim da música: palmas no telão e votação abre sozinha',
       home.includes('function playApplause') && home.includes('function onYtEnded') &&
       home.includes('/api/telao/karaoke-ended'));
