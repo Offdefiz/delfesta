@@ -51,6 +51,7 @@ function emptyState() {
     push: { vapid: null, subscriptions: [], fcmTokens: [] }, // subs web; fcmTokens: { token, personId, role, at }
     stateVersion: 0, // sobe a cada mutação persistida (cliente evita redesenhar à toa)
     processedOps: {}, // opId -> resultado (idempotência de reenvio/duplo toque)
+    hostUndo: null, // última ação do anfitrião que dá para desfazer com segurança
   };
 }
 let state = emptyState();
@@ -134,6 +135,7 @@ function normalizeState() {
   }
   if (!state.housePoints || typeof state.housePoints !== 'object') state.housePoints = {};
   if (!state.processedOps || typeof state.processedOps !== 'object') state.processedOps = {};
+  if (state.hostUndo !== null && typeof state.hostUndo !== 'object') state.hostUndo = null;
   // Economia Delfins + karaokê: estado antigo (sem esses campos) entra
   // com os padrões; quem já estava na festa ganha os 100 ao criar a
   // carteira (join/operação), sem migração destrutiva.
@@ -730,6 +732,7 @@ function openKaraokeVoting(cur) {
   cur.votingStartedAt = Date.now();
   cur.votingEndsAt = cur.votingStartedAt + KARAOKE_VOTING_MS;
   cur.eligibleVoters = karaokeEligibleVoters(cur);
+  pushToAll({ title: 'Delfesta: hora de votar ⭐', body: `Nota de 0 a 5 para ${cur.personName}`, url: '/' }).catch(() => {});
 }
 // Fecha sozinha: tempo esgotado ou maioria dos presentes já votou.
 function maybeAutoCloseKaraokeVoting() {
@@ -982,7 +985,7 @@ function publicState(role, personId) {
   const out = {
     version: Number(s.stateVersion) || 0,
     appVersion: APP_VERSION, apkTelao: APK_TELAO,
-    party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined } : null,
+    party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined, joinCode: role === 'telao' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, present: p.present,
       rosterId: p.rosterId || null, house: p.house || null, note: p.note || null, role: p.role || null,
@@ -1045,11 +1048,10 @@ function publicState(role, personId) {
     economy: (() => {
       ensureEconomyShapes();
       return {
-        enabled: s.economy.enabled, showRanking: s.economy.showRanking,
-        ranking: s.economy.showRanking
-          ? s.people.map((x) => ({ name: x.name, balance: effectiveBalance(x.id) }))
-            .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)).slice(0, 3)
-          : [],
+        enabled: s.economy.enabled, showRanking: false,
+        // Sem ranking de saldo público (auditoria UX aprovada por Daniel):
+        // saldo é de cada um; telão/participante nunca veem o dos outros.
+        ranking: [],
       };
     })(),
     shop: {
@@ -1090,6 +1092,7 @@ function publicState(role, personId) {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
     out.pendingPoints = s.pendingPoints;
     out.pushSubscribers = (s.push?.subscriptions || []).length + (s.push?.fcmTokens || []).length; // só a contagem
+    out.hostUndo = s.hostUndo ? { label: s.hostUndo.label } : null;
     // Resumo de carteiras só para o anfitrião ajustar delfins.
     out.wallets = s.people.map((x) => ({ personId: x.id, name: x.name, balance: effectiveBalance(x.id) }));
   }
@@ -1100,6 +1103,7 @@ function publicState(role, personId) {
       id: me.id, name: me.name, type: me.type,
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
       team: s.teams?.assignments?.[me.id] || null,
+      karaokeSkipUsed: !!(s.karaoke.skipUsed && s.karaoke.skipUsed[me.id]),
       mission: wave ? { role: wave.role, text: wave.text || null, done: !!wave.done, claimed: !!wave.claimed, points: wave.points || 10 }
         : mission ? { role: 'missao', text: mission.text, done: mission.done } : null,
       // Minha carteira: saldo + extrato (20 recentes). Só a minha.
@@ -1185,7 +1189,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-leilao-ao-vivo';
+const APP_VERSION = '2026-12-23-ux-auditoria';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -1606,6 +1610,32 @@ app.get('/api/state', (req, res) => {
   res.json(publicState(role, a && a.personId));
 });
 
+// Apaga a entrada de uma pessoa (nome liberado / trocou de pessoa):
+// pessoa, missão, carteira, lances e pedidos saem; o nome volta a
+// poder ser tocado por quem é de verdade. Sessão do aparelho cai no
+// próximo polling porque o token aponta para uma pessoa que não existe.
+function removePersonData(person) {
+  state.people = state.people.filter((x) => x.id !== person.id);
+  state.missions = state.missions.filter((m) => m.personId !== person.id);
+  ensureEconomyShapes();
+  delete state.wallets[person.id];
+  if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== person.id);
+  state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== person.id);
+  if (state.karaoke.skipUsed) delete state.karaoke.skipUsed[person.id];
+  if (state.push) {
+    for (const sub of state.push.subscriptions || []) {
+      if (sub.personId === person.id) sub.personId = null;
+    }
+    for (const rec of state.push.fcmTokens || []) {
+      if (rec.personId === person.id) rec.personId = null;
+    }
+  }
+}
+// Desfazer do anfitrião: só ações com inverso seguro e imediato.
+// Qualquer outra ação do anfitrião limpa o desfazer pendente.
+const UNDOABLE = new Set(['auctionCancel', 'auctionSold', 'auctionClose', 'karaokeRemove', 'karaokeClearQueue', 'clearMoment']);
+function recordUndo(label, data) { state.hostUndo = { label, ...data, at: Date.now() }; }
+
 // ---------- ações do anfitrião ----------
 function replayOp(opId) {
   if (!opId || typeof opId !== 'string' || opId.length > 80) return null;
@@ -1622,6 +1652,7 @@ app.post('/api/host/action', async (req, res) => {
   const { action, opId, ...p } = req.body || {};
   const replay = replayOp(opId);
   if (replay) return res.json({ ok: true, ...replay, replayed: true });
+  if (!UNDOABLE.has(action) && action !== 'hostUndo') state.hostUndo = null;
   const done = async (extra = {}) => {
     rememberOp(opId, extra);
     try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora. Confira a conexão e tente de novo — nada foi confirmado.' }); }
@@ -1739,28 +1770,15 @@ app.post('/api/host/action', async (req, res) => {
       const guest = rosterEntry(String(p.rosterId || ''));
       const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
       if (!person) return fail('Esse nome ainda não entrou — nada para liberar.');
-      state.people = state.people.filter((x) => x.id !== person.id);
-      state.missions = state.missions.filter((m) => m.personId !== person.id);
-      ensureEconomyShapes();
-      delete state.wallets[person.id];
-      if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== person.id);
-      state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== person.id);
-      if (state.push) {
-        for (const sub of state.push.subscriptions || []) {
-          if (sub.personId === person.id) sub.personId = null;
-        }
-      }
+      removePersonData(person);
       feed(`${person.name} saiu da lista de presentes (nome liberado pelo anfitrião).`, 'host');
       return done({ released: person.name });
     }
     case 'removePerson': {
-      state.people = state.people.filter((x) => x.id !== p.personId);
-      state.missions = state.missions.filter((m) => m.personId !== p.personId);
-      ensureEconomyShapes();
-      delete state.wallets[p.personId];
-      if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== p.personId);
-      state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== p.personId);
-      return done();
+      const person = personById(p.personId);
+      if (!person) return fail('Pessoa não encontrada.');
+      removePersonData(person);
+      return done({ removed: person.name });
     }
     case 'setGuestHouse': {
       const guest = p.rosterId ? rosterEntry(String(p.rosterId)) : null;
@@ -1934,6 +1952,7 @@ app.post('/api/host/action', async (req, res) => {
       state.polls.unshift(poll);
       state.moment = { kind: 'poll', id: poll.id };
       feed(`👉 Quem é mais provável? ${question}`);
+      pushToAll({ title: 'Delfesta: votação aberta 👉', body: question, url: '/' }).catch(() => {});
       return done({ pollId: poll.id });
     }
     case 'closePoll': {
@@ -1960,6 +1979,7 @@ app.post('/api/host/action', async (req, res) => {
       state.rounds.unshift(round);
       state.moment = { kind: 'quiz', id: round.id };
       feed(`🧠 Quiz aberto: ${round.question}`);
+      pushToAll({ title: 'Delfesta: quiz aberto 🧠', body: round.question, url: '/' }).catch(() => {});
       return done({ roundId: round.id });
     }
     case 'closeRound': {
@@ -2041,8 +2061,14 @@ app.post('/api/host/action', async (req, res) => {
       return done();
     }
     case 'clearMoment': {
+      const prevMoment = state.moment ? { ...state.moment } : null;
+      const prevStatuses = [
+        ...state.polls.map((x) => ['poll', x.id, x.status]),
+        ...state.rounds.map((x) => ['round', x.id, x.status]),
+      ];
       closeOpenMoment();
       state.moment = null;
+      if (prevMoment) recordUndo('encerramento do momento', { kind: 'clearMoment', moment: prevMoment, statuses: prevStatuses });
       return done();
     }
     case 'setPartyCode': {
@@ -2081,8 +2107,9 @@ app.post('/api/host/action', async (req, res) => {
     }
     case 'economyRanking': {
       ensureEconomyShapes();
-      state.economy.showRanking = !!p.show;
-      return done({ showRanking: state.economy.showRanking });
+      // Ranking de saldo público saiu do produto (auditoria aprovada).
+      state.economy.showRanking = false;
+      return done({ showRanking: false });
     }
     case 'adjustCoins': {
       const person = personById(p.personId);
@@ -2191,6 +2218,7 @@ app.post('/api/host/action', async (req, res) => {
       if (item.status === 'sold') return fail('Esse item já foi vendido.');
       const r = startAuction(item);
       if (r.error) return fail(r.error);
+      pushToAll({ title: 'Delfesta: leilão ao vivo 🔨', body: `"${item.name}" em leilão. Dá teu lance!`, url: '/' }).catch(() => {});
       return done(r);
     }
     case 'auctionOpen': {
@@ -2212,14 +2240,22 @@ app.post('/api/host/action', async (req, res) => {
     case 'auctionSold':
     case 'auctionClose': {
       ensureEconomyShapes();
+      const before = state.auction && state.auction.status === 'open'
+        ? { auctionId: state.auction.id, itemId: state.auction.itemId } : null;
       const r = sellAuction();
       if (r.error) return fail(r.error);
+      if (before && r.result && r.result.winnerId) recordUndo(`VENDIDO de "${state.auction.item}"`, {
+        kind: 'auctionSold', ...before, winnerId: r.result.winnerId, paid: r.result.paid,
+      });
       return done(r);
     }
     case 'auctionCancel': {
       ensureEconomyShapes();
+      const before = state.auction && state.auction.status === 'open'
+        ? { auctionId: state.auction.id, itemId: state.auction.itemId, item: state.auction.item } : null;
       const r = cancelAuction();
       if (r.error) return fail(r.error);
+      if (before) recordUndo(`cancelamento do leilão de "${before.item}"`, { kind: 'auctionCancel', ...before });
       return done(r);
     }
     // ---------- karaokê (anfitrião) ----------
@@ -2271,16 +2307,65 @@ app.post('/api/host/action', async (req, res) => {
     }
     case 'karaokeRemove': {
       ensureEconomyShapes();
-      const before = state.karaoke.queue.length;
-      state.karaoke.queue = state.karaoke.queue.filter((q) => q.id !== p.queueId);
-      if (state.karaoke.queue.length === before) return fail('Pedido não encontrado na fila.');
-      return done();
+      const idx = state.karaoke.queue.findIndex((q) => q.id === p.queueId);
+      if (idx < 0) return fail('Pedido não encontrado na fila.');
+      const [item] = state.karaoke.queue.splice(idx, 1);
+      recordUndo(`remoção de "${item.title}" da fila`, { kind: 'karaokeRemove', item, index: idx });
+      return done({ removed: item.title });
     }
     case 'karaokeClearQueue': {
       ensureEconomyShapes();
-      const removed = state.karaoke.queue.length;
+      const removedItems = state.karaoke.queue;
       state.karaoke.queue = [];
-      return done({ removed });
+      if (removedItems.length) recordUndo('limpeza da fila do karaokê', { kind: 'karaokeClearQueue', items: removedItems });
+      return done({ removed: removedItems.length });
+    }
+    case 'hostUndo': {
+      const u = state.hostUndo;
+      if (!u) return fail('Nada para desfazer agora.');
+      state.hostUndo = null;
+      if (u.kind === 'auctionCancel') {
+        if (!state.auction || state.auction.id !== u.auctionId || state.auction.status !== 'cancelled') {
+          return fail('Não dá mais para desfazer esse cancelamento.');
+        }
+        state.auction.status = 'open'; state.auction.result = null;
+        const item = auctionItemById(u.itemId); if (item) item.status = 'live';
+        feed(`🔨 Leilão de "${state.auction.item}" reaberto pelo anfitrião.`);
+        return done({ undone: u.label });
+      }
+      if (u.kind === 'auctionSold') {
+        if (!state.auction || state.auction.id !== u.auctionId || state.auction.status !== 'sold') {
+          return fail('Não dá mais para desfazer esse VENDIDO.');
+        }
+        const winner = personById(u.winnerId);
+        if (winner && u.paid) credit(winner.id, u.paid, 'Desfazer VENDIDO (anfitrião)');
+        state.auction.status = 'open'; state.auction.result = null;
+        const item = auctionItemById(u.itemId);
+        if (item) { item.status = 'live'; item.soldTo = null; item.soldFor = null; }
+        feed(`🔨 VENDIDO desfeito: "${state.auction.item}" volta ao leilão, ninguém pagou.`);
+        return done({ undone: u.label });
+      }
+      if (u.kind === 'karaokeRemove') {
+        if (!state.karaoke.queue.some((q) => q.id === u.item.id)) {
+          state.karaoke.queue.splice(Math.min(u.index, state.karaoke.queue.length), 0, u.item);
+        }
+        return done({ undone: u.label });
+      }
+      if (u.kind === 'karaokeClearQueue') {
+        const ids = new Set(state.karaoke.queue.map((q) => q.id));
+        state.karaoke.queue = [...(u.items || []).filter((q) => !ids.has(q.id)), ...state.karaoke.queue];
+        return done({ undone: u.label });
+      }
+      if (u.kind === 'clearMoment') {
+        if (state.moment) return fail('Já tem outro momento aberto — não dá para desfazer.');
+        for (const [kind, oid, status] of u.statuses || []) {
+          const obj = kind === 'poll' ? state.polls.find((x) => x.id === oid) : state.rounds.find((x) => x.id === oid);
+          if (obj) obj.status = status;
+        }
+        state.moment = u.moment;
+        return done({ undone: u.label });
+      }
+      return fail('Nada para desfazer agora.');
     }
     default:
       return fail('Ação desconhecida.');
@@ -2411,6 +2496,14 @@ app.post('/api/participant/action', async (req, res) => {
   const fail = (msg) => res.status(400).json({ error: msg });
 
   switch (action) {
+    case 'leaveParty': {
+      // "Não sou eu / trocar de pessoa": apaga esta entrada para o nome
+      // voltar a ficar livre e a pessoa certa tocar no nome dela.
+      const name = me.name;
+      removePersonData(me);
+      feed(`${name} saiu pelo próprio aparelho (troca de pessoa).`, 'host');
+      return done({ left: name, message: 'Você saiu. Agora toque no seu nome de verdade.' });
+    }
     case 'vote': {
       const poll = state.polls.find((x) => x.id === p.pollId);
       if (!poll || poll.status !== 'open') return fail('Votação fechada ou inexistente.');
@@ -2518,9 +2611,14 @@ app.post('/api/participant/action', async (req, res) => {
     // ---------- karaokê (participante) ----------
     case 'karaokeRequest': {
       ensureEconomyShapes();
-      // Sem limite por pessoa: mesmo cantando agora ou já tendo pedido na
-      // fila, pode adicionar mais músicas — entram no fim, na ordem de
-      // adição (push). Quem organiza a vez é a fila, não um bloqueio.
+      // Limite aprovado na auditoria UX: no máximo 2 pedidos na fila por
+      // pessoa (cantando agora não conta como pedido na fila). A fila é
+      // da família inteira, não de quem pede mais.
+      const myQueued = state.karaoke.queue.filter((q) => q.personId === me.id).length;
+      if (myQueued >= 2) {
+        return fail('Você já tem 2 músicas na fila — esse é o limite por pessoa. '
+          + 'Quando uma tocar, pode pedir outra.');
+      }
       let videoId = null, embeddable = null, swapped = false, channel = '';
       const catalogItem = Number.isInteger(p.catalogIndex) ? KARAOKE_CATALOG[p.catalogIndex] : null;
       if (catalogItem) {
@@ -2593,9 +2691,11 @@ app.post('/api/participant/action', async (req, res) => {
     case 'karaokeSkipQueue': {
       if (!economyOn()) return fail('A economia Delfins está desligada agora.');
       ensureEconomyShapes();
-      // Fura por música (queueId), 30 delfins cada vez — sem limite de
-      // uma vez por pessoa, porque agora dá pra enfileirar várias. O
-      // anti-abuso é o custo: cada furo debita 30 e o saldo é conferido.
+      // Furar fila: 30 delfins, 1 vez por pessoa na festa (auditoria UX).
+      if (state.karaoke.skipUsed && state.karaoke.skipUsed[me.id]) {
+        return fail('Você já usou seu furo de fila nesta festa — é 1 vez por pessoa. '
+          + 'Sua música segue na fila na ordem normal.');
+      }
       const idx = p.queueId
         ? state.karaoke.queue.findIndex((q) => q.id === p.queueId && q.personId === me.id)
         : state.karaoke.queue.findIndex((q, i) => q.personId === me.id && i > 0);
@@ -2606,6 +2706,8 @@ app.post('/api/participant/action', async (req, res) => {
       }
       const [item] = state.karaoke.queue.splice(idx, 1);
       item.skipPaid = true;
+      if (!state.karaoke.skipUsed) state.karaoke.skipUsed = {};
+      state.karaoke.skipUsed[me.id] = true;
       state.karaoke.queue.unshift(item); // frente da fila, atrás da current
       feed(`🎤 ${me.name} furou a fila do karaokê com "${item.title}"!`);
       return done({ balance: effectiveBalance(me.id), position: 1, queueId: item.id, title: item.title,

@@ -79,8 +79,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('GET', '/api/state'); // telão, sem token
     check('telão lê placar (grupos existem, ainda não sorteados)',
       r.data.teams && r.data.teams.drawnAt === null);
-    check('telão não vê código da festa nem códigos pessoais',
-      !JSON.stringify(r.data).includes(code) && !r.data.people[0].personalCode);
+    check('telão recebe código só para o QR de entrada, sem códigos pessoais',
+      r.data.party.joinCode === code && !r.data.people[0].personalCode &&
+      !JSON.stringify(r.data.people).includes('personalCode'));
     // o que foi cortado não existe mais como ação
     for (const cut of ['createTeams', 'startImpostor', 'revealImpostor', 'revealTruth']) {
       r = await req('POST', '/api/host/action', { action: cut }, host);
@@ -101,7 +102,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-leilao-ao-vivo' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
+      telao.appVersion === '2026-12-23-ux-auditoria' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -629,20 +630,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('telão com estados distintos e histórico do anfitrião',
       home.includes('tv-state') && home.includes('Resultado do quiz') &&
       home.includes('Histórico de pontos') && home.includes('status-strip'));
-    check('telão festivo: duelo com barras, faixa de números e botão Dashboard',
+    check('telão festivo: duelo, números e dashboard discreta fora do caminho principal',
       home.includes('function scoreDuelHtml') && home.includes('duel-bar') &&
       home.includes('function telaoStripHtml') &&
-      home.includes("navBtn('telaoDashBtn','dashboard','Dashboard'") &&
-      home.includes('Voltar ao telão'));
+      home.includes("navBtn('telaoDashBtn','dashboard','Números')") &&
+      home.includes('discreet') && home.includes('Voltar ao telão'));
     check('dashboard do telão: estatísticas reais e prioridade do momento ao vivo',
       home.includes('function telaoDashboardHtml') && home.includes('A festa em números') &&
       home.includes('function telaoPriority') &&
       home.includes('const effectiveView=telaoView') &&
       home.includes("navBtn('telaoMainBtn','main','Principal')") &&
       home.includes("e.key==='d'||e.key==='D'") && home.includes("e.key==='Escape'"));
-    check('dashboard no Fire Stick: botão grande focável, foco inicial e voltar fecha',
-      home.includes("navBtn('telaoDashBtn'") && home.includes("'Dashboard','autofocus'") &&
-      home.includes('.telao-actions button:focus') && home.includes('min-height:72px') &&
+    check('dashboard no Fire Stick: discreta, sem autofocus, foco nasce na Principal e voltar fecha',
+      home.includes("navBtn('telaoDashBtn','dashboard','Números')") &&
+      !home.includes("'Dashboard','autofocus'") &&
+      home.includes(":'telaoMainBtn'") &&
+      home.includes('.telao-actions button:focus') &&
       home.includes('window.delfestaCloseDashboard') && home.includes('voltar retorna à página anterior'));
     check('karaokê no telão: catálogo focável, clique toca embed dentro do app, voltar para',
       home.includes("navBtn('telaoKaraokeBtn'") && home.includes('function telaoKaraokeCatalogHtml') &&
@@ -651,7 +654,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-leilao-ao-vivo'") &&
+      home.includes("const APP_VERSION='2026-12-23-ux-auditoria'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -660,7 +663,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-leilao-ao-vivo' &&
+      ver.version === '2026-12-23-ux-auditoria' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1087,7 +1090,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { action: 'karaokeRequest', url: 'https://exemplo.com/video' }, duda);
     check('karaokê: link inválido recusado', r.status === 400);
 
-    // furar fila: 30 delfins por música, sem limite de uma vez por pessoa
+    // furar fila: 30 delfins, 1 vez por pessoa (auditoria UX aprovada)
     const gabiQueueId = (await req('GET', '/api/state')).data.karaoke.queue
       .find((q) => q.personName === 'Gabi').id;
     r = await req('POST', '/api/participant/action',
@@ -1107,9 +1110,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.status === 200 && r.data.position === 4);
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeSkipQueue', queueId: gabiExtraId }, gabi);
-    check('karaokê: furar outra música da mesma pessoa custa mais 30',
-      r.status === 200 && r.data.balance === 40 && r.data.position === 1 &&
-      (await req('GET', '/api/state')).data.karaoke.queue[0].title === 'Pense em Mim');
+    check('karaokê: furar fila é 1 vez por pessoa, segunda vez recusada sem cobrar',
+      r.status === 400 && /1 vez por pessoa/.test(r.data.error || '') &&
+      (await balOf(gabi)) === 70 &&
+      (await stateOf(gabi)).me.karaokeSkipUsed === true, JSON.stringify(r.data));
     await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: gabiExtraId }, host);
 
     // tocar, votar 0-5 com timer (cantor não vota, +5 centavos ao votante),
@@ -1140,7 +1144,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 4 }, rafa);
     check('karaokê: maioria dos presentes votou, fecha sozinha e cantor ganha média×5 centavos (3,5★ = 18)',
       r.data.closedVoting && r.data.closedVoting.avg === 3.5 && r.data.closedVoting.votes === 2 &&
-      r.data.closedVoting.singerEarnedCents === 18 && (await balOf(gabi)) === 40 &&
+      r.data.closedVoting.singerEarnedCents === 18 && (await balOf(gabi)) === 70 &&
       (await stateOf(gabi)).me.wallet.cents === 18, JSON.stringify(r.data));
     const karaokeAfter = (await req('GET', '/api/state')).data.karaoke;
     check('karaokê: histórico guarda a performance e current limpa',
@@ -1209,11 +1213,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('Sim, tocar essa agora') && home.includes('function maybeAutoStartNext') &&
       home.includes('Pausar automático'));
 
-    // ranking top 3 só quando o anfitrião liga
+    // sem ranking de saldo público, nem se o anfitrião tentar ligar
     await req('POST', '/api/host/action', { action: 'economyRanking', show: true }, host);
     const ranking = (await req('GET', '/api/state')).data.economy.ranking;
-    check('delfins: ranking top 3 no telão quando ligado',
-      ranking.length === 3 && ranking[0].balance === 100 && ranking[2].balance === 40,
+    check('delfins: sem ranking de saldo público mesmo tentando ligar',
+      Array.isArray(ranking) && ranking.length === 0,
       JSON.stringify(ranking));
     await req('POST', '/api/host/action', { action: 'economyRanking', show: false }, host);
     check('delfins: ranking some ao desligar',
@@ -1248,6 +1252,133 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       statsState.stats.dishes.total === 13 &&
       statsState.wallets === undefined,
       JSON.stringify(statsState.stats));
+
+    // ===== Auditoria UX aprovada (23/12/2026) =====
+    const homeUx = await (await fetch(BASE + '/')).text();
+    check('ux: nenhuma confirmação nativa silenciosa no front',
+      !homeUx.includes("confirm('") && !homeUx.includes('confirm(`') &&
+      !homeUx.includes("prompt('") && homeUx.includes('function askConfirm') &&
+      homeUx.includes('confirmBox'));
+    check('ux: entrada em 2 toques, instalação é convite depois de entrar',
+      homeUx.includes('?code=') && homeUx.includes('joinCode') &&
+      homeUx.includes('function installInviteHtml') &&
+      homeUx.includes('nunca portão') &&
+      homeUx.includes('if(!selectedGuest.present&&!selectedGuest.noApp){ joinParty(); return; }'));
+    check('ux: momento único com banner e badge sem competição',
+      homeUx.includes('function activeMoment') && homeUx.includes('Agora é isso') &&
+      homeUx.includes('momentBannerHtml'));
+    check('ux: lojinha, Pix/NFC e ceia atrás de mais',
+      homeUx.includes('Mais: enviar/receber delfins') &&
+      homeUx.includes('Mais: lojinha da festa') &&
+      homeUx.includes('Mais: ceia e outras coisas'));
+    check('ux: cockpit do anfitrião com desfazer',
+      homeUx.includes('function hostCockpitHtml') && homeUx.includes('Agora na festa') &&
+      homeUx.includes('Desfazer:'));
+    check('ux: trocar de pessoa na aba Eu',
+      homeUx.includes('Não sou eu / trocar de pessoa') && homeUx.includes('function switchPerson'));
+    check('ux: acessibilidade mínima (fonte, alvos, contraste)',
+      homeUx.includes('--muted:#5f4b36') && homeUx.includes('button{min-height:56px') &&
+      homeUx.includes('.option{min-height:64px'));
+
+    // limite de 2 pedidos na fila por pessoa
+    await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeRequest', catalogIndex: 0 }, duda);
+    check('ux karaokê: 1º pedido entra', r.status === 200);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeRequest', catalogIndex: 1 }, duda);
+    check('ux karaokê: 2º pedido entra', r.status === 200);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeRequest', catalogIndex: 2 }, duda);
+    check('ux karaokê: 3º pedido recusado com mensagem clara',
+      r.status === 400 && /2 músicas na fila/.test(r.data.error || ''), JSON.stringify(r.data));
+
+    // desfazer: limpar fila, remover pedido, cancelar leilão, VENDIDO
+    r = await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
+    check('ux desfazer: limpar fila registra desfazer',
+      r.status === 200 && (await stateOf(host)).hostUndo &&
+      /limpeza da fila/.test((await stateOf(host)).hostUndo.label));
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('ux desfazer: fila restaurada',
+      r.status === 200 && (await req('GET', '/api/state')).data.karaoke.queue.length === 2,
+      JSON.stringify(r.data));
+    const uxQueueId = (await req('GET', '/api/state')).data.karaoke.queue[0].id;
+    await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: uxQueueId }, host);
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('ux desfazer: pedido removido volta no lugar',
+      r.status === 200 &&
+      (await req('GET', '/api/state')).data.karaoke.queue[0].id === uxQueueId);
+    await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
+
+    // lance registrando + remover item de teste + desfazer cancelar/VENDIDO
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'TESTE ux', joke: 'pode ser um tijolo', minPrice: 10 }, host);
+    const uxItemId = r.data.item && r.data.item.id;
+    check('ux leilão: item de teste cadastrado', r.status === 200 && !!uxItemId, JSON.stringify(r.data));
+    r = await req('POST', '/api/host/action', { action: 'auctionStart', itemId: uxItemId }, host);
+    check('ux leilão: aberto', r.status === 200);
+    const dudaBalBefore = await balOf(duda);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 10 }, duda);
+    const uxAuction = (await req('GET', '/api/state')).data.auction;
+    check('ux leilão: lance registra de verdade (bug do confirm nativo)',
+      r.status === 200 && uxAuction.currentBid === 10 && uxAuction.leaderName === 'Duda',
+      JSON.stringify(r.data));
+    r = await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
+    check('ux leilão: cancelar não debita ninguém',
+      r.status === 200 && (await balOf(duda)) === dudaBalBefore);
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('ux desfazer: cancelar leilão reabre com lance intacto',
+      r.status === 200 &&
+      (await req('GET', '/api/state')).data.auction.status === 'open' &&
+      (await req('GET', '/api/state')).data.auction.currentBid === 10);
+    r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
+    check('ux leilão: VENDIDO debita só o vencedor',
+      r.status === 200 && (await balOf(duda)) === dudaBalBefore - 10, JSON.stringify(r.data));
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('ux desfazer: VENDIDO reabre e credita o vencedor de volta',
+      r.status === 200 && (await balOf(duda)) === dudaBalBefore &&
+      (await req('GET', '/api/state')).data.auction.status === 'open');
+    await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
+    r = await req('POST', '/api/host/action', { action: 'auctionItemRemove', itemId: uxItemId }, host);
+    check('ux leilão: remover item de teste funciona',
+      r.status === 200 &&
+      !(await stateOf(host)).auctionItems.some((i) => i.id === uxItemId),
+      JSON.stringify(r.data));
+
+    // trocar de pessoa: sai, nome libera, sessão antiga cai, entra de novo
+    const troca = await joinEco('Troca Teste', 'adulto');
+    r = await req('POST', '/api/participant/action', { action: 'leaveParty' }, troca);
+    check('ux trocar de pessoa: sai pelo próprio aparelho',
+      r.status === 200 && /Troca Teste/.test(r.data.left || ''), JSON.stringify(r.data));
+    const trocaState = (await req('GET', '/api/state', null, troca)).data;
+    check('ux trocar de pessoa: sessão do aparelho cai (sem me)',
+      !trocaState.me);
+    r = await req('POST', '/api/participant/action', { action: 'vote' }, troca);
+    check('ux trocar de pessoa: ação com sessão caída é recusada', r.status === 401);
+    const troca2 = await joinEco('Troca Teste', 'adulto');
+    check('ux trocar de pessoa: nome livre entra de novo com 100',
+      !!troca2 && (await balOf(troca2)) === 100);
+    // liberar nome pelo anfitrião derruba a sessão daquele aparelho
+    const trocaPerson = (await stateOf(host)).people.find((x) => x.name === 'Troca Teste');
+    const trocaRoster = (await stateOf(host)).roster.find((g) => g.personId === trocaPerson.id);
+    if (trocaRoster) {
+      await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: trocaRoster.id }, host);
+    } else {
+      await req('POST', '/api/host/action', { action: 'removePerson', personId: trocaPerson.id }, host);
+    }
+    check('ux liberar nome: sessão daquele aparelho cai',
+      !(await req('GET', '/api/state', null, troca2)).data.me);
+
+    // push só para momento começando: abrir votação avisa, lance não
+    const pushBefore = mockLines().length;
+    r = await req('POST', '/api/host/action', { action: 'createPoll', question: 'quem come o último pudim?' }, host);
+    await sleep(300);
+    const pushAfterPoll = mockLines().slice(pushBefore);
+    check('ux push: momento começando avisa (votação aberta)',
+      r.status === 200 && pushAfterPoll.some((l) => /votação aberta/.test((l.payload && l.payload.title) || '')),
+      JSON.stringify(pushAfterPoll));
+    await req('POST', '/api/host/action', { action: 'clearMoment' }, host);
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('ux desfazer: encerrar momento restaura o momento',
+      r.status === 200 && !!(await req('GET', '/api/state')).data.moment);
+    await req('POST', '/api/host/action', { action: 'clearMoment' }, host);
 
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);

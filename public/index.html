@@ -873,6 +873,43 @@
  #ytHolder .yt-stage{width:100%;margin:0}
  #ytPlaceholder{width:min(960px,100%);margin:0 auto}
  @media (prefers-reduced-motion:reduce){.telao-page{animation:none}}
+
+ /* ===== Auditoria UX aprovada (23/12/2026) ===== */
+ :root{--muted:#5f4b36}
+ body{font-size:17px}
+ button{min-height:56px;font-size:17px}
+ .big{min-height:64px}
+ label{font-size:15px}
+ .muted{font-size:15px;line-height:1.45}
+ .option{min-height:64px;font-size:18px}
+ .guest{min-height:64px}
+ .chip-row button{min-height:52px;min-width:56px;font-size:17px}
+ .vote-grid button{min-height:76px}
+ .confirm-overlay{position:fixed;inset:0;z-index:200;background:rgba(30,20,12,.55);
+  display:flex;align-items:flex-end;justify-content:center;padding:16px}
+ .confirm-card{background:var(--card);color:var(--ink);border-radius:22px;padding:22px;
+  width:min(520px,100%);box-shadow:var(--shadow);margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+ .confirm-card h2{margin:0 0 8px;font-size:24px}
+ .confirm-card p{font-size:17px;line-height:1.5;margin:0 0 16px;white-space:pre-line}
+ .confirm-card .row button{min-height:60px;font-size:18px}
+ .confirm-card input{font-size:18px;min-height:56px}
+ body[data-device="tv"] .confirm-card{background:#1d332b;color:#fdf6ec}
+ .moment-banner{position:sticky;top:70px;z-index:14;background:var(--pine);color:#fff;
+  border-radius:18px;padding:14px 16px;margin:10px 0;display:flex;gap:12px;align-items:center;
+  box-shadow:var(--shadow);font-size:17px}
+ .moment-banner b{font-size:18px}
+ .moment-banner button{margin-left:auto;background:#fff;color:var(--pine);min-height:52px;flex:none}
+ details.mais{margin:14px 0;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:6px 18px 14px;box-shadow:var(--shadow-s)}
+ details.mais>summary{cursor:pointer;font-weight:900;font-size:18px;padding:16px 2px;min-height:56px}
+ .cockpit{border:3px solid var(--pine)}
+ .cockpit .now{font-size:19px;line-height:1.5}
+ .cockpit .row button{min-height:64px;font-size:18px}
+ .telao-actions button.discreet{opacity:.55;font-size:15px;min-height:44px;padding:8px 12px}
+ .telao-actions button.discreet:hover,.telao-actions button.discreet:focus-visible{opacity:1}
+ .catalog-discreet{opacity:.6;font-size:16px}
+ .catalog-discreet:hover,.catalog-discreet:focus-visible{opacity:1}
+ .switch-person{width:100%;min-height:60px;font-size:18px}
 </style>
 </head>
 <body>
@@ -1013,6 +1050,17 @@
 main/section, para position:fixed nunca ser quebrado por transform
 de ancestral. Preenchida por renderParticipant, visível só nele. -->
 <nav id="tabbar" class="tabbar hidden" role="tablist" aria-label="Partes do Delfesta"></nav>
+<div id="confirmBox" class="confirm-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+ <div class="confirm-card">
+  <h2 id="confirmTitle"></h2>
+  <p id="confirmBody"></p>
+  <div id="confirmInputWrap" class="hidden"><input id="confirmInput" autocomplete="off"></div>
+  <div class="row">
+   <button type="button" class="secondary" id="confirmCancel">Voltar</button>
+   <button type="button" id="confirmOk">Confirmar</button>
+  </div>
+ </div>
+</div>
 
 <script>
 let view='join', hostToken=localStorage.getItem('delfesta_host')||'', partToken=localStorage.getItem('delfesta_part')||'';
@@ -1137,6 +1185,7 @@ let rosterGuests=[], selectedGuest=null;
 async function loadRoster(){
  try{
  const r=await post('/api/roster',{partyCode:$('joinCode').value});
+ localStorage.setItem('delfesta_party_code',$('joinCode').value.trim());
  rosterGuests=r.guests; selectedGuest=null;
  $('rosterBox').classList.remove('hidden');
  $('selectedBox').classList.add('hidden');
@@ -1170,6 +1219,10 @@ function selectGuest(id){
  selectedGuest=rosterGuests.find(g=>g.id===id)||null;
  renderRoster();
  if(!selectedGuest) return;
+ /* Entrada em 2 toques: QR (código embutido) → tocar no nome → entrou.
+ Nome que já entrou pede o código pessoal; toque errado tem conserto
+ no "Não sou eu" da aba Eu, sem anfitrião. */
+ if(!selectedGuest.present&&!selectedGuest.noApp){ joinParty(); return; }
  $('selectedBox').classList.remove('hidden');
  $('personalBox').classList.toggle('hidden',!selectedGuest.present);
  $('selectedInfo').className=selectedGuest.present?'warn':'okmsg';
@@ -1205,6 +1258,46 @@ async function joinFreeName(){
  msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
  show('participant');
  }catch(e){ msg(e.message,'err'); }
+}
+/* Confirmação DENTRO da página. confirm()/prompt() nativos podem ser
+ dispensados/bloqueados pelo navegador sem aviso — foi assim que lance
+ e remover item "não fizeram nada" no teste ao vivo de 23/12/2026.
+ Aqui sempre aparece, sempre responde: confirmar, voltar, tocar fora
+ ou Esc. Erro da ação continua visível via msg(). */
+let confirmResolve=null;
+function closeConfirm(value){
+ $('confirmBox').classList.add('hidden');
+ const r=confirmResolve; confirmResolve=null;
+ if(r) r(value);
+}
+function askConfirm({title,body='',okLabel='Confirmar',cancelLabel='Voltar',danger=false,input=null}={}){
+ return new Promise(resolve=>{
+  if(confirmResolve) confirmResolve(false);
+  confirmResolve=resolve;
+  $('confirmTitle').textContent=title||'Confirmar?';
+  $('confirmBody').textContent=body||'';
+  $('confirmBody').classList.toggle('hidden',!body);
+  const wrap=$('confirmInputWrap'), inp=$('confirmInput');
+  if(input!==null&&input!==undefined){ wrap.classList.remove('hidden'); inp.value=input; }
+  else wrap.classList.add('hidden');
+  const ok=$('confirmOk'), cancel=$('confirmCancel');
+  ok.textContent=okLabel; cancel.textContent=cancelLabel;
+  ok.className=danger?'danger':'';
+  $('confirmBox').classList.remove('hidden');
+  ok.onclick=()=>closeConfirm(input!==null&&input!==undefined?inp.value:true);
+  cancel.onclick=()=>closeConfirm(input!==null&&input!==undefined?null:false);
+  $('confirmBox').onclick=e=>{ if(e.target===$('confirmBox')) closeConfirm(input!==null&&input!==undefined?null:false); };
+  inp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok.click(); } };
+  setTimeout(()=>{ (input!==null&&input!==undefined?inp:ok).focus({preventScroll:true}); },40);
+ });
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&confirmResolve) closeConfirm(false);
+});
+async function confirmHostAction(message,action,payload={},okLabel='Sim, fazer isso'){
+ const ok=await askConfirm({title:message,okLabel,danger:/remover|apagar|zerar|limpar|cancelar|liberar/i.test(message)});
+ if(!ok){ msg('Nada foi feito — você voltou.','warn'); return null; }
+ return hostAction(action,payload);
 }
 const opId=()=> (crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));
 let actionBusy=false;
@@ -1246,7 +1339,7 @@ async function hostAction(action,payload={}){
  try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); clearInputsOnce=true;
  if(r.warning) msg(r.warning,'warn'); else if(HOST_FEEDBACK[action]!=='') msg(HOST_FEEDBACK[action]||'Salvo! ');
  await refresh(true); return r;
- }catch(e){ msg(e.message,'err'); }
+ }catch(e){ msg('Não deu: '+e.message,'err'); }
  });
 }
 const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.',
@@ -1259,10 +1352,34 @@ async function partAction(action,payload={}){
  if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message);
  else if(PART_FEEDBACK[action]!=='') msg(PART_FEEDBACK[action]||'Registrado! ');
  await refresh(true); return r;
- }catch(e){ msg(e.message,'err'); }
+ }catch(e){
+  if(/sessão|não encontrada|expirada/i.test(e.message)){ sessionDropped(); return null; }
+  msg('Não deu: '+e.message,'err');
+ }
  });
 }
 
+/* Trocar de pessoa / nome liberado: a sessão deste aparelho cai e a
+ tela volta para a lista de nomes, sem precisar do anfitrião. */
+function sessionDropped(){
+ partToken=''; localStorage.removeItem('delfesta_part'); localStorage.removeItem('delfesta_personal');
+ show('join');
+ const code=localStorage.getItem('delfesta_party_code')||'';
+ if(code){ $('joinCode').value=code; loadRosterQuiet().then(()=>{ $('rosterBox').classList.remove('hidden'); }); }
+ msg('Sua entrada foi liberada neste aparelho. Toque no seu nome para entrar de novo.','warn');
+}
+async function switchPerson(){
+ const name=S&&S.me?S.me.name:'';
+ const ok=await askConfirm({
+  title:'Não é você ('+name+')?',
+  body:'Isso apaga a entrada de '+name+' neste aparelho (saldo, pedidos e lances dessa entrada saem) e libera o nome para a pessoa certa tocar nele.\n\nSe é você e só quer trocar de celular, volte e use seu código pessoal no outro aparelho.',
+  okLabel:'Não sou eu, trocar',danger:true});
+ if(!ok){ msg('Nada foi feito — você continua como '+name+'.','warn'); return; }
+ try{
+  await post('/api/participant/action',{action:'leaveParty',opId:opId()},partToken);
+  sessionDropped();
+ }catch(e){ msg('Não consegui trocar agora: '+e.message,'err'); }
+}
 /* ---------- peças comuns ---------- */
 function housesScoreHtml(big=false){
  const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
@@ -1389,11 +1506,9 @@ function applyPendingPix(){
  setTimeout(()=>{ const el=$('pixCard'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },80);
 }
 function rankingHtml(){
- const eco=S.economy||{};
- if(!eco.showRanking||!(eco.ranking||[]).length) return '';
- const medal=['1º','2º','3º'];
- return `<div class="card"><h2>Ranking Delfins</h2>${eco.ranking.map((r,i)=>
- `<div class="rank-row"><span><b>${medal[i]||(i+1)+'º'}</b> ${esc(r.name)}</span><b>${r.balance} delfins</b></div>`).join('')}</div>`;
+ /* Sem ranking de saldo público (auditoria UX aprovada): saldo é de
+ cada um. A função fica vazia para nenhuma tela voltar a mostrar. */
+ return '';
 }
 function pixPeopleHtml(){
  const q=norm(pixQuery);
@@ -1420,7 +1535,7 @@ async function confirmPix(){
  const amount=parseInt(($('pixAmount')||{}).value,10);
  if(!person){ msg('Toque no nome de quem vai receber primeiro.','warn'); return; }
  if(!amount||amount<1){ msg('Informe o valor em delfins (1 ou mais).','warn'); return; }
- if(!confirm('Enviar '+amount+' delfins para '+person.name+'?')) return;
+ if(!await askConfirm({title:'Enviar '+amount+' delfins para '+person.name+'?',okLabel:'Enviar'})) { msg('Envio cancelado — nada saiu do seu saldo.','warn'); return; }
  const r=await partAction('transfer',{toPersonId:person.id,amount});
  if(r){ pixReceipt={toName:r.toName||person.name,amount:r.amount||amount,balance:r.balance};
  pixToId=null; pixQuery=''; confettiBurst(); preserveRender(renderParticipant);
@@ -1468,15 +1583,18 @@ function walletHtml(){
  <span class="delta ${e.delta>=0?'pos':'neg'}">${amt}</span></div>`;}).join('');
  return `<div class="card"><h2>Meus Delfins</h2>
  <div class="wallet-balance">${w.balance} <small>delfins${w.cents?' e '+w.cents+' centavos':''}</small></div>
- <p class="muted">Centavos de delfin vêm do karaokê: a cada 100 centavos, vira 1 delfin inteiro.</p>
- <div class="row" style="margin-top:14px">
+ <p class="muted">Use no leilão, pra furar a fila do karaokê e na lojinha. Centavos vêm do karaokê: a cada 100, vira 1 delfin inteiro.</p>
+ <h3>Extrato</h3>${entries||'<p class="muted">Nenhuma movimentação ainda.</p>'}
+ </div>
+ <details class="mais" ${(pixOpen||receiveOpen)?'open':''}>
+ <summary>Mais: enviar/receber delfins (Pix da festa)</summary>
+ <div class="row" style="margin-top:6px">
  <button class="big" style="justify-content:center;margin:0" onclick="togglePix()"><span>Enviar delfins</span></button>
  <button class="big secondary" style="justify-content:center;margin:0" onclick="toggleReceive()"><span>Receber (meu QR)</span></button>
  </div>
  ${receiveOpen?receiveSectionHtml():''}
  ${pixOpen?pixSectionHtml():''}
- <h3>Extrato</h3>${entries||'<p class="muted">Nenhuma movimentação ainda.</p>'}
- </div>`;
+ </details>`;
 }
 /* NFC: bônus Android Chrome (Web NFC lê/grava tag; celular-celular não existe).
  Sem suporte os botões nem aparecem; qualquer erro vira aviso amigável. */
@@ -1512,16 +1630,16 @@ async function nfcWrite(){
 }
 function shopHtml(){
  if(!ecoOn()||!shopItems().length) return '';
- return `<div class="card"><h2>Lojinha da festa</h2><div class="shop-grid">${shopItems().map(i=>{
+ return `<details class="mais"><summary>Mais: lojinha da festa</summary><div><div class="shop-grid">${shopItems().map(i=>{
  const out=i.stock!==null&&i.stock!==undefined&&i.stock<=0;
  return `<div class="shop-item"><div class="who"><b>${esc(i.name)}</b>
  <div class="muted">${out?'Esgotado':(i.stock===null||i.stock===undefined?'Disponível':i.stock+' restante(s)')}</div></div>
  <span class="price">${i.price} delfins</span>
- <button ${out?'disabled':''} onclick="buyShopItem('${i.id}')">Comprar</button></div>`;}).join('')}</div></div>`;
+ <button ${out?'disabled':''} onclick="buyShopItem('${i.id}')">Comprar</button></div>`;}).join('')}</div></div></details>`;
 }
 async function buyShopItem(itemId){
  const item=shopItems().find(i=>i.id===itemId); if(!item) return;
- if(!confirm('Comprar "'+item.name+'" por '+item.price+' delfins?')) return;
+ if(!await askConfirm({title:'Comprar "'+item.name+'" por '+item.price+' delfins?',okLabel:'Comprar'})) { msg('Compra cancelada — nada foi debitado.','warn'); return; }
  const r=await partAction('buyShopItem',{itemId});
  if(r) msg('Você comprou "'+item.name+'"! Novo saldo: '+r.balance+' delfins. Mostre o extrato ao anfitrião.');
 }
@@ -1581,8 +1699,11 @@ async function submitBid(){
  if(!amount||amount<1){ msg('Informe seu lance em delfins.','warn'); return; }
  if(amount<(a.nextBid||a.minPrice)){ msg('O lance precisa ser pelo menos '+(a.nextBid||a.minPrice)+' delfins para cobrir o atual.','warn'); return; }
  if(amount>balance){ msg('Você tem '+balance+' delfins — ninguém oferta além do que tem.','warn'); return; }
- if(!confirm('Ofertar '+amount+' delfins por "'+a.item+'"?\nSe você vencer, debita '+amount+' do seu saldo (hoje: '+balance+'). Quem perde não paga nada.')) return;
- await partAction('auctionBid',{amount});
+ if(!await askConfirm({title:'Ofertar '+amount+' delfins por "'+a.item+'"?',
+  body:'Se você vencer, debita '+amount+' do seu saldo (hoje: '+balance+'). Quem perde não paga nada.',
+  okLabel:'🔨 Ofertar '+amount})) { msg('Lance cancelado — nada foi ofertado.','warn'); return; }
+ const r=await partAction('auctionBid',{amount});
+ if(r) msg('Lance registrado: '+amount+' delfins. Você está ganhando! 👑');
 }
 /* Busca tolerante também no catálogo local: acento, ordem das palavras
  e erro comum de ortografia (evidensias, xeia, perdiddo) não escondem
@@ -1729,20 +1850,24 @@ function karaokeHtml(){
  const queueHtml=k.queue.length?k.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
  <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
  <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span>
- ${q.personId===me.id&&i>0&&ecoOn()?`<button type="button" class="queue-skip" ${myBalance<30?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>30 delfins${myBalance<30?' · saldo '+myBalance:''}</small></button>`:''}</div>`).join('')
+ ${q.personId===me.id&&i>0&&ecoOn()?(me.karaokeSkipUsed
+ ?`<button type="button" class="queue-skip" disabled>Furar fila<small>já usou (1x por pessoa)</small></button>`
+ :`<button type="button" class="queue-skip" ${myBalance<30?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>30 delfins · 1x por pessoa${myBalance<30?' · saldo '+myBalance:''}</small></button>`):''}</div>`).join('')
  :'<p class="muted">Fila vazia. Peça a primeira música!</p>';
  const mySongs=k.queue.map((q,i)=>({...q,pos:i+1})).filter(q=>q.personId===me.id);
- const addLabel='Adicionar música';
- const addSub=iAmSinger?'Você está cantando agora — pode já enfileirar a próxima'
- :mySongs.length?`Você tem ${mySongs.length} pedido(s) na fila: ${mySongs.map(q=>'nº '+q.pos).join(', ')} · pode adicionar mais`
- :'Busca pelo nome, catálogo ou link de karaokê';
+ const addLabel=mySongs.length>=2?'Fila cheia pra você (2 pedidos)':'Adicionar música';
+ const addSub=mySongs.length>=2
+ ?`Limite de 2 pedidos por pessoa: os seus estão em ${mySongs.map(q=>'nº '+q.pos).join(' e ')}. Quando um tocar, pode pedir outro.`
+ :iAmSinger?'Você está cantando agora — pode já enfileirar a próxima (máx. 2 na fila)'
+ :mySongs.length?`Você tem 1 pedido na fila (nº ${mySongs[0].pos}) · pode pedir mais 1`
+ :'Busca pelo nome, catálogo ou link de karaokê · máx. 2 pedidos por pessoa';
  const addButton=`<button type="button" class="karaoke-add" id="karaokeAddBtn"
  aria-expanded="${karaokeAddOpen?'true':'false'}" aria-controls="karaokeAddPanel" onclick="toggleKaraokeAdd()">
  <span class="plus" aria-hidden="true">+</span>
  <span class="add-copy"><b>${esc(addLabel)}</b><small>${esc(addSub)}</small></span></button>`;
  let panelHtml='';
  if(karaokeAddOpen){
- const myList=mySongs.length?`<p class="okmsg">Seus pedidos: ${mySongs.map(q=>'<b>'+esc(q.title)+'</b> · nº '+q.pos).join(' · ')}.<br>Pode adicionar mais — entra no fim da fila, na ordem.</p>`:'';
+ const myList=mySongs.length?`<p class="okmsg">Seus pedidos: ${mySongs.map(q=>'<b>'+esc(q.title)+'</b> · nº '+q.pos).join(' · ')}.${mySongs.length>=2?'<br><b>Limite de 2 por pessoa atingido.</b> Quando um tocar, pode pedir outro.':'<br>Entra no fim da fila, na ordem. Máx. 2 pedidos por pessoa.'}</p>`:'';
  panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
  <h3>Adicionar música</h3>${myList}
  <p class="muted">Digite do seu jeito, mesmo com erro de ortografia. A busca entende e mostra só opções de <b>karaokê com letra</b> — nada de clipe ou música original.</p>
@@ -1771,7 +1896,7 @@ function karaokeHtml(){
 async function skipKaraokeQueue(queueId,pos){
  const bal=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
  if(bal<30){ msg('Furar a fila custa 30 delfins e você tem '+bal+'.','warn'); return; }
- if(!confirm('Furar a fila por 30 delfins? Essa música sai da posição '+pos+' e vai pra nº 1. Seu saldo: '+bal+' delfins.')) return;
+ if(!await askConfirm({title:'Furar a fila por 30 delfins?',body:'Essa música sai da posição '+pos+' e vai pra nº 1. Seu saldo: '+bal+' delfins. É 1 furo por pessoa na festa.',okLabel:'Furar por 30'})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
  await partAction('karaokeSkipQueue',{queueId});
 }
 /* ---------- anfitrião: Delfins e karaokê ---------- */
@@ -1784,7 +1909,7 @@ function hostDelfinsHtml(){
  <b>${esc(i.name)}</b><div class="muted">${i.active?'à venda':'oculto'} · ${i.stock===null||i.stock===undefined?'estoque ilimitado':'estoque '+i.stock}</div></div>
  <span class="price">${i.price} delfins</span>
  <button class="secondary" onclick="hostAction('shopToggleItem',{itemId:'${i.id}',active:${i.active?'false':'true'}})">${i.active?'Ocultar':'Mostrar'}</button>
- <button class="danger" onclick="if(confirm('Remover ${esc(i.name)} da lojinha?'))hostAction('shopRemoveItem',{itemId:'${i.id}'})">Remover</button></div>`).join('')
+ <button class="danger" onclick="confirmHostAction('Remover este item da lojinha?','shopRemoveItem',{itemId:'${i.id}'})">Remover</button></div>`).join('')
  :'<p class="muted">Nenhum item ainda. Cadastre um vale-prêmio abaixo.</p>';
  const auctionHtml=hostAuctionHtml();
  const karaokeHtml=`
@@ -1805,13 +1930,12 @@ function hostDelfinsHtml(){
  <span class="muted">${esc(q.personName)}${q.hasVideo?' · com vídeo':' · sem vídeo (cole o link ao tocar)'}</span></span>
  <button class="danger" onclick="hostAction('karaokeRemove',{queueId:'${q.id}'})">Remover</button></div>`).join('')
  :'<p class="muted">Fila vazia.</p>'}
- ${k.queue.length?'<button class="secondary" onclick="if(confirm(\'Limpar toda a fila do karaokê?\'))hostAction(\'karaokeClearQueue\')">Limpar fila</button>':''}`;
+ ${k.queue.length?'<button class="secondary" onclick="confirmHostAction(\'Limpar toda a fila do karaokê?\',\'karaokeClearQueue\')">Limpar fila</button>':''}`;
  return `<div>
  <h3 class="host-sub">Economia Delfins</h3>
- <p>Moeda da festa: <b>${eco.enabled?'ligada':'desligada'}</b> · ranking top 3: <b>${eco.showRanking?'visível':'oculto'}</b></p>
+ <p>Moeda da festa: <b>${eco.enabled?'ligada':'desligada'}</b> · sem ranking de saldo público: cada um vê só o seu.</p>
  <button onclick="hostAction('economyToggle',{enabled:${eco.enabled?'false':'true'}})">${eco.enabled?'Desligar economia':'Ligar economia'}</button>
- <button class="secondary" onclick="hostAction('economyRanking',{show:${eco.showRanking?'false':'true'}})">${eco.showRanking?'Ocultar ranking':'Mostrar ranking top 3'}</button>
- <button class="danger" onclick="if(confirm('Zerar os Delfins? Todo mundo volta a 100.'))hostAction('resetCoins')">Zerar moedas</button>
+ <button class="danger" onclick="confirmHostAction('Zerar os Delfins? Todo mundo volta a 100.','resetCoins')">Zerar moedas</button>
  <h3>Ajustar saldo de alguém</h3>
  <label for="adjustPerson">Pessoa</label><select id="adjustPerson">${walletOptions}</select>
  <div class="row"><input id="adjustAmount" type="number" inputmode="numeric" placeholder="Valor (+ dá, − tira)">
@@ -1928,8 +2052,8 @@ function hostAuctionHtml(){
   ${a.currentBid?'· maior lance <b>'+a.currentBid+' delfins</b> de <b>'+esc(a.leaderName||'')+'</b> ('+a.bidCount+' lance(s))':'· nenhum lance ainda'}
   <div class="row" style="margin-top:10px">
   <button class="auction-sold-btn" style="font-size:22px;min-height:60px" ${a.currentBid?'':'disabled'}
-   onclick="if(confirm('VENDIDO para ${esc(a.leaderName||'')} por ${a.currentBid||0} delfins? Debita só dele.'))hostAction('auctionSold')">🔨 VENDIDO</button>
-  <button class="danger" onclick="if(confirm('Cancelar este leilão? Ninguém paga nada e o item volta pra lista.'))hostAction('auctionCancel')">Cancelar leilão</button>
+   onclick="confirmHostAction('VENDIDO para ${esc(a.leaderName||'')} por ${a.currentBid||0} delfins? Debita só dele.','auctionSold',{},'🔨 Sim, VENDIDO')">🔨 VENDIDO</button>
+  <button class="danger" onclick="confirmHostAction('Cancelar este leilão? Ninguém paga nada e o item volta pra lista.','auctionCancel')">Cancelar leilão</button>
   </div>${a.currentBid?'':'<p class="muted">Sem lance, o VENDIDO não fecha — espera a família ofertar ou cancela.</p>'}</div>`
   :a&&a.status==='sold'?`<p class="okmsg">Último item: <b>${esc(a.result?a.result.winnerName:'?')}</b> levou
    "${esc(a.item)}" por <b>${a.result?a.result.paid:0} delfins</b>. Escolhe o próximo abaixo. 👇</p>`:'';
@@ -1941,7 +2065,7 @@ function hostAuctionHtml(){
      :i.status==='live'?'🔨 Em leilão agora':'Lance inicial: '+i.minPrice+' delfins'}</small>
    ${i.status==='waiting'?`<button onclick="hostAction('auctionStart',{itemId:'${i.id}'})" ${a&&a.status==='open'?'disabled':''}>🔨 Leiloar agora</button>
    <button class="secondary" onclick="editAuctionItem('${i.id}')">Editar</button>
-   <button class="danger" onclick="if(confirm('Remover &quot;${esc(i.name)}&quot; da lista?'))hostAction('auctionItemRemove',{itemId:'${i.id}'})">Remover</button>`:''}
+   <button class="danger" onclick="confirmHostAction('Remover este item da lista do leilão?','auctionItemRemove',{itemId:'${i.id}'})">Remover</button>`:''}
   </div>`).join('')}</div>`
   :'<p class="muted">Nenhum item ainda. Tira foto dos presentes e cadastra aqui — na hora do leilão é só tocar em "Leiloar agora".</p>';
  const editing=auctionEditId?(items.find(i=>i.id===auctionEditId)||null):null;
@@ -2026,7 +2150,7 @@ function telaoKaraokeHtml(){
  if(!cur&&!k.queue.length&&!recentResult)
   return `<div class="card"><h2>Karaokê</h2>
   <p class="dash-note" style="font-size:21px">Nenhuma música na fila agora. A família pede pelo celular, ou você escolhe uma do catálogo aqui no telão.</p>
-  <button type="button" id="telaoCatalogBtn" class="big" style="justify-content:center;max-width:520px;margin:10px auto" onclick="setTelaoView('catalog')"><span>🎤 Abrir o catálogo</span></button></div>`;
+  <p style="text-align:center"><button type="button" id="telaoCatalogBtn" class="secondary catalog-discreet" onclick="setTelaoView('catalog')">catálogo de músicas (anfitrião)</button></p></div>`;
  let main='';
  if(cur&&cur.status==='playing'&&cur.videoId&&cur.embeddable===false){
  main=`<div class="karaoke-now"><div class="song">${esc(cur.title)}</div>
@@ -2073,7 +2197,7 @@ function telaoKaraokeHtml(){
  <span class="muted">${esc(q.personName)}${q.artist?' · '+esc(q.artist):''}</span></span>
  <span class="play-hint">▶ tocar</span></button>`).join('')}`:'';
  return `<div class="card"><h2>Karaokê</h2>${main}${queue}
- <p style="text-align:center;margin:14px 0 2px"><button type="button" id="telaoCatalogBtn" class="secondary" onclick="setTelaoView('catalog')">🎤 Catálogo de músicas</button></p></div>`;
+ <p style="text-align:center;margin:14px 0 2px"><button type="button" id="telaoCatalogBtn" class="secondary catalog-discreet" onclick="setTelaoView('catalog')">catálogo de músicas (anfitrião)</button></p></div>`;
 }
 /* Página própria do leilão no telão (uma página por função):
  foto grande, piada, lance gigante, quem ganha, lances subindo.
@@ -2163,6 +2287,55 @@ function watchAuctionToasts(){
 /* ---------- anfitrião ---------- */
 let hostPanel='';
 function toggleHostPanel(panel){ hostPanel=hostPanel===panel?'':panel; refresh(); }
+/* Cockpit do anfitrião (auditoria UX): uma tela só com o que está
+ rolando agora + botões prováveis do próximo passo + desfazer última
+ ação quando é seguro. Sem caçar seção no meio da festa. */
+function hostCockpitHtml(){
+ const a=S.auction, k=karaokeState(), cur=k.current, next=k.queue[0];
+ const openPoll=(S.polls||[]).find(x=>x.status==='open');
+ const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
+ const lines=[], btns=[];
+ if(a&&a.status==='open'){
+  lines.push('🔨 <b>Leilão ao vivo:</b> "'+esc(a.item)+'" — '+(a.currentBid
+   ?'maior lance <b>'+a.currentBid+' delfins</b> de <b>'+esc(a.leaderName||'')+'</b>'
+   :'sem lance ainda (a partir de '+a.minPrice+')'));
+  btns.push(`<button ${a.currentBid?'':'disabled'} onclick="confirmHostAction('VENDIDO para ${esc(a.leaderName||'')} por ${a.currentBid||0} delfins? Debita só dele.','auctionSold',{},'🔨 Sim, VENDIDO')">🔨 VENDIDO</button>`);
+  btns.push(`<button class="danger" onclick="confirmHostAction('Cancelar este leilão? Ninguém paga nada e o item volta pra lista.','auctionCancel')">Cancelar leilão</button>`);
+ }
+ if(cur&&cur.status==='playing'){
+  lines.push('🎤 <b>Cantando agora:</b> '+esc(cur.personName)+' — '+esc(cur.title));
+  btns.push(`<button onclick="hostAction('karaokeFinish')">Encerrar música (abrir votação)</button>`);
+ }
+ if(cur&&cur.status==='voting'){
+  lines.push('⭐ <b>Votação do karaokê aberta:</b> '+esc(cur.personName)+' ('+(cur.voteCount||0)+' voto(s))');
+  btns.push(`<button onclick="hostAction('karaokeCloseVoting')">Fechar votação</button>`);
+  if(next) btns.push(`<button onclick="hostKaraokeNext()">Fechar e tocar próxima (${esc(next.title)})</button>`);
+ }
+ if(!cur&&next){
+  lines.push('🎤 <b>Próxima na fila:</b> '+esc(next.title)+' — '+esc(next.personName)+' ('+k.queue.length+' na fila)');
+  btns.push(`<button onclick="hostKaraokeNext()">▶ Tocar próxima</button>`);
+ }
+ if(openQuiz){
+  lines.push('🧠 <b>Quiz aberto:</b> '+esc(openQuiz.question||''));
+  btns.push(`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`);
+ }
+ if(openPoll){
+  lines.push('👉 <b>Votação aberta:</b> '+esc(openPoll.question||''));
+  btns.push(`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`);
+ }
+ if(S.moment&&S.moment.kind==='bugiganga') lines.push('🎁 <b>Amigo da Bugiganga</b> em andamento.');
+ if(!lines.length) lines.push('Nada rolando agora. Família no placar, no karaokê e no leilão quando você abrir.');
+ if(!btns.length){
+  btns.push(`<button onclick="hostPanel='delfins';refresh(true);setTimeout(()=>document.getElementById('host-delfins').scrollIntoView({behavior:'smooth'}),350)">🔨 Abrir leilão / karaokê</button>`);
+  btns.push(`<button class="secondary" onclick="toggleHostPanel('poll');document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">👉 Abrir votação</button>`);
+  btns.push(`<button class="secondary" onclick="toggleHostPanel('quiz');document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">🧠 Abrir quiz</button>`);
+ }
+ const undo=S.hostUndo?`<button class="secondary" onclick="confirmHostAction('Desfazer: ${esc(S.hostUndo.label)}?','hostUndo',{},'↩ Desfazer')">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
+ return `<div class="card cockpit" id="host-cockpit"><h2>🎛 Agora na festa</h2>
+ <div class="now">${lines.map(l=>'<div>'+l+'</div>').join('')}</div>
+ <div class="row" style="margin-top:12px;flex-wrap:wrap">${btns.join('')}${undo}</div>
+ <p class="muted">Um foco por vez: o celular da família vai direto para o momento que você abrir. Push só quando um momento começa.</p></div>`;
+}
 function renderHost(){
  if(!S.party){ $('host').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'hostAuth\')">Entrar de novo</button></div>'; return; }
  const peopleOptions=S.people.map(p=>`<option value="${p.id}">${esc(p.name)}${p.house?' (Casa '+p.house+')':''}</option>`).join('');
@@ -2170,7 +2343,7 @@ function renderHost(){
  const openPoll=(S.polls||[]).find(x=>x.status==='open');
  const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
  const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
- $('host').innerHTML=`
+ $('host').innerHTML=hostCockpitHtml()+`
  <nav class="host-nav" aria-label="Seções do anfitrião"><button type="button" onclick="document.getElementById('host-inicio').scrollIntoView({behavior:'smooth'})">Início</button><button type="button" onclick="document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">Conduzir</button><button type="button" onclick="hostPanel='delfins';refresh(true);setTimeout(()=>document.getElementById('host-delfins').scrollIntoView({behavior:'smooth'}),350)">Delfins e karaokê</button><button type="button" onclick="document.getElementById('host-config').scrollIntoView({behavior:'smooth'})">Configurações</button><button type="button" onclick="document.getElementById('host-feed').scrollIntoView({behavior:'smooth'})">Acontecendo</button></nav>
  <div class="card" id="host-inicio"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
  <div class="status-strip">
@@ -2270,10 +2443,10 @@ function renderHost(){
  <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
  <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
  <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança </option></select>
- ${p?`<button class="secondary" onclick="if(confirm('Liberar o nome ${esc(g.name)}? A entrada atual é apagada e a pessoa entra de novo com código novo.'))hostAction('releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
+ ${p?`<button class="secondary" onclick="confirmHostAction('Liberar o nome ${esc(g.name)}? A entrada atual é apagada, a sessão daquele aparelho cai e a pessoa entra de novo tocando no nome.','releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
  <button class="secondary" onclick="renameGuest('${g.id}','${esc(g.name)}')"> Nome</button>
  ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':' Incluir nas brincadeiras'}</button>`:''}
- <button class="danger" onclick="if(confirm('Remover ${esc(g.name)} da lista oficial?'))hostAction('removeGuest',{rosterId:'${g.id}'})">Remover da lista</button>
+ <button class="danger" onclick="confirmHostAction('Remover ${esc(g.name)} da lista oficial?','removeGuest',{rosterId:'${g.id}'})">Remover da lista</button>
  </div></div>`;
  }).join('');
  }).join('')}
@@ -2285,7 +2458,7 @@ function renderHost(){
  <select onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
  <option value="adulto" ${p.type!=='crianca'?'selected':''}>Adulto</option>
  <option value="crianca" ${p.type==='crianca'?'selected':''}>Criança </option></select>
- <button class="danger" onclick="if(confirm('Remover esta pessoa da festa?'))hostAction('removePerson',{personId:'${p.id}'})"></button></div></div>`).join(''):''}
+ <button class="danger" onclick="confirmHostAction('Remover esta pessoa da festa?','removePerson',{personId:'${p.id}'})">Remover</button></div></div>`).join(''):''}
  <h3>Adicionar convidado à lista oficial</h3>
  <div class="row"><input id="newGuestName" placeholder="Nome do convidado">
  <input id="newGuestHouse" type="number" min="1" max="99" value="1" aria-label="Casa"></div>
@@ -2306,7 +2479,7 @@ function renderHost(){
  <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})"> Premiação</button>
  <button class="secondary" onclick="hostAction('setPhase',{phase:'encerrada'})">Encerrar</button>
  </div>
- <button class="danger" onclick="if(confirm('Apagar a festa atual e começar outra? O PIN continua o mesmo.'))hostAction('resetParty')">Nova festa (apaga estado atual)</button>
+ <button class="danger" onclick="confirmHostAction('Apagar a festa atual e começar outra? O PIN continua o mesmo.','resetParty')">Nova festa (apaga estado atual)</button>
  </details>
  <div class="card" id="host-feed"><h2> Acontecendo</h2>${feedHtml()}</div>`;
 }
@@ -2320,14 +2493,15 @@ function openQuiz(){
  });
 }
 
-function changePartyCode(){
+async function changePartyCode(){
  const code=document.getElementById('newPartyCode').value.trim();
  if(!/^[a-zA-Z0-9]{4,12}$/.test(code)){ msg('Código da festa deve ter de 4 a 12 letras ou números.','err'); return; }
- if(confirm('Trocar o código da festa para '+code+'? Quem ainda não entrou só entra com o código novo.'))
+ if(await askConfirm({title:'Trocar o código da festa para '+code+'?',body:'Quem ainda não entrou só entra com o código novo. O QR do telão passa a levar o código novo.',okLabel:'Trocar código'}))
  hostAction('setPartyCode',{code});
+ else msg('Código não trocado.','warn');
 }
-function renameGuest(rosterId,current){
- const name=prompt('Nome de exibição deste convidado:',current);
+async function renameGuest(rosterId,current){
+ const name=await askConfirm({title:'Nome de exibição deste convidado',input:current,okLabel:'Salvar nome'});
  if(name&&name.trim()&&name.trim()!==current) hostAction('setGuestName',{rosterId,name:name.trim()});
 }
 function housesHtml(){
@@ -2366,18 +2540,41 @@ function goTab(id){
  if(pane&&pane.animate&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))
   pane.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
 }
+/* Momento único (auditoria UX): um foco por vez. Prioridade:
+ votação do karaokê (tem timer) > leilão aberto > votação/quiz/bugiganga.
+ Quando um momento NOVO abre, o app vai direto para a tela dele com
+ banner "agora é isso". Se a pessoa navegar para outra aba durante o
+ mesmo momento, o polling não arrasta de volta. Badge só do momento
+ ativo — nada competindo. */
+let lastMomentKey='';
+function activeMoment(){
+ if(!S||!S.me) return null;
+ const cur=S.karaoke&&S.karaoke.current;
+ if(cur&&cur.status==='voting') return {key:'kvote:'+cur.id,tab:'karaoke',
+  label:'⭐ Agora é isso: votar no karaokê (nota de 0 a 5)'};
+ if(S.auction&&S.auction.status==='open') return {key:'auction:'+S.auction.id,tab:'leilao',
+  label:'🔨 Agora é isso: leilão ao vivo — "'+S.auction.item+'"'};
+ const m=S.moment;
+ if(m&&m.kind==='poll'){ const pp=(S.polls||[]).find(x=>x.id===m.id);
+  if(pp&&pp.status==='open') return {key:'poll:'+m.id,tab:'agora',label:'👉 Agora é isso: votação aberta'}; }
+ if(m&&m.kind==='quiz'){ const r=(S.rounds||[]).find(x=>x.id===m.id);
+  if(r&&r.status==='open') return {key:'quiz:'+m.id,tab:'agora',label:'🧠 Agora é isso: quiz aberto'}; }
+ if(m&&m.kind==='bugiganga'&&S.bugiganga&&S.bugiganga.started)
+  return {key:'bugiganga',tab:'agora',label:'🎁 Agora é isso: Amigo da Bugiganga'};
+ return null;
+}
+function momentBannerHtml(){
+ const am=activeMoment();
+ if(!am||currentTab===am.tab) return '';
+ return `<div class="moment-banner" role="status"><span><b>${esc(am.label)}</b></span>
+ <button type="button" onclick="goTab('${am.tab}')">Ir agora</button></div>`;
+}
 function tabBadges(){
  const b={agora:0,festa:0,delfins:0,leilao:0,karaoke:0,eu:0};
  if(!S||!S.me) return b;
- const m=S.moment;
- if(m&&m.kind==='poll'){ const p=(S.polls||[]).find(x=>x.id===m.id); if(p&&p.status==='open'&&!p.myVote) b.agora++; }
- if(m&&m.kind==='quiz'){ const r=(S.rounds||[]).find(x=>x.id===m.id); if(r&&r.status==='open'&&!r.myAnswer) b.agora++; }
- if(m&&m.kind==='bugiganga'&&S.bugiganga&&S.bugiganga.started) b.agora++;
- if(S.me.mission&&!missionRevealed) b.agora++;
- if(S.auction&&S.auction.status==='open') b.leilao++;
- const cur=S.karaoke&&S.karaoke.current;
- if(cur&&cur.status==='voting'&&cur.personId!==S.me.id&&!cur.myVote) b.karaoke++;
- if(cur&&cur.status==='playing') b.karaoke=Math.max(b.karaoke,1);
+ const am=activeMoment();
+ if(am) b[am.tab]=1;
+ else if(S.me.mission&&!missionRevealed) b.agora=1;
  return b;
 }
 function tabbarHtml(){
@@ -2392,9 +2589,18 @@ function tabbarHtml(){
 }
 function paneHead(title,sub){ return `<div class="pane-head"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`; }
 function renderParticipant(){
- if(!S.me){ $('tabbar').innerHTML=''; $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return; }
+ if(!S.me){
+  if(partToken){ sessionDropped(); return; }
+  $('tabbar').innerHTML=''; $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return;
+ }
  if(pendingPixId) currentTab='delfins';
  applyPendingPix();
+ const amNow=activeMoment();
+ if(amNow&&amNow.key!==lastMomentKey){
+  lastMomentKey=amNow.key;
+  if(currentTab!==amNow.tab){ currentTab=amNow.tab; ceiaOpen=false;
+   localStorage.setItem('delfesta_tab',currentTab); }
+ } else if(!amNow) lastMomentKey='';
  const moment=momentHtml(true);
  const missionCard=S.me.mission?(missionRevealed
  ?(S.me.mission.role==='observador'
@@ -2417,18 +2623,15 @@ function renderParticipant(){
  :'<span class="pill">Grupos ainda não sorteados</span>';
  const balance=(S.me.wallet&&S.me.wallet.balance)||0;
  const pane=(id,inner)=>`<div class="tab-pane ${currentTab===id?'on':''}" data-pane="${id}" role="tabpanel">${inner}</div>`;
- $('participant').innerHTML=
+ $('participant').innerHTML=momentBannerHtml()+
  pane('agora',`
  ${paneHead('Olá, '+esc(S.me.name.split(' ')[0])+'!',teamPill.replace(/<[^>]+>/g,'').trim())}
  ${instructionHtml()}
  ${ecoOn()?`<div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span><button class="secondary" onclick="goTab('delfins')">Enviar ou gastar</button></div></div>`:''}
  ${moment||''}
- ${S.auction&&S.auction.status==='open'
-   ?`<div class="card"><h2>🔨 Leilão ao vivo: ${esc(S.auction.item)}</h2><p class="muted">${S.auction.currentBid?'Maior lance: <b>'+S.auction.currentBid+' delfins</b> de <b>'+esc(S.auction.leaderName||'')+'</b>.':'Lances a partir de <b>'+S.auction.minPrice+' delfins</b>.'} Corre pra aba Leilão!</p>
+ ${S.auction&&S.auction.status==='open'&&!(S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting')
+   ?`<div class="card"><h2>🔨 Leilão ao vivo: ${esc(S.auction.item)}</h2><p class="muted">${S.auction.currentBid?'Maior lance: <b>'+S.auction.currentBid+' delfins</b> de <b>'+esc(S.auction.leaderName||'')+'</b>.':'Lances a partir de <b>'+S.auction.minPrice+' delfins</b>.'}</p>
      <button class="big" style="justify-content:center" onclick="goTab('leilao')"><span>Dar meu lance</span></button></div>`:''}
- ${S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'
-   ?`<div class="card"><h2>Karaokê: hora de votar</h2><p class="muted">A performance acabou e a votação está aberta. Nota de 0 a 5, com contagem regressiva. Votar ganha +5 centavos de delfin.</p>
-     <button class="big" style="justify-content:center" onclick="goTab('karaoke')"><span>Ir votar no karaokê</span></button></div>`:''}
  ${missionCard||'<div class="card"><p class="muted">Nenhuma missão secreta por enquanto. Fica de olho no celular…</p></div>'}
  ${missionRevealHtml()}
  <div class="card"><h2>Placar dos grupos</h2>${teamsScoreHtml()}</div>`)
@@ -2463,9 +2666,15 @@ function renderParticipant(){
   ${localStorage.getItem('delfesta_personal')?`<div class="list-row"><span class="who"><b>Código pessoal: ${esc(localStorage.getItem('delfesta_personal'))}</b>
   <small>Para voltar se trocar de celular. Não compartilhe.</small></span></div>`:''}
  </div>
- <div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>Ceia: quem leva o quê</b><small>A lista de pratos, numa página só dela.</small></span>
- <button class="secondary" onclick="openCeia()">Abrir</button></div></div>
+ <details class="mais"><summary>Mais: ceia e outras coisas</summary>
+ <div class="list-row"><span class="who"><b>Ceia: quem leva o quê</b><small>A lista de pratos, numa página só dela.</small></span>
+ <button class="secondary" onclick="openCeia()">Abrir</button></div>
+ </details>
+ ${installInviteHtml()}
  ${pushCardHtml()}
+ <div class="card"><h2>Não é você?</h2>
+ <p class="muted">Se você tocou no nome de outra pessoa, conserta aqui mesmo, sem precisar do anfitrião.</p>
+ <button class="danger switch-person" onclick="switchPerson()">Não sou eu / trocar de pessoa</button></div>
  <div class="card"><h2>Como funciona</h2>
   <div class="list-row"><span class="who"><b>Agora</b><small>O que fazer neste momento: votação, quiz e missão secreta.</small></span></div>
   <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou e bugiganga.</small></span></div>
@@ -2693,7 +2902,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-leilao-ao-vivo';
+const APP_VERSION='2026-12-23-ux-auditoria';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(pendingQueueStart){ cancelQueueStart(); return true; }
@@ -2784,7 +2993,7 @@ function setTelaoView(v){
   :v==='karaoke'?$('ytPauseBtn')&&ytKey?$('ytPauseBtn'):document.querySelector('.queue-pick')||$('telaoCatalogBtn')||$('telaoKaraokeBtn')
   :v==='leilao'?$('auctionSoldBtn')||$('telaoBackBtn')
   :v==='dashboard'?$('dashCard1')||$('telaoBackBtn')
-  :$('telaoDashBtn');
+  :$('telaoMainBtn');
  if(b) b.focus({preventScroll:true});
 }
 function telaoBack(){
@@ -2862,7 +3071,7 @@ function telaoDashboardHtml(){
  ${ecoOn()?statTiles([[d.circulation??0,'em circulação'],[d.earned??0,'ganhos nos jogos'],
  [d.spent??0,'gastos (loja, leilão, fila)'],[d.transfers??0,'Pix da festa · '+(d.transferVolume??0)+' delfins']])
  :'<p class="dash-note">Economia desligada pelo anfitrião agora.</p>'}
- ${rankingHtml()||'<p class="dash-note">Ranking dos mais ricos: o anfitrião liga quando quiser mostrar.</p>'}</div>
+ <p class="dash-note">Saldo é de cada um: sem ranking público, nem aqui.</p></div>
  <div class="card dash-card" id="dashCard4" tabindex="0"><h2>Karaokê</h2>
  ${statTiles([[kar.queued??0,'na fila'],[kar.sung??0,'já cantadas'],
  [kar.sung?fmtAvg(kar.avg)+'★':'—','nota média'],[kar.votes??0,'votos nas performances']])}
@@ -2976,15 +3185,15 @@ function renderTelao(){
  lastAutoPageKey=autoKey;
  const effectiveView=telaoView;
  document.body.dataset.telaoView=effectiveView;
- const navBtn=(id,viewName,label,extra='')=>`<button type="button" id="${id}" class="${effectiveView===viewName||(viewName==='karaoke'&&effectiveView==='catalog')?'on':'secondary'}" ${extra} onclick="setTelaoView('${viewName}')">${label}</button>`;
+ const navBtn=(id,viewName,label,extra='')=>`<button type="button" id="${id}" class="${effectiveView===viewName||(viewName==='karaoke'&&effectiveView==='catalog')?'on':'secondary'} ${viewName==='dashboard'?'discreet':''}" ${extra} onclick="setTelaoView('${viewName}')">${label}</button>`;
  const topBar=`<div class="telao-top">
  <div><span class="tv-state">${tvState}</span><h1>${esc(S.party?S.party.name:'Delfesta')}</h1></div>
  <div class="telao-actions">
  ${effectiveView!=='main'?'<button type="button" id="telaoBackBtn" class="secondary" onclick="telaoBack()">← Voltar ao telão</button>':''}
  ${navBtn('telaoMainBtn','main','Principal')}
- ${navBtn('telaoDashBtn','dashboard','Dashboard','autofocus')}
  ${navBtn('telaoKaraokeBtn','karaoke','🎤 Karaokê')}
  ${navBtn('telaoAuctionBtn','leilao','🔨 Leilão'+(S.auction&&S.auction.status==='open'?' · ao vivo':''))}
+ ${navBtn('telaoDashBtn','dashboard','Números')}
  ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="update-pulse" onclick="updateTelaoApp()">⬆ Atualizar app</button>':''}
  ${pendingWebUpdate?'<span class="tv-state" role="status">Atualização pronta — entra assim que a música/votação acabar</span>':''}
  <button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
@@ -3017,7 +3226,7 @@ function renderTelao(){
  <div class="card join-qr tv-only"><h2>Entre pelo celular</h2>
  <img src="${qrUrl()}" alt="QR code para abrir o Delfesta no celular">
  <div class="join-url">${esc(location.host)}</div>
- <p class="muted">Aponte a câmera, abra o link, peça o código da festa ao anfitrião e toque no seu nome.</p></div>
+ <p class="muted">Aponte a câmera e toque no seu nome. Só isso: entrou!</p></div>
  <div class="card"><h2>Quem já chegou</h2>
  <p class="moment-big"><b>${presentTotal}</b> na festa</p>
  ${(S.houses||[]).map(h=>`<div class="house-bar"><span class="hn">Casa ${h.house}</span>
@@ -3061,7 +3270,7 @@ function renderTelao(){
   :effectiveView==='catalog'?null
   :effectiveView==='karaoke'?'telaoCatalogBtn'
   :effectiveView==='leilao'?(S.auction&&S.auction.status==='open'&&S.auction.currentBid?'auctionSoldBtn':'telaoMainBtn')
-  :effectiveView==='dashboard'?'dashCard1':'telaoDashBtn';
+  :effectiveView==='dashboard'?'dashCard1':'telaoMainBtn';
  let fb=null;
  if(stateChanged) fb=$(primaryId)||document.querySelector('.karaoke-song:not(:disabled)');
  else if(focusId) fb=$(focusId);
@@ -3113,7 +3322,8 @@ function detectDevice(){
  return {device:'tv',manual:false};
 }
 function qrUrl(){
- const link=location.origin+'/';
+ const code=S&&S.party&&(S.party.joinCode||S.party.code);
+ const link=location.origin+'/'+(code?'?code='+encodeURIComponent(code):'');
  return 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data='+encodeURIComponent(link);
 }
 function applyDevice(){
@@ -3297,11 +3507,21 @@ function renderInstall(){
  TV/computador. Pular é sempre possível: ninguém fica preso na tela. */
 const isInApk=()=>/;\s*wv\)|DelfestaApp/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('app')==='android';
 function shouldShowInstallGate(){
- return !IS_HOST_ROUTE&&!IS_TELAO_ROUTE
- &&document.body.dataset.device==='phone'&&!isStandalone()&&!isInApk()
- &&!partToken&&!localStorage.getItem('delfesta_install_skipped')
- &&new URLSearchParams(location.search).get('entrar')!=='1'
- &&!new URLSearchParams(location.search).get('pix');
+ /* Auditoria UX: instalação é convite DEPOIS de entrar, nunca portão
+ antes. A primeira experiência é "entrei" (QR → nome → festa). */
+ return false;
+}
+function installInviteHtml(){
+ if(isStandalone()||isInApk()||localStorage.getItem('delfesta_install_dismissed')) return '';
+ if(document.body.dataset.device!=='phone') return '';
+ const android=isAndroid();
+ return `<div class="card"><h2>Quer o Delfesta como aplicativo?</h2>
+ <p class="muted">${android
+  ?'Baixa uma vez e abre pelo ícone, com notificações da festa. Você já está dentro — instalar é opcional.'
+  :'Adiciona à tela inicial (Compartilhar → Adicionar à Tela de Início) para abrir pelo ícone e receber os avisos. Você já está dentro — é opcional.'}</p>
+ ${android?'<a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none"><span>⬇ Baixar o aplicativo</span></a>':''}
+ ${deferredInstall?'<button class="big" style="justify-content:center" onclick="installApp()"><span>Instalar sem baixar arquivo</span></button>':''}
+ <button class="secondary" style="width:100%" onclick="localStorage.setItem('delfesta_install_dismissed','1');preserveRender(renderParticipant)">Agora não</button></div>`;
 }
 let apkClicked=false;
 function apkDownloadClicked(el){
@@ -3393,7 +3613,7 @@ async function enableNotifications(){
 async function sendBroadcast(){
  const title=$('pushTitle').value.trim(), body=$('pushBody').value.trim();
  if(!body){ msg('Escreva o texto do aviso primeiro.','warn'); return; }
- if(!confirm(`Enviar este aviso para todos os aparelhos inscritos?\n\n${title||'Delfesta '}\n${body}`)) return;
+ if(!await askConfirm({title:'Enviar este aviso para todos?',body:(title||'Delfesta')+'\n'+body+'\n\nPush é só para momento começando — sem excesso, senão a família desliga o aviso que importa.',okLabel:'Enviar aviso'})) { msg('Aviso não enviado.','warn'); return; }
  try{
  const r=await post('/api/host/push-broadcast',{title,body},hostToken);
  msg(` Aviso enviado para ${r.sent} aparelho(s)${r.removed?` · ${r.removed} inscrição(ões) morta(s) removida(s)`:''}.`);
@@ -3407,7 +3627,8 @@ renderInstall();
 renderPushBox();
 
 (function init(){
- const code=new URLSearchParams(location.search).get('code');
+ const code=new URLSearchParams(location.search).get('code')
+  ||localStorage.getItem('delfesta_party_code')||'';
  if(code) $('joinCode').value=code;
  if(IS_HOST_ROUTE||IS_TELAO_ROUTE){
  $('deviceBadge').classList.remove('hidden');
@@ -3416,8 +3637,7 @@ renderPushBox();
  if(IS_HOST_ROUTE) show(hostToken?'host':'hostAuth');
  else if(IS_TELAO_ROUTE) show('telao');
  else if(partToken) show('participant');
- else if(shouldShowInstallGate()){ renderInstall(); show('installGate'); }
- else show('join');
+ else { show('join'); if(code) loadRoster(); }
 })();
 </script>
 </body>
