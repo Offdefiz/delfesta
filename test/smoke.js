@@ -648,12 +648,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-adicionar-musica6'") &&
+      home.includes("const APP_VERSION='2026-12-23-fila-livre30'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-adicionar-musica6' &&
+      ver.version === '2026-12-23-fila-livre30' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -676,7 +676,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('function toggleKaraokeAdd') && home.includes('Voltar para a fila') &&
       home.includes('function searchKaraokeOptions') && home.includes('/api/participant/karaoke-search') &&
       home.includes('Buscar opções de karaokê') && home.includes('nada de clipe ou música original') &&
-      home.includes('Seu pedido já está na fila') && home.includes('openOfficialYouTube') &&
+      home.includes('pode já enfileirar a próxima') && home.includes('Furar fila') && home.includes('30 delfins') && home.includes('openOfficialYouTube') &&
       home.includes('Abrir no YouTube da TV'));
     check('karaokê tela cheia x pequeno: palco cobre a TV, botão Diminuir/Tela cheia, voltar diminui antes de parar',
       home.includes('.yt-stage.full{position:fixed;inset:0') &&
@@ -968,14 +968,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.status === 200 && Array.isArray(r.data.options) && Array.isArray(r.data.suggestions) &&
       r.data.suggestions.every((o) => o.source === 'catalogo' && o.embeddable));
 
-    // karaokê: pedir do catálogo já entra com vídeo; por link também; 1 por pessoa
+    // karaokê: pedir do catálogo já entra com vídeo; por link também;
+    // sem limite por pessoa: pode enfileirar várias, na ordem de adição
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeRequest', catalogIndex: 0 }, rafa);
     check('karaokê: pedido do catálogo entra na fila com karaokê pronto',
       r.status === 200 && r.data.position === 1 && r.data.hasVideo === true);
     r = await req('POST', '/api/participant/action',
-      { action: 'karaokeRequest', title: 'Outra', artist: 'Alguém' }, rafa);
-    check('karaokê: 1 pedido ativo por pessoa', r.status === 400);
+      { action: 'karaokeRequest', catalogIndex: 6 }, rafa);
+    check('karaokê: mesma pessoa enfileira outra música, no fim da fila',
+      r.status === 200 && r.data.position === 2);
+    const rafaExtraId = r.data.queueId;
+    await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: rafaExtraId }, host);
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeRequest', url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Música do link da Duda' }, duda);
     check('karaokê: link youtu.be extrai videoId', r.status === 200 && r.data.position === 2 && r.data.hasVideo === true);
@@ -986,13 +990,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { action: 'karaokeRequest', url: 'https://exemplo.com/video' }, duda);
     check('karaokê: link inválido recusado', r.status === 400);
 
-    // furar fila: 40 delfins, 1 vez por pessoa
-    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue' }, gabi);
+    // furar fila: 30 delfins por música, sem limite de uma vez por pessoa
+    const gabiQueueId = (await req('GET', '/api/state')).data.karaoke.queue
+      .find((q) => q.personName === 'Gabi').id;
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeSkipQueue', queueId: gabiQueueId }, gabi);
     const queueAfterSkip = (await req('GET', '/api/state')).data.karaoke.queue;
-    check('karaokê: furar fila custa 40 e vai pra frente',
-      r.status === 200 && r.data.balance === 60 && queueAfterSkip[0].personName === 'Gabi');
-    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue' }, gabi);
-    check('karaokê: furar fila só 1 vez', r.status === 400 && (await balOf(gabi)) === 60);
+    check('karaokê: furar fila custa 30 e vai pra nº 1',
+      r.status === 200 && r.data.balance === 70 && r.data.position === 1 &&
+      queueAfterSkip[0].personName === 'Gabi');
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeSkipQueue', queueId: gabiQueueId }, gabi);
+    check('karaokê: já é a próxima, furar não cobra de novo',
+      r.status === 400 && (await balOf(gabi)) === 70);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', catalogIndex: 1 }, gabi);
+    const gabiExtraId = r.data.queueId;
+    check('karaokê: quem já tem pedido adiciona outra no fim',
+      r.status === 200 && r.data.position === 4);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeSkipQueue', queueId: gabiExtraId }, gabi);
+    check('karaokê: furar outra música da mesma pessoa custa mais 30',
+      r.status === 200 && r.data.balance === 40 && r.data.position === 1 &&
+      (await req('GET', '/api/state')).data.karaoke.queue[0].title === 'Pense em Mim');
+    await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: gabiExtraId }, host);
 
     // tocar, votar 0-5 com timer (cantor não vota, +5 centavos ao votante),
     // maioria dos presentes fecha sozinha e cantor ganha média×5 centavos
@@ -1001,6 +1022,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.status === 200 && r.data.current.personName === 'Gabi' && r.data.current.videoId === 'abc123XYZ-_');
     r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
     check('karaokê: próxima com música tocando é recusada', r.status === 400);
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', catalogIndex: 1 }, gabi);
+    check('karaokê: cantando agora, já enfileira a próxima no fim',
+      r.status === 200 && r.data.position === 3);
     const playingId = (await req('GET', '/api/state')).data.karaoke.current.id;
     r = await req('POST', '/api/telao/karaoke-ended', { currentId: playingId });
     const votingState = (await req('GET', '/api/state')).data.karaoke.current;
@@ -1018,7 +1043,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 4 }, rafa);
     check('karaokê: maioria dos presentes votou, fecha sozinha e cantor ganha média×5 centavos (3,5★ = 18)',
       r.data.closedVoting && r.data.closedVoting.avg === 3.5 && r.data.closedVoting.votes === 2 &&
-      r.data.closedVoting.singerEarnedCents === 18 && (await balOf(gabi)) === 60 &&
+      r.data.closedVoting.singerEarnedCents === 18 && (await balOf(gabi)) === 40 &&
       (await stateOf(gabi)).me.wallet.cents === 18, JSON.stringify(r.data));
     const karaokeAfter = (await req('GET', '/api/state')).data.karaoke;
     check('karaokê: histórico guarda a performance e current limpa',
@@ -1037,14 +1062,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.data.result.avg === 0 && r.data.result.singerEarnedCents === 0);
     const dudaQueueId = (await req('GET', '/api/state')).data.karaoke.queue[0].id;
     r = await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: dudaQueueId }, host);
-    check('karaokê: anfitrião remove pedido da fila',
-      r.status === 200 && (await req('GET', '/api/state')).data.karaoke.queue.length === 0);
+    check('karaokê: anfitrião remove pedido da fila (sobra a que a Gabi enfileirou cantando)',
+      r.status === 200 && (await req('GET', '/api/state')).data.karaoke.queue.length === 1);
 
     // ranking top 3 só quando o anfitrião liga
     await req('POST', '/api/host/action', { action: 'economyRanking', show: true }, host);
     const ranking = (await req('GET', '/api/state')).data.economy.ranking;
     check('delfins: ranking top 3 no telão quando ligado',
-      ranking.length === 3 && ranking[0].balance === 100 && ranking[2].balance === 60,
+      ranking.length === 3 && ranking[0].balance === 100 && ranking[2].balance === 40,
       JSON.stringify(ranking));
     await req('POST', '/api/host/action', { action: 'economyRanking', show: false }, host);
     check('delfins: ranking some ao desligar',

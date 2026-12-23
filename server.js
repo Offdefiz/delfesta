@@ -628,7 +628,7 @@ async function searchKaraokeVideo(query) {
 }
 
 const START_BALANCE = 100;
-const SKIP_QUEUE_PRICE = 40;
+const SKIP_QUEUE_PRICE = 30;
 function ensureEconomyShapes() {
   if (!state.economy || typeof state.economy !== 'object') state.economy = { enabled: true, showRanking: false };
   state.economy.enabled = state.economy.enabled !== false;
@@ -1033,7 +1033,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-adicionar-musica6';
+const APP_VERSION = '2026-12-23-fila-livre30';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -2248,9 +2248,9 @@ app.post('/api/participant/action', async (req, res) => {
     // ---------- karaokê (participante) ----------
     case 'karaokeRequest': {
       ensureEconomyShapes();
-      const active = state.karaoke.queue.some((q) => q.personId === me.id)
-        || state.karaoke.current?.personId === me.id;
-      if (active) return fail('Você já tem um pedido na fila do karaokê. Espera sua vez cantar!');
+      // Sem limite por pessoa: mesmo cantando agora ou já tendo pedido na
+      // fila, pode adicionar mais músicas — entram no fim, na ordem de
+      // adição (push). Quem organiza a vez é a fila, não um bloqueio.
       let videoId = null, embeddable = null, swapped = false, channel = '';
       const catalogItem = Number.isInteger(p.catalogIndex) ? KARAOKE_CATALOG[p.catalogIndex] : null;
       if (catalogItem) {
@@ -2323,19 +2323,23 @@ app.post('/api/participant/action', async (req, res) => {
     case 'karaokeSkipQueue': {
       if (!economyOn()) return fail('A economia Delfins está desligada agora.');
       ensureEconomyShapes();
-      const idx = state.karaoke.queue.findIndex((q) => q.personId === me.id);
-      if (idx < 0) return fail('Você não tem pedido na fila para furar. Peça uma música primeiro!');
-      if (state.karaoke.skipUsed[me.id]) return fail('Você já usou seu fura-fila nesta festa.');
-      if (idx === 0) return fail('Você já é o próximo da fila — sem precisar pagar!');
+      // Fura por música (queueId), 30 delfins cada vez — sem limite de
+      // uma vez por pessoa, porque agora dá pra enfileirar várias. O
+      // anti-abuso é o custo: cada furo debita 30 e o saldo é conferido.
+      const idx = p.queueId
+        ? state.karaoke.queue.findIndex((q) => q.id === p.queueId && q.personId === me.id)
+        : state.karaoke.queue.findIndex((q, i) => q.personId === me.id && i > 0);
+      if (idx < 0) return fail('Esse pedido não está na fila para furar. Peça uma música primeiro!');
+      if (idx === 0) return fail('Essa música já é a próxima da fila — sem precisar pagar!');
       if (!debit(me.id, SKIP_QUEUE_PRICE, 'Furar fila do karaokê')) {
         return fail(`Furar a fila custa ${SKIP_QUEUE_PRICE} delfins e você tem ${effectiveBalance(me.id)}.`);
       }
-      state.karaoke.skipUsed[me.id] = true;
       const [item] = state.karaoke.queue.splice(idx, 1);
       item.skipPaid = true;
       state.karaoke.queue.unshift(item); // frente da fila, atrás da current
-      feed(`🎤 ${me.name} furou a fila do karaokê!`);
-      return done({ balance: effectiveBalance(me.id), position: 1 });
+      feed(`🎤 ${me.name} furou a fila do karaokê com "${item.title}"!`);
+      return done({ balance: effectiveBalance(me.id), position: 1, queueId: item.id, title: item.title,
+        message: `"${item.title}" furou a fila por ${SKIP_QUEUE_PRICE} delfins e agora é a nº 1. Saldo: ${effectiveBalance(me.id)} delfins.` });
     }
     case 'karaokeVote': {
       ensureEconomyShapes();

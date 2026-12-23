@@ -538,6 +538,8 @@
  body[data-device="tv"] .queue-row{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18);color:#f2f4fa;font-size:22px;padding:14px 18px}
  .queue-row .pos-n{flex:none;width:38px;height:38px;border-radius:50%;background:var(--pine);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
  .queue-row .who{flex:1;min-width:0}
+ .queue-skip{flex:none;min-height:44px;padding:8px 12px;border-radius:999px;font-weight:850}
+ .queue-skip small{display:block;font-weight:700;opacity:.85}
  .queue-row .who b{display:block}
  .shop-grid{display:grid;gap:10px}
  .shop-item{display:flex;gap:12px;align-items:center;padding:14px;border-radius:20px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6)}
@@ -1516,15 +1518,16 @@ function karaokeHtml(){
  }
  const last=(k.history||[])[0];
  const lastHtml=last&&last.result?`<p class="muted">Última performance: <b>${esc(last.personName)}</b> — média <b>${fmtAvg(last.result.avg)}★</b> (${last.result.votes} voto(s))${last.result.singerEarnedCents?', ganhou '+last.result.singerEarnedCents+' centavos de delfin':''}.</p>`:'';
+ const myBalance=(me.wallet&&me.wallet.balance)||0;
  const queueHtml=k.queue.length?k.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
  <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
- <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span></div>`).join('')
+ <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span>
+ ${q.personId===me.id&&i>0&&ecoOn()?`<button type="button" class="queue-skip" ${myBalance<30?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>30 delfins${myBalance<30?' · saldo '+myBalance:''}</small></button>`:''}</div>`).join('')
  :'<p class="muted">Fila vazia. Peça a primeira música!</p>';
- const mySong=myIdx>=0?k.queue[myIdx]:null;
- const addLabel=myIdx>=0?'Seu pedido já está na fila'
- :iAmSinger?'Você está cantando agora':'Adicionar música';
- const addSub=myIdx>=0?`“${mySong.title}” · posição ${myIdx+1} de ${k.queue.length}`
- :iAmSinger?'Depois da sua vez, você pode pedir outra'
+ const mySongs=k.queue.map((q,i)=>({...q,pos:i+1})).filter(q=>q.personId===me.id);
+ const addLabel='Adicionar música';
+ const addSub=iAmSinger?'Você está cantando agora — pode já enfileirar a próxima'
+ :mySongs.length?`Você tem ${mySongs.length} pedido(s) na fila: ${mySongs.map(q=>'nº '+q.pos).join(', ')} · pode adicionar mais`
  :'Busca pelo nome, catálogo ou link de karaokê';
  const addButton=`<button type="button" class="karaoke-add" id="karaokeAddBtn"
  aria-expanded="${karaokeAddOpen?'true':'false'}" aria-controls="karaokeAddPanel" onclick="toggleKaraokeAdd()">
@@ -1532,22 +1535,9 @@ function karaokeHtml(){
  <span class="add-copy"><b>${esc(addLabel)}</b><small>${esc(addSub)}</small></span></button>`;
  let panelHtml='';
  if(karaokeAddOpen){
- if(myIdx>=0){
+ const myList=mySongs.length?`<p class="okmsg">Seus pedidos: ${mySongs.map(q=>'<b>'+esc(q.title)+'</b> · nº '+q.pos).join(' · ')}.<br>Pode adicionar mais — entra no fim da fila, na ordem.</p>`:'';
  panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
- <h3>Você já tem uma música na fila</h3>
- <p class="okmsg"><b>${esc(mySong.title)}${mySong.artist?' — '+esc(mySong.artist):''}</b><br>
- Posição <b>${myIdx+1}</b> de ${k.queue.length}. Um pedido por pessoa, para todo mundo ter vez.</p>
- ${myIdx===0?'<p class="muted">Você é o próximo! Prepare a voz.</p>'
- :ecoOn()?'<button class="big" style="justify-content:center" onclick="skipKaraokeQueue()"><span>Furar a fila por 40 delfins</span></button>':''}
- <button type="button" class="secondary karaoke-add-close" onclick="closeKaraokeAdd()">Voltar para a fila</button></div>`;
- }else if(iAmSinger){
- panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
- <h3>É a sua vez no microfone</h3>
- <p class="muted">Você está cantando agora. Quando terminar a votação, o botão libera para adicionar outra música.</p>
- <button type="button" class="secondary karaoke-add-close" onclick="closeKaraokeAdd()">Voltar para a fila</button></div>`;
- }else{
- panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
- <h3>Adicionar música</h3>
+ <h3>Adicionar música</h3>${myList}
  <p class="muted">Digite do seu jeito, mesmo com erro de ortografia. A busca entende e mostra só opções de <b>karaokê com letra</b> — nada de clipe ou música original.</p>
  <label for="karaokeQuery">Nome da música</label>
  <input id="karaokeQuery" placeholder="Ex.: evidensias, xeia de manias…" autocomplete="off"
@@ -1568,13 +1558,14 @@ function karaokeHtml(){
  <button type="button" class="big" style="justify-content:center" onclick="requestKaraokeLink()"><span>Adicionar pelo link</span></button>
  <button type="button" class="secondary karaoke-add-close" onclick="closeKaraokeAdd()">Voltar para a fila</button></div>`;
  }
- }
  return `<div class="card"><h2>Karaokê</h2>${now}${lastHtml}${addButton}${panelHtml}
  <h3>Fila</h3>${queueHtml}</div>`;
 }
-async function skipKaraokeQueue(){
- if(!confirm('Furar a fila do karaokê por 40 delfins? Vale uma vez por pessoa.')) return;
- await partAction('karaokeSkipQueue',{});
+async function skipKaraokeQueue(queueId,pos){
+ const bal=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
+ if(bal<30){ msg('Furar a fila custa 30 delfins e você tem '+bal+'.','warn'); return; }
+ if(!confirm('Furar a fila por 30 delfins? Essa música sai da posição '+pos+' e vai pra nº 1. Seu saldo: '+bal+' delfins.')) return;
+ await partAction('karaokeSkipQueue',{queueId});
 }
 /* ---------- anfitrião: Delfins e karaokê ---------- */
 function hostDelfinsHtml(){
@@ -2195,7 +2186,7 @@ function directSongHtml(){
  <button type="button" id="directStopBtn" onclick="stopDirectSong()">⏹ Parar e voltar à lista</button>`)}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-adicionar-musica6';
+const APP_VERSION='2026-12-23-fila-livre30';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); return true; }
