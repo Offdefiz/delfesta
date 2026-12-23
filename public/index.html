@@ -1174,8 +1174,9 @@ async function api(path,opts={},token){
 const post=(path,body,token)=>api(path,{method:'POST',body:JSON.stringify(body)},token);
 
 let lastStateJson='', pollDelay=1000, pollTimer=null, refreshing=false;
+let refreshQueued=false;
 async function refresh(force){
- if(refreshing) return; refreshing=true;
+ if(refreshing){ if(force) refreshQueued=true; return; } refreshing=true;
  try{
  const token = view==='host'?hostToken : view==='participant'?partToken : '';
  const fresh=await api('/api/state',{},token||undefined);
@@ -1185,6 +1186,7 @@ async function refresh(force){
  const changed=force||json!==lastStateJson;
  const prevHouses=S&&S.houses?Object.fromEntries(S.houses.map(h=>[h.house,h.points])):{};
  S=fresh; lastStateJson=json;
+ if(view==='host'&&S.party&&!S.roster){ hostToken=''; localStorage.removeItem('delfesta_host'); show('hostAuth'); msg('Sessão de anfitrião expirada. Digite seu código de novo.','warn'); }
  if(view==='telao'&&typeof handleVersionInfo==='function') handleVersionInfo(fresh);
  $('partyName').textContent=S.party?S.party.name:'';
  if(changed){
@@ -1205,6 +1207,7 @@ async function refresh(force){
  }finally{
  refreshing=false;
  clearTimeout(pollTimer); pollTimer=setTimeout(()=>refresh(),pollDelay);
+ if(refreshQueued){ refreshQueued=false; refresh(true); }
  }
 }
 function flashChangedHouses(prev){
@@ -1406,6 +1409,7 @@ const HOST_FEEDBACK={
  removePerson:'Pessoa removida da festa.', setGuestHouse:'Casa salva.',
  includeGuestInGames:'Brincadeiras atualizadas.', hostUndo:'↩ Desfeito!',
  bugigangaNextTurn:'Próxima vez da bugiganga.', discardPendingPoints:'Ponto pendente descartado.',
+ resetParty:'Nova festa criada: estado zerado, códigos e lista oficial preservados.',
  releaseGuest:'Nome liberado: a pessoa certa já pode entrar de novo.',
  addGuest:' Convidado adicionado à lista oficial.', removeGuest:'Convidado removido da lista.',
  setGuestName:' Nome corrigido.', setGuestType:'Marcação adulto/criança salva.',
@@ -1433,10 +1437,10 @@ async function guardedAction(fn){
 }
 async function hostAction(action,payload={}){
  return guardedAction(async()=>{
- try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); clearInputsOnce=true;
+ try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); /* campos preservados: ação não apaga o que estava digitado */
  if(r.warning) msg(r.warning,'warn'); else if(HOST_FEEDBACK[action]!=='') msg(HOST_FEEDBACK[action]||'Salvo! ');
  await refresh(true); return r;
- }catch(e){ msg('Não deu: '+e.message,'err'); }
+ }catch(e){ msg('Não deu: '+e.message,'err'); await refresh(true); }
  });
 }
 const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.',
@@ -1445,7 +1449,7 @@ const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRou
  confirmDish:'', completeTour:'', karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
 async function partAction(action,payload={}){
  return guardedAction(async()=>{
- try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); clearInputsOnce=true;
+ try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); /* campos preservados: ação não apaga o que estava digitado */
  if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message);
  else if(PART_FEEDBACK[action]!=='') msg(PART_FEEDBACK[action]||'Registrado! ');
  await refresh(true); return r;
@@ -2107,6 +2111,7 @@ async function skipKaraokeQueue(queueId,pos){
 /* ---------- anfitrião: Delfins e karaokê ---------- */
 function hostDelfinsHtml(){
  const eco=S.economy||{enabled:true,showRanking:false};
+ const undoBtn=S.hostUndo?`<p><button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button></p>`:'';
  const wallets=S.wallets||[];
  const walletOptions=wallets.map(w=>`<option value="${w.personId}">${esc(w.name)} — ${w.balance} delfins</option>`).join('');
  const a=S.auction, k=karaokeState(), cur=k.current, next=k.queue[0];
@@ -2136,7 +2141,7 @@ function hostDelfinsHtml(){
  <button class="danger" onclick="hostAction('karaokeRemove',{queueId:'${q.id}'})">Remover</button></div>`).join('')
  :'<p class="muted">Fila vazia.</p>'}
  ${k.queue.length?'<button class="secondary" onclick="confirmHostAction(\'Limpar toda a fila do karaokê?\',\'karaokeClearQueue\')">Limpar fila</button>':''}`;
- return `<div>
+ return undoBtn+`<div>
  <h3 class="host-sub">Economia Delfins</h3>
  <p>Moeda da festa: <b>${eco.enabled?'ligada':'desligada'}</b> · sem ranking de saldo público: cada um vê só o seu.</p>
  <button onclick="hostAction('economyToggle',{enabled:${eco.enabled?'false':'true'}})">${eco.enabled?'Desligar economia':'Ligar economia'}</button>
@@ -2238,7 +2243,9 @@ function editAuctionItem(itemId){
   const f=$('auctionForm'); if(f) f.scrollIntoView({behavior:'smooth',block:'start'});
  },60);
 }
-function cancelAuctionEdit(){ auctionEditId=null; auctionPhotoData=''; preserveRender(renderHost); }
+function cancelAuctionEdit(){ auctionEditId=null; auctionPhotoData='';
+ ['auctionName','auctionJoke','auctionMin'].forEach(id=>{ if($(id)) $(id).value=''; });
+ preserveRender(renderHost); msg('Edição cancelada — formulário limpo.'); }
 async function saveAuctionItem(){
  const name=(($('auctionName')||{}).value||'').trim();
  const joke=(($('auctionJoke')||{}).value||'').trim();
@@ -2497,9 +2504,11 @@ function toggleHostPanel(panel){
  if(hostPanel) setTimeout(()=>{ const el=$('host-panel'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60);
 }
 function hostScrollTo(id){ const el=$(id); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+function openHostConfig(){ const d=$('host-config'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } }
+function openHostPanel(panel){ if(hostPanel!==panel) toggleHostPanel(panel); else hostScrollTo('host-panel'); }
 function confirmSold(){
  const a=S.auction; if(!a||!a.currentBid) return;
- confirmHostAction('VENDIDO para '+(a.leaderName||'')+' por '+a.currentBid+' delfins? Debita só dele.','auctionSold',{},'🔨 Sim, VENDIDO');
+ confirmHostAction('VENDIDO para '+(a.leaderName||'')+' por '+a.currentBid+' delfins? Debita só dele.','auctionSold',{expectedBid:a.currentBid,expectedLeaderId:a.leaderId},'🔨 Sim, VENDIDO');
 }
 function confirmUndo(){
  if(S.hostUndo) confirmHostAction('Desfazer: '+S.hostUndo.label+'?','hostUndo',{},'↩ Desfazer');
@@ -2554,9 +2563,9 @@ function hostCockpitHtml(){
  if(S.moment&&S.moment.kind==='bugiganga') lines.push('🎁 <b>Amigo da Bugiganga</b> em andamento.');
  if(!lines.length) lines.push('Nada rolando agora. Família no placar, no karaokê e no leilão quando você abrir.');
  if(!btns.length){
-  btns.push(`<button onclick="toggleHostPanel('delfins')">🔨 Abrir leilão / karaokê</button>`);
-  btns.push(`<button class="secondary" onclick="toggleHostPanel('poll')">👉 Abrir votação</button>`);
-  btns.push(`<button class="secondary" onclick="toggleHostPanel('quiz')">🧠 Abrir quiz</button>`);
+  btns.push(`<button onclick="openHostPanel('delfins')">🔨 Abrir leilão / karaokê</button>`);
+  btns.push(`<button class="secondary" onclick="openHostPanel('poll')">👉 Abrir votação</button>`);
+  btns.push(`<button class="secondary" onclick="openHostPanel('quiz')">🧠 Abrir quiz</button>`);
  }
  const undo=S.hostUndo?`<button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
  return `<div class="card cockpit" id="host-cockpit"><h2>🎛 Agora na festa</h2>
@@ -2659,7 +2668,7 @@ function renderHost(){
   <button type="button" onclick="hostScrollTo('host-conduzir')">Conduzir</button>
   <button type="button" onclick="toggleHostPanel('delfins')">Delfins e karaokê</button>
   <button type="button" onclick="hostScrollTo('host-pessoas')">Pessoas</button>
-  <button type="button" onclick="hostScrollTo('host-config')">Configurações</button>
+  <button type="button" onclick="openHostConfig()">Configurações</button>
   <button type="button" onclick="hostScrollTo('host-feed')">Acontecendo</button>
  </nav>
  <div class="card host-section" id="host-inicio"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
@@ -2737,7 +2746,7 @@ function renderHost(){
   <button onclick="sendBroadcast()">📣 Enviar aviso para todos</button>
   ${pushCardInner()}
   <h3>⭐ Histórico de pontos</h3>
-  ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span>🏠 Casa ${e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
+  ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span>${e.team?(e.team==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde'):'🏠 Casa '+e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
   <h3>Festa</h3>
   <div class="row" style="flex-wrap:wrap">
   <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
@@ -2796,7 +2805,8 @@ function openQuiz(){
  const correct=parseInt(document.getElementById('quizCorrect').value,10);
  if(!question){ msg('Escreva a pergunta do quiz.','warn'); return; }
  if(options.length<2){ msg('Quiz precisa de pelo menos 2 opções, uma por linha.','warn'); return; }
- if(!isNaN(correct)&&(correct<1||correct>options.length)){ msg('O número da opção certa tem que ser de 1 a '+options.length+'.','warn'); return; }
+ if(isNaN(correct)||correct<1||correct>options.length){ msg('Informe o número da opção certa (de 1 a '+options.length+'), senão ninguém pontua.','warn'); return; }
+ if(!(parseInt(document.getElementById('quizPoints').value,10)>0)){ msg('Informe quantos pontos o quiz vale (1 ou mais).','warn'); return; }
  hostAction('createRound',{
  question, options,
  correctIndex:isNaN(correct)?null:correct-1,
@@ -2805,7 +2815,7 @@ function openQuiz(){
 }
 
 async function changePartyCode(){
- const code=document.getElementById('newPartyCode').value.trim();
+ const code=document.getElementById('newPartyCode').value.trim().toLowerCase();
  if(!/^[a-zA-Z0-9]{4,12}$/.test(code)){ msg('Código da festa deve ter de 4 a 12 letras ou números.','err'); return; }
  if(await askConfirm({title:'Trocar o código da festa para '+code+'?',body:'Quem ainda não entrou só entra com o código novo. O QR do telão passa a levar o código novo.',okLabel:'Trocar código'}))
  hostAction('setPartyCode',{code});
@@ -3227,7 +3237,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-entrada-unica-ceia-tour';
+const APP_VERSION='2026-12-23-entrada-unica-ceia-tour-2';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -3955,15 +3965,19 @@ async function enableNotifications(){
  :' Notificações ativadas neste aparelho!');
  }catch(e){ msg('Não consegui ativar: '+e.message,'err'); }
 }
+let broadcastBusy=false;
 async function sendBroadcast(){
+ if(broadcastBusy){ msg('Aviso anterior ainda está enviando — aguarde.','warn'); return; }
  const title=$('pushTitle').value.trim(), body=$('pushBody').value.trim();
  if(!body){ msg('Escreva o texto do aviso primeiro.','warn'); return; }
  if(!await askConfirm({title:'Enviar este aviso para todos?',body:(title||'Delfesta')+'\n'+body+'\n\nPush é só para momento começando — sem excesso, senão a família desliga o aviso que importa.',okLabel:'Enviar aviso'})) { msg('Aviso não enviado.','warn'); return; }
+ broadcastBusy=true;
  try{
  const r=await post('/api/host/push-broadcast',{title,body},hostToken);
- msg(` Aviso enviado para ${r.sent} aparelho(s)${r.removed?` · ${r.removed} inscrição(ões) morta(s) removida(s)`:''}.`);
+ msg(` Aviso enviado para ${r.sent} aparelho(s)${r.failed?` · ${r.failed} falha(s)`:''}${r.removed?` · ${r.removed} inscrição(ões) morta(s) removida(s)`:''}.`,r.sent?'':'warn');
+ if(r.sent){ $('pushTitle').value=''; $('pushBody').value=''; }
  refresh();
- }catch(e){ msg(e.message,'err'); }
+ }catch(e){ msg(e.message,'err'); }finally{ broadcastBusy=false; }
 }
 refreshPushState();
 

@@ -140,7 +140,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-entrada-unica-ceia-tour' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-entrada-unica-ceia-tour-2' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -401,6 +401,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const natan = r.data.token;
     r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'none', opId: 'ceia-natan-1' }, natan);
     check('não trazer nada confirma sem travar e credita +10', r.status === 200 && r.data.earned === 10);
+    // auditoria de botões: quiz sem gabarito não abre; "sem casa" é sem casa
+    r = await req('POST', '/api/host/action', { action: 'createRound', question: 'Sem gabarito?', options: ['a', 'b'], points: 5 }, host);
+    check('quiz sem opção certa é recusado', r.status === 400);
+    const natanPerson = (await req('GET', '/api/state', null, host)).data.people.find((x) => x.rosterId === 'c7-natan');
+    r = await req('POST', '/api/host/action', { action: 'setGuestHouse', personId: natanPerson.id, house: '' }, host);
+    check('"sem casa" salva sem casa (não vira Casa 1)', r.status === 200 && r.data.house === null);
+    r = await req('POST', '/api/host/action', { action: 'setGuestHouse', personId: natanPerson.id, house: 7 }, host);
+    check('casa restaurada depois do teste', r.status === 200 && r.data.house === 7);
 
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c5-dom' });
     check('Dom (bebê) não entra pelo app', r.status === 400 && /Bianca e o Max/.test(r.data.error || ''));
@@ -743,7 +751,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-entrada-unica-ceia-tour'") &&
+      home.includes("const APP_VERSION='2026-12-23-entrada-unica-ceia-tour-2'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -752,7 +760,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-entrada-unica-ceia-tour' &&
+      ver.version === '2026-12-23-entrada-unica-ceia-tour-2' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&

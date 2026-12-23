@@ -1259,7 +1259,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-entrada-unica-ceia-tour';
+const APP_VERSION = '2026-12-23-entrada-unica-ceia-tour-2';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1915,7 +1915,7 @@ app.post('/api/host/action', async (req, res) => {
           preRegistered: true, present: false,
           missionId: null, missionDone: false,
           rosterId: guest.id, house: guest.house, note: guest.note || null,
-          role: guest.role || null, rosterClaimed: false, inGames: true,
+          role: guest.role || null, rosterClaimed: false, inGames: p.include !== false,
         };
         state.people.push(person);
       } else {
@@ -1943,8 +1943,9 @@ app.post('/api/host/action', async (req, res) => {
       const guest = p.rosterId ? rosterEntry(String(p.rosterId)) : null;
       const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
       if (!guest && !person) return fail('Pessoa não encontrada.');
-      const house = Math.min(99, Math.max(1, Math.trunc(Number(p.house) || 0)));
-      if (!house) return fail('Informe a casa.');
+      const house = (p.house === '' || p.house == null) ? null
+        : Math.min(99, Math.max(1, Math.trunc(Number(p.house) || 0)));
+      if (p.house !== '' && p.house != null && !house) return fail('Informe a casa.');
       if (guest) ensureRoster().houses[guest.id] = house;
       if (person) person.house = house;
       return done({ house });
@@ -2125,6 +2126,8 @@ app.post('/api/host/action', async (req, res) => {
     case 'createRound': {
       const options = (Array.isArray(p.options) ? p.options : []).map((o) => String(o).slice(0, 60)).filter(Boolean);
       if (!String(p.question || '').trim() || options.length < 2) return fail('Quiz precisa de pergunta e pelo menos 2 opções.');
+      if (p.correctIndex == null || !options[p.correctIndex]) return fail('Informe o número da opção certa do quiz.');
+      if (!(Math.trunc(Number(p.points ?? 10)) > 0)) return fail('Informe quantos pontos o quiz vale (1 ou mais).');
       closeOpenMoment();
       const round = {
         id: id(), type: 'quiz', title: String(p.title || 'Quiz da Família').slice(0, 80),
@@ -2292,9 +2295,10 @@ app.post('/api/host/action', async (req, res) => {
       ensureEconomyShapes();
       for (const person of state.people) {
         const wallet = ensureWallet(person);
-        if (wallet.balance !== START_BALANCE) {
+        if (wallet.balance !== START_BALANCE || wallet.cents) {
           pushEntry(wallet, START_BALANCE - wallet.balance, 'Moedas zeradas pelo anfitrião');
           wallet.balance = START_BALANCE;
+          wallet.cents = 0;
         }
       }
       for (const pid of Object.keys(state.wallets)) {
@@ -2402,6 +2406,11 @@ app.post('/api/host/action', async (req, res) => {
       ensureEconomyShapes();
       const before = state.auction && state.auction.status === 'open'
         ? { auctionId: state.auction.id, itemId: state.auction.itemId } : null;
+      if (p.expectedBid != null && state.auction &&
+          (Number(p.expectedBid) !== state.auction.currentBid ||
+           (p.expectedLeaderId && p.expectedLeaderId !== state.auction.leaderId))) {
+        return fail('Entrou lance novo enquanto você confirmava. Confira o líder atual e toque em VENDIDO de novo.');
+      }
       const r = sellAuction();
       if (r.error) return fail(r.error);
       if (before && r.result && r.result.winnerId) recordUndo(`VENDIDO de "${state.auction.item}"`, {
@@ -2421,26 +2430,27 @@ app.post('/api/host/action', async (req, res) => {
     // ---------- karaokê (anfitrião) ----------
     case 'karaokeNext': {
       ensureEconomyShapes();
-      let closedVoting = null;
-      if (state.karaoke.current?.status === 'voting') closedVoting = closeKaraokeVoting();
-      else if (state.karaoke.current?.status === 'playing') {
+      if (state.karaoke.current?.status === 'playing') {
         return fail('Tem música tocando. Encerre a música (abrir votação) antes de chamar a próxima.');
       }
       const next = state.karaoke.queue[0];
+      // Valida a próxima ANTES de fechar a votação: erro aqui não pode
+      // encerrar a votação que está rolando.
+      let nextVideoId = next ? (next.videoId || catalogVideoFor(next.title, next.artist)) : null;
+      if (next && (p.url || p.videoId)) {
+        nextVideoId = extractVideoId(p.videoId || p.url);
+        if (!nextVideoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
+      }
+      if (next && !nextVideoId) {
+        return fail(`"${next.title}" está sem vídeo. Cole o link do YouTube para tocar.`);
+      }
+      let closedVoting = null;
+      if (state.karaoke.current?.status === 'voting') closedVoting = closeKaraokeVoting();
       if (!next) {
         if (closedVoting) return done({ closedVoting, current: null });
         return fail('Fila do karaokê vazia.');
       }
-      if (!next.videoId) next.videoId = catalogVideoFor(next.title, next.artist);
-      // Fora do catálogo e sem vídeo: o anfitrião cola o link aqui.
-      if (p.url || p.videoId) {
-        const videoId = extractVideoId(p.videoId || p.url);
-        if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
-        next.videoId = videoId;
-      }
-      if (!next.videoId) {
-        return fail(`"${next.title}" está sem vídeo. Cole o link do YouTube para tocar.`);
-      }
+      next.videoId = nextVideoId;
       state.karaoke.queue.shift();
       state.karaoke.current = { ...next, startedAt: Date.now(), status: 'playing', votes: {} };
       feed(`🎤 Agora no karaokê: ${next.personName} — ${next.title}`);
