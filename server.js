@@ -838,6 +838,7 @@ function publicState(role, personId) {
   const me = personId ? personById(personId) : null;
   const out = {
     version: Number(s.stateVersion) || 0,
+    appVersion: APP_VERSION, apkTelao: APK_TELAO,
     party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, present: p.present,
@@ -1033,7 +1034,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-telao-layout';
+const APP_VERSION = '2026-12-23-update-rapido';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };

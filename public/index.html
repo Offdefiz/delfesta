@@ -671,6 +671,8 @@
 
  /* ---------- telão festivo + dashboard (23/12/2026) ---------- */
  .telao-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:2px 0 14px}
+.update-pulse{animation:updatePulse 1.6s ease-in-out infinite;font-weight:800}
+@keyframes updatePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,196,0,.0)}50%{box-shadow:0 0 0 6px rgba(255,196,0,.45)}}
  .telao-top h1{flex:1;min-width:220px;text-align:left;margin:0}
  .telao-actions{display:flex;gap:10px;flex:none}
  .telao-actions button{min-height:72px;padding:18px 34px;font-size:24px;font-weight:800;margin:0;border-radius:18px}
@@ -1000,6 +1002,7 @@ async function refresh(force){
  const changed=force||json!==lastStateJson;
  const prevHouses=S&&S.houses?Object.fromEntries(S.houses.map(h=>[h.house,h.points])):{};
  S=fresh; lastStateJson=json;
+ if(view==='telao'&&typeof handleVersionInfo==='function') handleVersionInfo(fresh);
  $('partyName').textContent=S.party?S.party.name:'';
  if(changed){
  if(view==='host') preserveRender(renderHost);
@@ -2406,7 +2409,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-telao-layout';
+const APP_VERSION='2026-12-23-update-rapido';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(pendingQueueStart){ cancelQueueStart(); return true; }
@@ -2420,30 +2423,47 @@ let telaoReturnFocusId=null; /* botão que abriu a camada atual: voltar devolve 
 let telaoLastStateKey=null;
 let lastDirectSongId=null;
 let apkUpdateUrl=null;
+let pendingWebUpdate=false; /* versão nova detectada, esperando janela segura */
 function telaoApkVersion(){ const m=/DelfestaTelao\/(\d+)\.(\d+)/.exec(navigator.userAgent); return m?[+m[1],+m[2]]:null; }
 function updateTelaoApp(){ if(apkUpdateUrl&&window.DelfestaNative&&DelfestaNative.updateApk) DelfestaNative.updateApk(location.origin+apkUpdateUrl); }
+/* Janela segura pra recarregar: nada de cortar música tocando, votação
+ aberta (karaokê ou momento) nem confirmação na tela do anfitrião. */
+function telaoSafeToReload(){
+ const k=karaokeState().current;
+ if(directSong||pendingQueueStart) return false;
+ if(k&&(k.status==='playing'||k.status==='voting')) return false;
+ if((S.polls||[]).some(x=>x.status==='open')) return false;
+ if((S.rounds||[]).some(x=>x.status==='open')) return false;
+ return true;
+}
+/* Prioridade do Daniel: atualização o mais rápido e automática possível.
+ A versão vem embutida no polling de estado de 1s (appVersion/apkTelao),
+ então o telão percebe versão nova em ~1s sem nenhuma requisição extra.
+ Detectou e está seguro: recarrega na hora. Detectou no meio da música/
+ votação: fica pendente e entra na primeira janela segura (rechecagem a
+ cada polling de 1s). /api/version segue só como reserva rara. */
+function handleVersionInfo(d){
+ if(view!=='telao'||!d) return;
+ const cur=telaoApkVersion();
+ if(cur&&d.apkTelao&&window.DelfestaNative&&DelfestaNative.updateApk){
+  const srv=String(d.apkTelao.versionName||'').split('.').map(Number);
+  const newer=(srv[0]>cur[0])||(srv[0]===cur[0]&&srv[1]>cur[1]);
+  const url=newer?d.apkTelao.url:null;
+  if(url!==apkUpdateUrl){ apkUpdateUrl=url; renderTelao(); }
+ }
+ const v=d.appVersion||d.version;
+ if(v&&v!==APP_VERSION) pendingWebUpdate=true;
+ if(pendingWebUpdate&&telaoSafeToReload()) location.replace('/telao?v='+Date.now());
+}
 async function checkAppVersion(){
  if(view!=='telao') return;
  try{
   const r=await fetch('/api/version',{cache:'no-store'});
-  const d=await r.json();
-  // Atualização do APK por dentro do app: só oferece quando o app instalado
-  // sabe baixar/instalar sozinho (ponte nativa, APK 1.2+) e há versão maior.
-  const cur=telaoApkVersion();
-  if(cur&&d.apkTelao&&window.DelfestaNative&&DelfestaNative.updateApk){
-   const srv=String(d.apkTelao.versionName||'').split('.').map(Number);
-   const newer=(srv[0]>cur[0])||(srv[0]===cur[0]&&srv[1]>cur[1]);
-   const url=newer?d.apkTelao.url:null;
-   if(url!==apkUpdateUrl){ apkUpdateUrl=url; renderTelao(); }
-  }
-  const k=karaokeState().current;
-  // Recarrega com URL versionada: expulsa qualquer HTML antigo preso no
-  // cache da WebView, sem cortar karaokê tocando.
-  if(d.version&&d.version!==APP_VERSION&&!directSong&&!(k&&k.status==='playing')) location.replace('/telao?v='+Date.now());
+  handleVersionInfo(await r.json());
  }catch(e){}
 }
-setInterval(checkAppVersion,45000);
-setTimeout(checkAppVersion,3000);
+setInterval(checkAppVersion,60000);
+setTimeout(checkAppVersion,1500);
 /* Cada função é uma página própria: trocar de página troca a tela
  inteira, sem resíduo da anterior. O histórico guarda a página e o
  botão que abriu, para o voltar pousar exatamente nele. */
@@ -2674,7 +2694,8 @@ function renderTelao(){
  ${navBtn('telaoMainBtn','main','Principal')}
  ${navBtn('telaoDashBtn','dashboard','Dashboard','autofocus')}
  ${navBtn('telaoKaraokeBtn','karaoke','🎤 Karaokê')}
- ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="secondary" onclick="updateTelaoApp()">Atualizar app</button>':''}
+ ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="update-pulse" onclick="updateTelaoApp()">⬆ Atualizar app</button>':''}
+ ${pendingWebUpdate?'<span class="tv-state" role="status">Atualização pronta — entra assim que a música/votação acabar</span>':''}
  <button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
  </div></div>
  ${karaokeStoppedNotice&&effectiveView!=='karaoke'?`<div class="card" role="status" style="text-align:center;padding:14px 20px"><p style="font-size:21px;font-weight:750;margin:0">${esc(karaokeStoppedNotice)}</p></div>`:''}`;

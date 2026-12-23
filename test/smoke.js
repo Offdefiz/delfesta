@@ -100,6 +100,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('participante NÃO vê missão alheia',
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
+    check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
+      telao.appVersion === '2026-12-23-update-rapido' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -649,12 +651,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-telao-layout'") &&
-      home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
+      home.includes("const APP_VERSION='2026-12-23-update-rapido'") &&
+      home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
+    check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
+      home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
+      home.includes("k.status==='playing'||k.status==='voting'") &&
+      home.includes('pendingWebUpdate') && home.includes('update-pulse'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-telao-layout' &&
+      ver.version === '2026-12-23-update-rapido' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
