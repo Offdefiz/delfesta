@@ -190,6 +190,28 @@
  .skip-install{width:100%;margin-top:10px;background:none;border:none;color:var(--muted);
  font:inherit;font-weight:800;text-decoration:underline;padding:12px;cursor:pointer}
 
+ /* Janela flutuante de instalação: primeira coisa ao acessar pelo
+ navegador do celular (Android baixa o APK, iPhone adiciona à tela
+ de início). Dá para fechar e seguir sem instalar. */
+ .install-prompt-backdrop{position:fixed;inset:0;z-index:90;background:rgba(20,14,8,.55);
+ display:flex;align-items:flex-end;justify-content:center;padding:14px}
+ .install-prompt{background:var(--card);color:var(--ink);border:1px solid var(--line);
+ border-radius:24px;box-shadow:var(--shadow);width:100%;max-width:480px;
+ max-height:92dvh;overflow:auto;padding:22px 20px calc(18px + env(safe-area-inset-bottom))}
+ .install-prompt h2{font-family:var(--font-display);font-size:28px;line-height:1.1;margin:10px 0 8px;color:var(--pine)}
+ .install-prompt p{color:var(--muted);font-size:16px;margin:0 0 12px}
+ .install-prompt .steps{margin:14px 0;padding:0;list-style:none;counter-reset:passo}
+ .install-prompt .steps li{counter-increment:passo;display:flex;gap:12px;align-items:flex-start;
+ background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;
+ font-size:16px;font-weight:700;color:var(--ink);text-align:left}
+ .install-prompt .steps li::before{content:counter(passo);flex:none;width:30px;height:30px;border-radius:50%;
+ background:var(--pine);color:#fdf6ec;display:flex;align-items:center;justify-content:center;font-weight:900}
+ .install-prompt .steps small{display:block;font-weight:600;color:var(--muted);margin-top:2px}
+ .install-prompt .big{width:100%;justify-content:center;min-height:64px}
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-prompt{background:#1a2238}
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-prompt .steps li{background:rgba(255,255,255,.06)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .install-prompt .steps li::before{background:#2c3d73;color:#fff}
+
  .ios-step{display:none}
  .ios-step.on{display:block}
  .ios-dots{display:flex;gap:6px;justify-content:center;margin:10px 0 2px}
@@ -3569,7 +3591,7 @@ function renderParticipant(){
  <div class="list-row"><span class="who"><b>Anfitrião</b><small>Só para quem conduz a festa, com código próprio.</small></span>
  <button class="secondary" onclick="openHostFromApp()">Abrir</button></div>
  </details>
- ${installInviteHtml()}
+ ${installInviteHtml(true)}
  ${pushCardHtml()}
  <div class="card"><h2>Não é você?</h2>
  <p class="muted">Se você tocou no nome de outra pessoa, conserta aqui mesmo, sem precisar do anfitrião.</p>
@@ -3804,7 +3826,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-contribuicao-livre';
+const APP_VERSION='2026-12-23-janela-instalar';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -4437,12 +4459,60 @@ function renderInstall(){
  TV/computador. Pular é sempre possível: ninguém fica preso na tela. */
 const isInApk=()=>/;\s*wv\)|DelfestaApp/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('app')==='android';
 function shouldShowInstallGate(){
- /* Auditoria UX: instalação é convite DEPOIS de entrar, nunca portão
- antes. A primeira experiência é "entrei" (QR → nome → festa). */
- return false;
+ /* 23/12/2026, pedido de Daniel: a PRIMEIRA coisa ao acessar pelo
+ navegador do celular é a janela flutuante de instalação — Android
+ baixa o APK, iPhone adiciona à tela de início. Não aparece para
+ quem já está no app instalado (APK ou PWA), no computador/telão,
+ nem depois de fechar uma vez neste aparelho. Fechar nunca trava:
+ "continuar sem instalar" segue direto para o nome. */
+ if(IS_HOST_ROUTE||IS_TELAO_ROUTE) return false;
+ if(isStandalone()||isInApk()) return false;
+ if(document.body.dataset.device!=='phone') return false;
+ if(!isAndroid()&&!isIos()) return false;
+ if(localStorage.getItem('delfesta_install_prompt_dismissed')) return false;
+ return true;
 }
-function installInviteHtml(){
- if(isStandalone()||isInApk()||localStorage.getItem('delfesta_install_dismissed')) return '';
+function closeInstallPrompt(){
+ localStorage.setItem('delfesta_install_prompt_dismissed','1');
+ const el=$('installPrompt'); if(el) el.remove();
+}
+function maybeShowInstallPrompt(){
+ if(!shouldShowInstallGate()||$('installPrompt')) return;
+ const android=isAndroid();
+ const wrap=document.createElement('div');
+ wrap.id='installPrompt'; wrap.className='install-prompt-backdrop';
+ wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true');
+ wrap.setAttribute('aria-label','Instalar o Delfesta neste celular');
+ wrap.innerHTML=`<div class="install-prompt">
+  <div class="hero-brand"><img src="/icon-192.png" alt="" style="width:56px;height:56px"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
+  ${android?`
+  <h2>Baixa o aplicativo da festa</h2>
+  <p>Instala uma vez e abre pelo ícone, sem caçar o link no grupo. É rapidinho:</p>
+  <a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none" onclick="return apkDownloadClicked(this)"><span>⬇ Baixar o aplicativo</span></a>
+  <ol class="steps">
+   <li><span>Abra o arquivo que baixou<small>Ele fica nos downloads do celular.</small></span></li>
+   <li><span>Toque em Instalar<small>Se o Android perguntar, permita instalar deste navegador. É o aplicativo oficial da festa da família.</small></span></li>
+   <li><span>Abra o Delfesta pelo ícone novo<small>Aí é só tocar no seu nome e se preparar para o dia 25.</small></span></li>
+  </ol>
+  ${deferredInstall?'<button class="big secondary" onclick="installApp()"><span>Instalar sem baixar arquivo</span></button>':''}
+  `:`
+  <h2>Põe o Delfesta na tela de início</h2>
+  <p>Assim ele abre pelo ícone, igual aplicativo, sem caçar o link no grupo:</p>
+  ${isInAppBrowser()?'<div class="ios-open-safari">Você está dentro de outro aplicativo. Toque em <b>•••</b> e escolha <b>Abrir no Safari</b> primeiro. Depois siga aqui.</div>':''}
+  <ol class="steps">
+   <li><span>Toque em Compartilhar<small>É o botão com a setinha para cima, aqui embaixo no Safari.</small></span></li>
+   <li><span>Toque em Adicionar à Tela de Início<small>Role a lista um pouquinho se não aparecer de cara.</small></span></li>
+   <li><span>Toque em Adicionar<small>Depois abra o Delfesta pelo ícone novo e toque no seu nome.</small></span></li>
+  </ol>
+  `}
+  <button class="big" onclick="closeInstallPrompt()"><span>Pronto, fiz isso</span></button>
+  <button class="skip-install" onclick="closeInstallPrompt()">Continuar sem instalar</button>
+ </div>`;
+ document.body.appendChild(wrap);
+}
+function installInviteHtml(force){
+ if(isStandalone()||isInApk()) return '';
+ if(!force&&localStorage.getItem('delfesta_install_dismissed')) return '';
  if(document.body.dataset.device!=='phone') return '';
  const android=isAndroid();
  return `<div class="card"><h2>Quer o Delfesta como aplicativo?</h2>
@@ -4451,7 +4521,7 @@ function installInviteHtml(){
   :'Adiciona à tela inicial (Compartilhar → Adicionar à Tela de Início) para abrir pelo ícone e receber os avisos. Você já está dentro — é opcional.'}</p>
  ${android?'<a class="big" href="/delfesta.apk" download="delfesta.apk" style="text-decoration:none"><span>⬇ Baixar o aplicativo</span></a>':''}
  ${deferredInstall?'<button class="big" style="justify-content:center" onclick="installApp()"><span>Instalar sem baixar arquivo</span></button>':''}
- <button class="secondary" style="width:100%" onclick="localStorage.setItem('delfesta_install_dismissed','1');preserveRender(renderParticipant)">Agora não</button></div>`;
+ ${force?'':'<button class="secondary" style="width:100%" onclick="localStorage.setItem(\'delfesta_install_dismissed\',\'1\');preserveRender(renderParticipant)">Agora não</button>'}</div>`;
 }
 let apkClicked=false;
 function apkDownloadClicked(el){
@@ -4465,6 +4535,7 @@ function skipInstallGate(){
 }
 window.addEventListener('beforeinstallprompt',(e)=>{
  e.preventDefault(); deferredInstall=e; renderInstall();
+ if($('installPrompt')){ $('installPrompt').remove(); maybeShowInstallPrompt(); }
 });
 window.addEventListener('appinstalled',()=>{ deferredInstall=null; renderInstall(); });
 async function installApp(){
@@ -4569,6 +4640,7 @@ renderPushBox();
  else if(IS_TELAO_ROUTE) show('telao');
  else if(partToken) show('participant');
  else { show('join'); loadRoster(); }
+ if(!IS_HOST_ROUTE&&!IS_TELAO_ROUTE) maybeShowInstallPrompt();
 })();
 </script>
 </body>

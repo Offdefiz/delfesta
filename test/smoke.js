@@ -198,7 +198,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-contribuicao-livre' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-janela-instalar' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -709,6 +709,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !home.includes('id="home"') && home.includes("ROUTE==='anfitriao'") &&
       home.includes("ROUTE==='telao'") && home.includes('Seu celular é Android ou iPhone?') &&
       home.includes('Pronto, fiz isso') && home.includes('arrow-down'));
+    check('janela flutuante de instalação é a primeira coisa no celular (Android APK, iPhone tela de início)',
+      home.includes('function maybeShowInstallPrompt') && home.includes('install-prompt-backdrop') &&
+      home.includes('Baixa o aplicativo da festa') && home.includes('Põe o Delfesta na tela de início') &&
+      home.includes('href="/delfesta.apk" download="delfesta.apk"') &&
+      home.includes('onclick="return apkDownloadClicked(this)"') &&
+      home.includes('Continuar sem instalar') && home.includes('maybeShowInstallPrompt();'));
+    check('janela de instalação: não aparece instalado/APK/computador/telão nem depois de fechar',
+      home.includes("if(IS_HOST_ROUTE||IS_TELAO_ROUTE) return false;") &&
+      home.includes('if(isStandalone()||isInApk()) return false;') &&
+      home.includes("if(document.body.dataset.device!=='phone') return false;") &&
+      home.includes('if(!isAndroid()&&!isIos()) return false;') &&
+      home.includes("localStorage.getItem('delfesta_install_prompt_dismissed')") &&
+      home.includes("localStorage.setItem('delfesta_install_prompt_dismissed','1')"));
+    check('janela de instalação: aviso Safari no WhatsApp/Instagram, temas claro/escuro e convite fixo na aba Eu',
+      home.includes('isInAppBrowser()') && home.includes('Abrir no Safari</b> primeiro') &&
+      home.includes('html[data-theme="dark"] body:not([data-view="telao"]) .install-prompt') &&
+      home.includes('installInviteHtml(true)') && home.includes('function installInviteHtml(force)'));
     check('tutorial iPhone enxuto: 3 passos um de cada vez, setinha e abrir no Safari',
       home.includes('1 de 3 — Toque em Compartilhar') && home.includes('2 de 3 — Toque nesta opção') &&
       home.includes('3 de 3 — Toque em Adicionar') && home.includes('function iosStep') &&
@@ -813,7 +830,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-contribuicao-livre'") &&
+      home.includes("const APP_VERSION='2026-12-23-janela-instalar'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -832,7 +849,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-contribuicao-livre' &&
+      ver.version === '2026-12-23-janela-instalar' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1446,11 +1463,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !homeUx.includes("confirm('") && !homeUx.includes('confirm(`') &&
       !homeUx.includes("prompt('") && homeUx.includes('function askConfirm') &&
       homeUx.includes('confirmBox'));
-    check('ux: entrada sem código, instalação é convite depois de entrar',
+    check('ux: entrada sem código, janela de instalação primeiro e convite na aba Eu',
       homeUx.includes('Quem é você?') && homeUx.includes('renderPrelaunch') &&
       homeUx.includes('avatarEditorHtml') && homeUx.includes('contributionsHtml') &&
       homeUx.includes('function installInviteHtml') &&
-      homeUx.includes('instalação é convite') &&
+      homeUx.includes('PRIMEIRA coisa ao acessar') && homeUx.includes('installInviteHtml(true)') &&
       homeUx.includes('if(!selectedGuest.noApp){ joinParty(); return; }') &&
       homeUx.includes('setAppLocked') && !homeUx.includes('joinPersonal'));
     check('ux: momento único com banner e badge sem competição',
