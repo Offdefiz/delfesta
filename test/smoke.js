@@ -630,30 +630,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('telão festivo: duelo com barras, faixa de números e botão Dashboard',
       home.includes('function scoreDuelHtml') && home.includes('duel-bar') &&
       home.includes('function telaoStripHtml') &&
-      home.includes("setTelaoView('dashboard')") && home.includes('>Dashboard</button>') &&
+      home.includes("navBtn('telaoDashBtn','dashboard','Dashboard'") &&
       home.includes('Voltar ao telão'));
     check('dashboard do telão: estatísticas reais e prioridade do momento ao vivo',
       home.includes('function telaoDashboardHtml') && home.includes('A festa em números') &&
       home.includes('function telaoPriority') &&
-      home.includes("const effectiveView=directSong?'karaoke':(priority?'main':telaoView)") &&
+      home.includes('const effectiveView=telaoView') &&
+      home.includes("navBtn('telaoMainBtn','main','Principal')") &&
       home.includes("e.key==='d'||e.key==='D'") && home.includes("e.key==='Escape'"));
     check('dashboard no Fire Stick: botão grande focável, foco inicial e voltar fecha',
-      home.includes('id="telaoDashBtn"') && home.includes('autofocus>Dashboard</button>') &&
+      home.includes("navBtn('telaoDashBtn'") && home.includes("'Dashboard','autofocus'") &&
       home.includes('.telao-actions button:focus') && home.includes('min-height:72px') &&
-      home.includes('window.delfestaCloseDashboard') && home.includes('setas escolhem e rolam a tela, OK confirma, voltar fecha'));
+      home.includes('window.delfestaCloseDashboard') && home.includes('voltar retorna à página anterior'));
     check('karaokê no telão: catálogo focável, clique toca embed dentro do app, voltar para',
-      home.includes('id="telaoKaraokeBtn"') && home.includes('function telaoKaraokeCatalogHtml') &&
+      home.includes("navBtn('telaoKaraokeBtn'") && home.includes('function telaoKaraokeCatalogHtml') &&
       home.includes('function playDirectSong') && home.includes('karaoke-grid') &&
       home.includes('karaoke-song') && home.includes("e.key.startsWith('Arrow')") &&
-      home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
+      home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-fila-telao-host'") &&
+      home.includes("const APP_VERSION='2026-12-23-telao-layout'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-fila-telao-host' &&
+      ver.version === '2026-12-23-telao-layout' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -685,7 +686,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('let ytFull=true') &&
       home.includes('if(ytFull&&(directSong||') &&
       home.includes('música nova da fila nasce em tela cheia') &&
-      home.includes('slot.appendChild(ytNode)') && !home.includes('slot.replaceWith(ytNode)'));
+      home.includes("if(slot&&ytKey!==newYtKey)") && !home.includes('slot.replaceWith(ytNode)'));
+    check('layout do telão enxuto: logotipo pequeno no canto, botões proporcionais, foco visível',
+      home.includes('body[data-view="telao"] header{position:fixed;top:14px;left:18px') &&
+      home.includes('body[data-view="telao"] .brand .mark{width:32px;height:32px') &&
+      home.includes('[data-telao-view="dashboard"] .brand .mark') &&
+      home.includes('document.body.dataset.telaoView=effectiveView') &&
+      home.includes('id="telaoPages"') && home.includes('function ensureYtStage()') &&
+      home.includes('function telaoBack()') && home.includes('telaoHistory') &&
+      home.includes('.telao-actions button{min-height:52px') &&
+      home.includes('.yt-stage .yt-bar button{min-height:54px') &&
+      home.includes('.queue-pick{min-height:58px}') &&
+      home.includes('.karaoke-song{min-height:84px') &&
+      home.includes('outline:5px solid #ffd34d!important'));
+    check('diminuir/tela cheia sem redesenhar: iframe intocado, vídeo com letra nos dois modos',
+      home.includes('function setYtFull(full)') &&
+      home.includes("stage.classList.toggle('full',ytFull&&hasVideo)") &&
+      home.includes('function toggleYtSize(){ setYtFull(!ytFull);') &&
+      !home.includes('function toggleYtSize(){ ytFull=!ytFull; renderTelao()') &&
+      home.includes('#ytPlaceholder{width:min(960px,100%)') &&
+      home.includes('.yt-stage.full .yt-wrap{width:100vw;height:100dvh') &&
+      home.includes('function pingYt()'));
+    check('páginas separadas no telão: só a ativa aparece, voltar pousa no botão que abriu',
+      home.includes("effectiveView==='catalog'") && home.includes("effectiveView==='dashboard'") &&
+      home.includes("navBtn('telaoKaraokeBtn','karaoke'") &&
+      home.includes('telaoHistory.push({view:telaoView,focusId:') &&
+      home.includes("if(v==='karaoke') karaokeStoppedNotice=''"));
+    check('trocar de página para a música: sem votação, fila guardada, aviso na página nova',
+      home.includes('function stopKaraokeForPageChange()') &&
+      home.includes("if(telaoView==='karaoke'&&v!=='karaoke') stopKaraokeForPageChange()") &&
+      home.includes('/api/telao/karaoke-stop') &&
+      home.includes('parou porque você trocou de página, sem votação') &&
+      home.includes("telaoView!=='karaoke'||karaokeAutoPaused"));
     check('avisinho de fila no telão: nome, música e posição, só música nova, sem roubar foco',
       home.includes('function watchQueueToasts') && home.includes('knownQueueIds') &&
       home.includes('adicionou') && home.includes('na fila · nº') &&
@@ -705,9 +737,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const [W, H] of [[1920, 1080], [1280, 720]]) {
         const u = W / 1920;
         // player em tela cheia: barra de progresso acima da linha de botões
-        const seek = el('ytSeek', 410 * u, H - 122, 1100 * u, 14);
+        const seek = el('ytSeek', 410 * u, H - 104, 1100 * u, 12);
         const bar = ['ytRestartBtn', 'ytBackBtn', 'ytPauseBtn', 'ytFwdBtn', 'ytSizeBtn']
-          .map((id, i) => el(id, (W / 2 - 520 * u) + i * 220 * u, H - 94, 200 * u, 72));
+          .map((id, i) => el(id, (W / 2 - 520 * u) + i * 220 * u, H - 70, 200 * u, 54));
         const items = [seek, ...bar];
         check(`controle ${W}x${H}: seta pra cima na barra sai pros botões, nunca adianta a música`,
           telaoSpatialPick(seek, 'ArrowUp', items) === null && home.includes('Em tela cheia não rola nada atrás do vídeo') &&
@@ -721,7 +753,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const cols = W > 1400 ? 3 : 2, cw = (W - 120) / cols;
         const cards = Array.from({ length: 6 }, (_, i) =>
           el('dashCard' + (i + 1), 40 + (i % cols) * cw, 260 + Math.floor(i / cols) * 420, cw - 20, 400));
-        const back = el('telaoBackBtn', W - 420, 30, 380, 72);
+        const back = el('telaoBackBtn', W - 420, 30, 380, 52);
         check(`controle ${W}x${H}: dashboard navega por coluna e volta pro botão Voltar`,
           telaoSpatialPick(cards[0], 'ArrowDown', [back, ...cards]).id === 'dashCard' + (1 + cols) &&
           telaoSpatialPick(cards[cols - 1], 'ArrowUp', [back, ...cards]).id === 'telaoBackBtn' &&
@@ -729,7 +761,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // catálogo karaokê em grade: direita anda, baixo desce de linha
         const kcols = W > 1400 ? 4 : 3, kw = (W - 120) / kcols;
         const songs = Array.from({ length: 20 }, (_, i) =>
-          el('karaokeSong' + i, 40 + (i % kcols) * kw, 300 + Math.floor(i / kcols) * 130, kw - 16, 112));
+          el('karaokeSong' + i, 40 + (i % kcols) * kw, 300 + Math.floor(i / kcols) * 100, kw - 16, 84));
         check(`controle ${W}x${H}: catálogo de karaokê anda na grade sem beco`,
           telaoSpatialPick(songs[0], 'ArrowRight', songs).id === 'karaokeSong1' &&
           telaoSpatialPick(songs[0], 'ArrowDown', songs).id === 'karaokeSong' + kcols &&
@@ -1088,6 +1120,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('telão: confirmar troca encerra a anterior sem votação e inicia a escolhida',
       r.status === 200 && afterReplace.current.personName === 'Rafa' &&
       afterReplace.queue.length === 1 && afterReplace.queue[0].personName === 'Gabi');
+    // trocar de página para a música: sem votação, fila intacta
+    const stopPlayingId = afterReplace.current.id;
+    r = await req('POST', '/api/telao/karaoke-stop', { currentId: 'id-errado' });
+    check('telão: parar com id errado não mexe na música',
+      r.data.ok === false &&
+      (await req('GET', '/api/state')).data.karaoke.current.personName === 'Rafa');
+    r = await req('POST', '/api/telao/karaoke-stop', { currentId: stopPlayingId });
+    const afterStop = (await req('GET', '/api/state')).data.karaoke;
+    check('telão: trocar de página para a música sem votação e mantém a fila',
+      r.status === 200 && r.data.ok === true && afterStop.current === null &&
+      afterStop.queue.length === 1 && afterStop.queue[0].personName === 'Gabi' &&
+      afterStop.history[0].personName === 'Rafa' && !afterStop.history[0].result,
+      JSON.stringify(afterStop.history[0]));
+    r = await req('POST', '/api/telao/karaoke-start', { queueId: afterStop.queue[0].id });
+    check('telão: voltar ao karaokê inicia de novo a fila guardada',
+      r.status === 200 && r.data.current.personName === 'Gabi');
     await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
     await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
     check('telão: fila selecionável, confirmação e automático no front',

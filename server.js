@@ -1033,7 +1033,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-fila-telao-host';
+const APP_VERSION = '2026-12-23-telao-layout';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -2121,6 +2121,23 @@ app.post('/api/telao/karaoke-ended', async (req, res) => {
   res.json({ ok: true, votingEndsAt: cur.votingEndsAt });
 });
 setInterval(() => { try { maybeAutoCloseKaraokeVoting(); } catch (e) { console.error(e); } }, 1000);
+
+// Anfitrião trocou de página no telão: a música para limpo, SEM
+// votação (corte manual, igual trocar de música no karaoke-start),
+// fila intacta para iniciar de novo quando ele voltar ao Karaokê.
+app.post('/api/telao/karaoke-stop', async (req, res) => {
+  ensureEconomyShapes();
+  const cur = state.karaoke.current;
+  if (!cur || cur.status !== 'playing' || String(req.body?.currentId || '') !== String(cur.id)) {
+    return res.json({ ok: false });
+  }
+  state.karaoke.history.unshift({ ...cur, status: 'interrupted', result: null, finishedAt: Date.now() });
+  state.karaoke.history = state.karaoke.history.slice(0, 20);
+  state.karaoke.current = null;
+  feed(`🎤 Karaokê parado pelo anfitrião: ${cur.personName} — ${cur.title}. A fila continua guardada.`);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, queueLength: state.karaoke.queue.length });
+});
 
 // Poder de anfitrião no telão (Daniel fica no controle o tempo todo):
 // selecionar QUALQUER música da fila na tela principal e iniciar na
