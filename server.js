@@ -554,7 +554,7 @@ function ensureWallet(personOrId) {
   if (!person) return null;
   if (!state.wallets[person.id]) {
     state.wallets[person.id] = {
-      balance: START_BALANCE,
+      balance: START_BALANCE, cents: 0,
       entries: [{ id: id(), at: Date.now(), delta: START_BALANCE, reason: 'Saldo inicial da festa' }],
     };
   }
@@ -573,6 +573,19 @@ function pushEntry(wallet, delta, reason, other) {
     ...(other ? { otherId: other.id, otherName: other.name } : {}),
   });
   wallet.entries = wallet.entries.slice(0, 50);
+}
+// Centavos de delfin (karaokê): fração acumula na carteira e a cada
+// 100 centavos vira 1 delfin inteiro. Saldo inteiro nunca quebra.
+function creditCents(personId, cents, reason) {
+  cents = Math.round(Number(cents) || 0);
+  const wallet = ensureWallet(personId);
+  if (!wallet || cents <= 0) return wallet;
+  wallet.cents = (Math.trunc(Number(wallet.cents) || 0) + cents);
+  const whole = Math.floor(wallet.cents / 100);
+  if (whole > 0) { wallet.cents -= whole * 100; wallet.balance += whole; }
+  wallet.entries.unshift({ id: id(), at: Date.now(), delta: whole, centsDelta: cents, reason });
+  wallet.entries = wallet.entries.slice(0, 50);
+  return wallet;
 }
 function credit(personId, amount, reason, other) {
   amount = Math.trunc(Number(amount) || 0);
@@ -601,17 +614,40 @@ function extractVideoId(input) {
   const m = s.match(/(?:youtube\.com\/(?:watch\?[^#]*\bv=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/);
   return m ? m[1] : null;
 }
-// Fecha a votação do karaokê: média, cantor ganha média×10 (teto 50)
-// se a economia estiver ligada, performance vai pro histórico.
+const KARAOKE_VOTING_MS = 30000; // 30s para votar, contagem no telão e no celular
+function karaokeEligibleVoters(cur) {
+  return state.people.filter((x) => x.present && x.id !== cur.personId).length;
+}
+function openKaraokeVoting(cur) {
+  cur.status = 'voting';
+  cur.votingStartedAt = Date.now();
+  cur.votingEndsAt = cur.votingStartedAt + KARAOKE_VOTING_MS;
+  cur.eligibleVoters = karaokeEligibleVoters(cur);
+}
+// Fecha sozinha: tempo esgotado ou maioria dos presentes já votou.
+function maybeAutoCloseKaraokeVoting() {
+  const cur = state.karaoke && state.karaoke.current;
+  if (!cur || cur.status !== 'voting') return null;
+  const votes = Object.keys(cur.votes || {}).length;
+  const eligible = Number(cur.eligibleVoters) || 0;
+  const majority = eligible > 0 && votes > eligible / 2;
+  const expired = cur.votingEndsAt && Date.now() >= cur.votingEndsAt;
+  if (!majority && !expired) return null;
+  const result = closeKaraokeVoting();
+  if (result) save();
+  return result;
+}
+// Fecha a votação do karaokê: nota média de 0 a 5; cantor ganha a média
+// × 5 centavos de delfin (5,0 = 25 centavos), fração na carteira.
 function closeKaraokeVoting() {
   ensureEconomyShapes();
   const cur = state.karaoke.current;
   if (!cur || cur.status !== 'voting') return null;
   const stars = Object.values(cur.votes || {});
   const avg = stars.length ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : 0;
-  const singerEarned = economyOn() && stars.length ? Math.min(50, Math.round(avg * 10)) : 0;
-  if (singerEarned > 0) credit(cur.personId, singerEarned, `Karaokê: cantou "${cur.title}"`);
-  const result = { avg, votes: stars.length, singerEarned };
+  const singerEarnedCents = economyOn() && stars.length ? Math.round(avg * 5) : 0;
+  if (singerEarnedCents > 0) creditCents(cur.personId, singerEarnedCents, `Karaokê: cantou "${cur.title}" (${String(avg).replace('.', ',')}★)`);
+  const result = { avg, votes: stars.length, singerEarned: 0, singerEarnedCents };
   state.karaoke.history.unshift({ ...cur, status: 'done', result, finishedAt: Date.now() });
   state.karaoke.history = state.karaoke.history.slice(0, 20);
   state.karaoke.current = null;
@@ -794,6 +830,8 @@ function publicState(role, personId) {
         artist: s.karaoke.current.artist || '', videoId: s.karaoke.current.videoId || null, embeddable: s.karaoke.current.embeddable !== false,
         status: s.karaoke.current.status, startedAt: s.karaoke.current.startedAt || null,
         voteCount: Object.keys(s.karaoke.current.votes || {}).length,
+        votingEndsAt: s.karaoke.current.votingEndsAt || null,
+        eligibleVoters: s.karaoke.current.eligibleVoters || 0,
         myVote: me ? (s.karaoke.current.votes?.[me.id] ?? null) : null,
         result: s.karaoke.current.result || null,
       } : null,
@@ -823,7 +861,7 @@ function publicState(role, personId) {
       // Minha carteira: saldo + extrato (20 recentes). Só a minha.
       wallet: (() => {
         const w = ensureWallet(me);
-        return { balance: w.balance, entries: w.entries.slice(0, 20) };
+        return { balance: w.balance, cents: Math.trunc(Number(w.cents) || 0), entries: w.entries.slice(0, 20) };
       })(),
     };
   }
@@ -892,7 +930,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-karaoke-telao3';
+const APP_VERSION = '2026-12-23-karaoke-telao4';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -1938,9 +1976,8 @@ app.post('/api/host/action', async (req, res) => {
       ensureEconomyShapes();
       const cur = state.karaoke.current;
       if (!cur || cur.status !== 'playing') return fail('Nenhuma música tocando para encerrar.');
-      cur.status = 'voting';
-      cur.votingStartedAt = Date.now();
-      feed(`⭐ Votação aberta: quantas estrelas para ${cur.personName}?`);
+      openKaraokeVoting(cur);
+      feed(`⭐ Votação aberta: nota de 0 a 5 para ${cur.personName}?`);
       return done({ status: 'voting' });
     }
     case 'karaokeCloseVoting': {
@@ -1965,6 +2002,22 @@ app.post('/api/host/action', async (req, res) => {
       return fail('Ação desconhecida.');
   }
 });
+
+// Telão avisa que o vídeo acabou (player do YouTube): abre a votação
+// com timer sem precisar do anfitrião. Só aceita a música que está
+// tocando agora, pelo id dela.
+app.post('/api/telao/karaoke-ended', async (req, res) => {
+  ensureEconomyShapes();
+  const cur = state.karaoke.current;
+  if (!cur || cur.status !== 'playing' || String(req.body?.currentId || '') !== String(cur.id)) {
+    return res.json({ ok: false });
+  }
+  openKaraokeVoting(cur);
+  feed(`⭐ Votação aberta: nota de 0 a 5 para ${cur.personName}?`);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, votingEndsAt: cur.votingEndsAt });
+});
+setInterval(() => { try { maybeAutoCloseKaraokeVoting(); } catch (e) { console.error(e); } }, 1000);
 
 // ---------- ações do participante ----------
 app.post('/api/participant/action', async (req, res) => {
@@ -2164,14 +2217,17 @@ app.post('/api/participant/action', async (req, res) => {
       const cur = state.karaoke.current;
       if (!cur || cur.status !== 'voting') return fail('Nenhuma votação de karaokê aberta agora.');
       if (cur.personId === me.id) return fail('Cantor não vota na própria performance!');
-      if (!isIntIn(p.stars, 1, 5)) return fail('Nota de 1 a 5 estrelas.');
+      if (!isIntIn(p.stars, 0, 5)) return fail('Nota de 0 a 5.');
       const stars = Number(p.stars);
       if (!cur.votes || typeof cur.votes !== 'object') cur.votes = {};
       const first = !(me.id in cur.votes);
       cur.votes[me.id] = stars; // trocar a nota pode, pagar de novo não
-      let earned = 0;
-      if (first && economyOn()) { credit(me.id, 5, 'Votou no karaokê'); earned = 5; }
-      return done({ stars, earned, balance: effectiveBalance(me.id) });
+      let earnedCents = 0;
+      if (first && economyOn()) { creditCents(me.id, 5, 'Votou no karaokê'); earnedCents = 5; }
+      const closed = maybeAutoCloseKaraokeVoting(); // maioria votou: resultado já sai
+      const w = ensureWallet(me);
+      return done({ stars, earned: 0, earnedCents, balance: effectiveBalance(me.id),
+        cents: w ? Math.trunc(Number(w.cents) || 0) : 0, closedVoting: closed || undefined });
     }
     default:
       return fail('Ação desconhecida.');

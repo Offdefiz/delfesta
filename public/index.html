@@ -570,6 +570,18 @@
  transition:opacity .3s ease,transform .3s ease}
  #queueToast.on{opacity:1;transform:none}
  #queueToast b{color:#ffd34d}
+ .yt-seek{display:flex;align-items:center;gap:16px;width:min(1100px,94vw);margin:0 auto}
+ .yt-stage.full .yt-seek{position:absolute;left:50%;transform:translateX(-50%);bottom:108px;z-index:2}
+ .yt-seek input[type=range]{flex:1;height:14px;accent-color:#ffd34d;cursor:pointer}
+ .yt-seek input[type=range]:focus{outline:5px solid #ffd34d;outline-offset:6px}
+ .yt-time{color:#fff;font-size:24px;font-weight:800;min-width:150px;text-align:center;
+ background:rgba(10,14,28,.82);border-radius:999px;padding:8px 16px;border:1px solid rgba(255,255,255,.35)}
+ .yt-stage:not(.full) .yt-time{color:inherit;background:rgba(127,127,127,.18)}
+ .vote-countdown{font-size:clamp(44px,8vw,84px);font-weight:900;letter-spacing:-.03em;line-height:1;color:var(--mustard)}
+ .vote-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+ .vote-grid button{min-height:84px;font-size:34px;font-weight:900;border-radius:20px}
+ .vote-grid button small{display:block;font-size:15px;font-weight:750;opacity:.85}
+ .vote-grid button.on{background:linear-gradient(180deg,#f0d48a,#d9a441);color:#4a3200}
  .host-sub{border-top:2px dashed rgba(16,22,19,.14);padding-top:14px;margin-top:18px}
  body[data-device="tv"] .host-sub{border-top-color:rgba(255,255,255,.2)}
 
@@ -1257,10 +1269,12 @@ function walletHtml(){
  const w=S.me.wallet||{balance:0,entries:[]};
  const entries=(w.entries||[]).slice(0,10).map(e=>{
  const when=e.at?new Date(e.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+ const amt=e.centsDelta?'+'+e.centsDelta+' centavos':(e.delta>=0?'+':'')+e.delta;
  return `<div class="entry-row"><span>${esc(e.reason||'Movimentação')}${when?` <span class="muted">${when}</span>`:''}</span>
- <span class="delta ${e.delta>=0?'pos':'neg'}">${e.delta>=0?'+':''}${e.delta}</span></div>`;}).join('');
+ <span class="delta ${e.delta>=0?'pos':'neg'}">${amt}</span></div>`;}).join('');
  return `<div class="card"><h2>Meus Delfins</h2>
- <div class="wallet-balance">${w.balance} <small>delfins</small></div>
+ <div class="wallet-balance">${w.balance} <small>delfins${w.cents?' e '+w.cents+' centavos':''}</small></div>
+ <p class="muted">Centavos de delfin vêm do karaokê: a cada 100 centavos, vira 1 delfin inteiro.</p>
  <div class="row" style="margin-top:14px">
  <button class="big" style="justify-content:center;margin:0" onclick="togglePix()"><span>Enviar delfins</span></button>
  <button class="big secondary" style="justify-content:center;margin:0" onclick="toggleReceive()"><span>Receber (meu QR)</span></button>
@@ -1366,9 +1380,15 @@ async function requestKaraokeLink(){
  const r=await partAction('karaokeRequest',{url,title:title||undefined});
  if(r&&r.message) msg(r.message);
 }
+async function countdownText(endsAt){
+ const left=Math.max(0,Math.ceil(((endsAt||0)-Date.now())/1000));
+ return '0:'+String(left).padStart(2,'0');
+}
+setInterval(()=>{ document.querySelectorAll('[data-countdown]').forEach(el=>{
+ el.textContent=countdownText(+el.dataset.countdown); }); },250);
 async function voteKaraoke(stars){
  const r=await partAction('karaokeVote',{stars});
- if(r) msg(r.earned?'Nota '+stars+' registrada! Você ganhou +'+r.earned+' delfins. Saldo: '+r.balance+'.'
+ if(r) msg(r.earnedCents?'Nota '+stars+' registrada! Você ganhou +'+r.earnedCents+' centavos de delfin.'
  :'Nota '+stars+' registrada!');
 }
 function karaokeHtml(){
@@ -1381,15 +1401,17 @@ function karaokeHtml(){
  <p class="muted">Olhe o telão e cante junto. A votação abre quando a música acabar.</p>`;
  }else if(cur&&cur.status==='voting'){
  if(iAmSinger) now=`<p class="moment-big">Você cantou <b>${esc(cur.title)}</b>!</p>
- <p class="muted">A família está votando (${cur.voteCount||0} voto(s) até agora). Cantor não vota em si mesmo.</p>`;
- else now=`<p class="moment-big">Quantas estrelas para <b>${esc(cur.personName)}</b>?</p>
- <p class="muted">${esc(cur.title)}${cur.artist?' — '+esc(cur.artist):''} · ${cur.voteCount||0} voto(s)${ecoOn()?' · votar ganha <b>+5 delfins</b>':''}</p>
- <div class="stars" role="group" aria-label="Votar de 1 a 5 estrelas">${[1,2,3,4,5].map(n=>
- `<button type="button" class="${cur.myVote&&n<=cur.myVote?'on':''}" aria-label="${n} estrela(s)" onclick="voteKaraoke(${n})">★</button>`).join('')}</div>
- ${cur.myVote?`<p class="muted">Sua nota: ${cur.myVote} estrela(s). Pode trocar até fechar.</p>`:''}`;
+ <div class="vote-countdown" data-countdown="${cur.votingEndsAt||0}">${countdownText(cur.votingEndsAt)}</div>
+ <p class="muted">A família está votando (${cur.voteCount||0} de ${cur.eligibleVoters||0}). Cantor não vota em si mesmo. Fecha no tempo ou quando a maioria votar.</p>`;
+ else now=`<p class="moment-big">Nota de 0 a 5 para <b>${esc(cur.personName)}</b></p>
+ <div class="vote-countdown" data-countdown="${cur.votingEndsAt||0}">${countdownText(cur.votingEndsAt)}</div>
+ <p class="muted">${esc(cur.title)}${cur.artist?' — '+esc(cur.artist):''} · ${cur.voteCount||0} de ${cur.eligibleVoters||0} já votaram${ecoOn()?' · votar ganha <b>+5 centavos de delfin</b>':''}</p>
+ <div class="vote-grid" role="group" aria-label="Votar nota de 0 a 5">${[0,1,2,3,4,5].map(n=>
+ `<button type="button" class="${cur.myVote===n?'on':''}" aria-label="Nota ${n}" onclick="voteKaraoke(${n})">${n}<small>${'★'.repeat(n)||'sem estrela'}</small></button>`).join('')}</div>
+ ${cur.myVote!==null&&cur.myVote!==undefined?`<p class="muted">Sua nota: ${cur.myVote}. Pode trocar até fechar.</p>`:''}`;
  }
  const last=(k.history||[])[0];
- const lastHtml=last&&last.result?`<p class="muted">Última performance: <b>${esc(last.personName)}</b> — média <b>${fmtAvg(last.result.avg)}★</b> (${last.result.votes} voto(s))${last.result.singerEarned?', ganhou '+last.result.singerEarned+' delfins':''}.</p>`:'';
+ const lastHtml=last&&last.result?`<p class="muted">Última performance: <b>${esc(last.personName)}</b> — média <b>${fmtAvg(last.result.avg)}★</b> (${last.result.votes} voto(s))${last.result.singerEarnedCents?', ganhou '+last.result.singerEarnedCents+' centavos de delfin':''}.</p>`:'';
  const queueHtml=k.queue.length?k.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
  <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
  <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span></div>`).join('')
@@ -1533,7 +1555,8 @@ function telaoKaraokeHtml(){
  <button type="button" id="openYtBtn" class="big" style="justify-content:center;max-width:560px;margin:12px auto" onclick="openOfficialYouTube('${esc(cur.videoId)}')"><span>▶ Abrir no YouTube da TV</span></button>
  <p class="muted">Acabou a música? Aperta voltar no controle que retorna pro Delfesta. Aí o anfitrião encerra e abre a votação.</p></div>`;
  }else if(cur&&cur.status==='playing'&&cur.videoId&&karaokeUnlocked){
- main=ytStageHtml('🎤 '+esc(cur.personName)+' — '+esc(cur.title),'')
+ main=ytStageHtml('🎤 '+esc(cur.personName)+' — '+esc(cur.title),
+ `<button type="button" id="ytPauseBtn" onclick="toggleYtPause()">${ytPlaying?'⏸ Pausar':'▶ Continuar'}</button>`)
  +`<p class="singer" style="text-align:center">${esc(cur.personName)} — ${esc(cur.title)}${cur.artist?' · '+esc(cur.artist):''}</p>`;
  }else if(cur&&cur.status==='playing'){
  main=`<div class="karaoke-now"><div class="song">${esc(cur.title)}</div>
@@ -1544,10 +1567,11 @@ function telaoKaraokeHtml(){
  main=`<div class="karaoke-now"><div class="song">${esc(cur.personName)} cantou!</div>
  <div class="singer">${esc(cur.title)}${cur.artist?' · '+esc(cur.artist):''}</div>
  <div class="big-stars" aria-hidden="true">★ ★ ★ ★ ★</div>
- <p style="font-size:clamp(20px,3vw,30px)">Votem no celular: 1 a 5 estrelas · <b>${cur.voteCount||0}</b> voto(s) até agora</p></div>`;
+ <div class="vote-countdown" data-countdown="${cur.votingEndsAt||0}">${countdownText(cur.votingEndsAt)}</div>
+ <p style="font-size:clamp(20px,3vw,30px)">Votem no celular: nota de <b>0 a 5</b> · <b>${cur.voteCount||0} de ${cur.eligibleVoters||0}</b> já votaram</p></div>`;
  }else if(recentResult){
  main=`<div class="karaoke-now"><div class="song">${esc(last.personName)}: ${fmtAvg(last.result.avg)}★</div>
- <div class="singer">${esc(last.title)} · ${last.result.votes} voto(s)${last.result.singerEarned?' · ganhou '+last.result.singerEarned+' delfins':''}</div></div>`;
+ <div class="singer">${esc(last.title)} · ${last.result.votes} voto(s)${last.result.singerEarnedCents?' · ganhou '+last.result.singerEarnedCents+' centavos de delfin':''}</div></div>`;
  }else if(k.queue.length){
  const n=k.queue[0];
  main=`<div class="karaoke-now"><p class="muted" style="font-size:20px">Próxima no karaokê</p>
@@ -1832,7 +1856,7 @@ function renderParticipant(){
  ${ecoOn()?`<div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span><button class="secondary" onclick="goTab('delfins')">Enviar ou gastar</button></div></div>`:''}
  ${moment||''}
  ${S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'
-   ?`<div class="card"><h2>Karaokê: hora de votar</h2><p class="muted">A performance acabou e a votação está aberta. Votar ganha +5 delfins.</p>
+   ?`<div class="card"><h2>Karaokê: hora de votar</h2><p class="muted">A performance acabou e a votação está aberta. Nota de 0 a 5, com contagem regressiva. Votar ganha +5 centavos de delfin.</p>
      <button class="big" style="justify-content:center" onclick="goTab('karaoke')"><span>Ir votar no karaokê</span></button></div>`:''}
  ${missionCard||'<div class="card"><p class="muted">Nenhuma missão secreta por enquanto. Fica de olho no celular…</p></div>'}
  ${missionRevealHtml()}
@@ -1897,9 +1921,82 @@ function ytStageHtml(caption,buttons){
  return `<div class="yt-stage${ytFull?' full':''}" id="ytStage">
  <div class="yt-caption">${caption}</div>
  <div class="yt-wrap" id="ytSlot"></div>
- <div class="yt-bar">${buttons}
+ <div class="yt-seek">
+ <span class="yt-time" id="ytTime">0:00 / 0:00</span>
+ <input type="range" id="ytSeek" min="0" max="100" step="1" value="0"
+  aria-label="Progresso da música: setas esquerda e direita avançam e voltam"
+  oninput="ytSeekPreview(this.value)" onchange="ytSeekTo(this.value)">
+ </div>
+ <div class="yt-bar">
+ <button type="button" id="ytRestartBtn" onclick="ytRestart()" aria-label="Voltar a música do início">⏮ Início</button>
+ <button type="button" id="ytBackBtn" onclick="ytSkip(-10)" aria-label="Voltar 10 segundos">⏪ 10s</button>
+ ${buttons}
+ <button type="button" id="ytFwdBtn" onclick="ytSkip(10)" aria-label="Avançar 10 segundos">10s ⏩</button>
  <button type="button" id="ytSizeBtn" onclick="toggleYtSize()">${ytFull?'🗔 Diminuir':'⛶ Tela cheia'}</button>
  </div></div>`;
+}
+/* Controles do player dentro do Delfesta (postMessage pra API do
+ YouTube): início, pausar/continuar, ±10s e barra arrastável com
+ setas. Tempo atual/total vem dos eventos infoDelivery do player. */
+let ytCur=0, ytDur=0, ytSeeking=false;
+function ytCmd(func,args){
+ const f=document.getElementById('ytFrame'); if(!f||!f.contentWindow) return;
+ f.contentWindow.postMessage(JSON.stringify({event:'command',func,args:args||[]}),'*');
+}
+function fmtTime(sec){ sec=Math.max(0,Math.floor(sec||0));
+ return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
+function ytPaintTime(){
+ const t=$('ytTime'), bar=$('ytSeek');
+ if(t) t.textContent=fmtTime(ytCur)+' / '+fmtTime(ytDur);
+ if(bar&&!ytSeeking&&document.activeElement!==bar){
+  bar.max=ytDur>0?Math.floor(ytDur):100; bar.value=Math.floor(ytCur); }
+}
+function ytRestart(){ ytCur=0; ytCmd('seekTo',[0,true]); ytCmd('playVideo'); ytPaintTime(); }
+function ytSkip(delta){ ytCur=Math.min(Math.max(0,ytCur+delta),ytDur||ytCur+delta);
+ ytCmd('seekTo',[ytCur,true]); ytPaintTime(); }
+function ytSeekPreview(v){ ytSeeking=true; const t=$('ytTime');
+ if(t) t.textContent=fmtTime(+v)+' / '+fmtTime(ytDur); }
+function ytSeekTo(v){ ytSeeking=false; ytCur=+v; ytCmd('seekTo',[ytCur,true]); ytPaintTime(); }
+function toggleYtPause(){
+ const playing=directSong?!directPaused:ytPlaying;
+ ytCmd(playing?'pauseVideo':'playVideo');
+ if(directSong){ directPaused=playing;
+  const b=$('directPauseBtn'); if(b) b.textContent=directPaused?'▶ Continuar':'⏸ Pausar'; }
+ else { ytPlaying=!playing;
+  const b=$('ytPauseBtn'); if(b) b.textContent=ytPlaying?'⏸ Pausar':'▶ Continuar'; }
+}
+let ytPlaying=true;
+/* Palmas no fim da música: som sintetizado no próprio telão
+ (rajadas de ruído filtrado), sem arquivo externo. */
+function playApplause(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  const ctx=playApplause.ctx||(playApplause.ctx=new AC());
+  if(ctx.state==='suspended') ctx.resume();
+  const t0=ctx.currentTime;
+  for(let i=0;i<70;i++){
+   const at=t0+Math.random()*2.8, dur=0.05+Math.random()*0.05;
+   const buf=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*dur),ctx.sampleRate);
+   const ch=buf.getChannelData(0);
+   for(let j=0;j<ch.length;j++) ch[j]=(Math.random()*2-1)*(1-j/ch.length);
+   const src=ctx.createBufferSource(); src.buffer=buf;
+   const bp=ctx.createBiquadFilter(); bp.type='bandpass';
+   bp.frequency.value=1200+Math.random()*1600; bp.Q.value=0.9;
+   const g=ctx.createGain(); g.gain.value=0.16+Math.random()*0.14;
+   src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(at);
+  }
+ }catch(e){}
+}
+let ytEndedFor='';
+function onYtEnded(){
+ if(ytEndedFor===ytKey) return; ytEndedFor=ytKey;
+ playApplause();
+ const cur=karaokeState().current;
+ if(directSong){ setTimeout(()=>{ if(directSong) stopDirectSong(); },3500); return; }
+ if(cur&&cur.status==='playing'){
+  fetch('/api/telao/karaoke-ended',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({currentId:cur.id})}).then(()=>refresh(true)).catch(()=>{});
+ }
 }
 /* Avisinho "fulano adicionou tal música na fila · nº X": só música nova
  de verdade (id que não estava na fila), um de cada vez, fora do
@@ -1963,11 +2060,11 @@ function directSongHtml(){
  return `<div class="card"><h2>🎤 ${esc(directSong.title)}</h2>
  <p class="singer" style="text-align:center">${esc(directSong.artist)}${directSong.channel?' · karaokê: '+esc(directSong.channel):''}</p>
  ${ytStageHtml('🎤 '+esc(directSong.title),
- `<button type="button" id="directPauseBtn" onclick="toggleDirectPause()">${directPaused?'▶ Continuar':'⏸ Pausar'}</button>
+ `<button type="button" id="directPauseBtn" onclick="toggleYtPause()">${directPaused?'▶ Continuar':'⏸ Pausar'}</button>
  <button type="button" id="directStopBtn" onclick="stopDirectSong()">⏹ Parar e voltar à lista</button>`)}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-karaoke-telao3';
+const APP_VERSION='2026-12-23-karaoke-telao4';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); return true; }
@@ -2102,6 +2199,17 @@ function watchYtErrors(){
 window.addEventListener('message',e=>{
  if(e.origin!=='https://www.youtube.com'&&e.origin!=='https://www.youtube-nocookie.com') return;
  let d=e.data; if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(_){ return; } }
+ if(d&&d.event==='infoDelivery'&&d.info){
+  if(typeof d.info.currentTime==='number') ytCur=d.info.currentTime;
+  if(typeof d.info.duration==='number'&&d.info.duration>0) ytDur=d.info.duration;
+  if(typeof d.info.playerState==='number'){
+   ytPlaying=d.info.playerState===1;
+   const b=$('ytPauseBtn'); if(b) b.textContent=ytPlaying?'⏸ Pausar':'▶ Continuar';
+   if(d.info.playerState===0) onYtEnded();
+  }
+  ytPaintTime(); return;
+ }
+ if(d&&d.event==='onStateChange'){ if(d.info===0) onYtEnded(); return; }
  if(!d||d.event!=='onError') return;
  ytErrorMsg='Ops! Este karaokê não quis tocar aqui dentro (erro '+d.info+' do YouTube). '
   +(directSong?'Voltando pra lista pra escolher outra música.':'Abre no app oficial do YouTube da TV pelo botão abaixo, ou pula pra próxima.');
@@ -2292,7 +2400,12 @@ document.addEventListener('keydown',e=>{
   if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); }
   else if(directSong) stopDirectSong(); else setTelaoView('main'); }
  else if(e.key.startsWith('Arrow')){
-  const btns=[...document.querySelectorAll('#telao button:not(:disabled), #telao [tabindex="0"]')].filter(b=>b.offsetParent!==null);
+  if(document.activeElement&&document.activeElement.id==='ytSeek'
+     &&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+   e.preventDefault(); ytSkip(e.key==='ArrowRight'?5:-5);
+   const bar=$('ytSeek'); if(bar) bar.value=Math.floor(ytCur); return;
+  }
+  const btns=[...document.querySelectorAll('#telao button:not(:disabled), #telao [tabindex="0"], #telao input[type=range]')].filter(b=>b.offsetParent!==null);
   e.preventDefault();
   const cur=document.activeElement;
   if(!btns.length||!btns.includes(cur)){

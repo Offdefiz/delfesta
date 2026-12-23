@@ -648,12 +648,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-karaoke-telao3'") &&
+      home.includes("const APP_VERSION='2026-12-23-karaoke-telao4'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-karaoke-telao3' &&
+      ver.version === '2026-12-23-karaoke-telao4' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -687,6 +687,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('adicionou') && home.includes('na fila · nº') &&
       home.includes('#queueToast{position:fixed;right:22px;bottom:22px') &&
       home.includes('pointer-events:none') && home.includes('queueToastBacklog'));
+    check('karaokê controles no player: início, ±10s, pausar, barra com setas e tempos',
+      home.includes('function ytRestart') && home.includes('ytSkip(-10)') && home.includes('ytSkip(10)') &&
+      home.includes('id="ytSeek"') && home.includes('function ytSeekTo') &&
+      home.includes('id="ytTime"') && home.includes('infoDelivery') &&
+      home.includes("document.activeElement.id==='ytSeek'"));
+    check('karaokê fim da música: palmas no telão e votação abre sozinha',
+      home.includes('function playApplause') && home.includes('function onYtEnded') &&
+      home.includes('/api/telao/karaoke-ended'));
+    check('votação 0 a 5 com contagem regressiva no telão e no celular',
+      home.includes('vote-grid') && home.includes('[0,1,2,3,4,5]') &&
+      home.includes('data-countdown') && home.includes('Nota de 0 a 5 para') &&
+      home.includes('centavos de delfin'));
     const telaoRes = await fetch(BASE + '/telao');
     check('/telao manda Referrer-Policy que o player do YouTube aceita (sem erro 153)',
       (telaoRes.headers.get('referrer-policy') || '') === 'strict-origin-when-cross-origin');
@@ -912,24 +924,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue' }, gabi);
     check('karaokê: furar fila só 1 vez', r.status === 400 && (await balOf(gabi)) === 60);
 
-    // tocar, votar (cantor não vota, +5 ao votante), fechar paga cantor
+    // tocar, votar 0-5 com timer (cantor não vota, +5 centavos ao votante),
+    // maioria dos presentes fecha sozinha e cantor ganha média×5 centavos
     r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
     check('karaokê: anfitrião toca a próxima da fila',
       r.status === 200 && r.data.current.personName === 'Gabi' && r.data.current.videoId === 'abc123XYZ-_');
     r = await req('POST', '/api/host/action', { action: 'karaokeNext' }, host);
     check('karaokê: próxima com música tocando é recusada', r.status === 400);
-    await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
+    const playingId = (await req('GET', '/api/state')).data.karaoke.current.id;
+    r = await req('POST', '/api/telao/karaoke-ended', { currentId: playingId });
+    const votingState = (await req('GET', '/api/state')).data.karaoke.current;
+    check('karaokê: vídeo acabou no telão abre votação com timer de 30s',
+      r.data.ok === true && votingState.status === 'voting' &&
+      votingState.votingEndsAt > Date.now() && votingState.votingEndsAt <= Date.now() + 30000 &&
+      votingState.eligibleVoters === 2, JSON.stringify(votingState));
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 5 }, gabi);
     check('karaokê: cantor não vota em si', r.status === 400);
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 5 }, duda);
-    check('karaokê: votar paga +5', r.data.earned === 5 && (await balOf(duda)) === 105);
-    await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 4 }, rafa);
+    check('karaokê: votar paga +5 centavos de delfin',
+      r.data.earnedCents === 5 && r.data.cents === 5 && (await balOf(duda)) === 100);
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 3 }, duda);
-    check('karaokê: trocar nota não paga de novo', r.data.earned === 0 && (await balOf(duda)) === 105);
-    r = await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
-    check('karaokê: cantor ganha média×10 (3,5★ = 35)',
-      r.data.result.avg === 3.5 && r.data.result.votes === 2 && r.data.result.singerEarned === 35 &&
-      (await balOf(gabi)) === 95, JSON.stringify(r.data));
+    check('karaokê: trocar nota não paga de novo', r.data.earnedCents === 0 && r.data.cents === 5);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 4 }, rafa);
+    check('karaokê: maioria dos presentes votou, fecha sozinha e cantor ganha média×5 centavos (3,5★ = 18)',
+      r.data.closedVoting && r.data.closedVoting.avg === 3.5 && r.data.closedVoting.votes === 2 &&
+      r.data.closedVoting.singerEarnedCents === 18 && (await balOf(gabi)) === 60 &&
+      (await stateOf(gabi)).me.wallet.cents === 18, JSON.stringify(r.data));
     const karaokeAfter = (await req('GET', '/api/state')).data.karaoke;
     check('karaokê: histórico guarda a performance e current limpa',
       karaokeAfter.current === null && karaokeAfter.history[0].personName === 'Gabi');
@@ -940,8 +960,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.status === 200 && r.data.current.title === 'Evidências' &&
       r.data.current.videoId === telaoEco.karaokeCatalog[0].videoId, JSON.stringify(r.data));
     await req('POST', '/api/host/action', { action: 'karaokeFinish' }, host);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 0 }, duda);
+    check('karaokê: nota 0 é voto válido', r.status === 200 && r.data.stars === 0);
     r = await req('POST', '/api/host/action', { action: 'karaokeCloseVoting' }, host);
-    check('karaokê: votação sem votos paga 0 ao cantor', r.data.result.singerEarned === 0);
+    check('karaokê: média 0 paga 0 centavos ao cantor',
+      r.data.result.avg === 0 && r.data.result.singerEarnedCents === 0);
     const dudaQueueId = (await req('GET', '/api/state')).data.karaoke.queue[0].id;
     r = await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: dudaQueueId }, host);
     check('karaokê: anfitrião remove pedido da fila',
@@ -951,7 +974,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await req('POST', '/api/host/action', { action: 'economyRanking', show: true }, host);
     const ranking = (await req('GET', '/api/state')).data.economy.ranking;
     check('delfins: ranking top 3 no telão quando ligado',
-      ranking.length === 3 && ranking[0].balance === 105 && ranking[2].balance === 95,
+      ranking.length === 3 && ranking[0].balance === 100 && ranking[2].balance === 60,
       JSON.stringify(ranking));
     await req('POST', '/api/host/action', { action: 'economyRanking', show: false }, host);
     check('delfins: ranking some ao desligar',
@@ -968,11 +991,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const offPollId = r.data.pollId;
     const offPoll = (await stateOf(rafa)).polls[0];
     r = await req('POST', '/api/participant/action', { action: 'vote', pollId: offPollId, optionId: offPoll.options[0].id }, rafa);
-    check('economia desligada: ganho automático pausa', r.data.earned === 0 && (await balOf(rafa)) === 105);
+    check('economia desligada: ganho automático pausa', r.data.earned === 0 && (await balOf(rafa)) === 100);
     await req('POST', '/api/host/action', { action: 'economyToggle', enabled: true }, host);
     r = await req('POST', '/api/participant/action', { action: 'vote', pollId: offPollId, optionId: offPoll.options[1].id }, rafa);
     check('economia religada: voto paga +5 (não tinha marcado como pago)',
-      r.data.earned === 5 && (await balOf(rafa)) === 110);
+      r.data.earned === 5 && (await balOf(rafa)) === 105);
     await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
 
     // dashboard do telão: estatísticas agregadas, sem saldo individual
