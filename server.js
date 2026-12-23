@@ -1217,10 +1217,10 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-lance-conexao';
+const APP_VERSION = '2026-12-23-voltar-telao';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
-const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
+const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
 app.get('/api/version', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ version: APP_VERSION, apkTelao: APK_TELAO });

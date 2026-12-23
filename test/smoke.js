@@ -102,7 +102,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-lance-conexao' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
+      telao.appVersion === '2026-12-23-voltar-telao' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -647,6 +647,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes(":'telaoMainBtn'") &&
       home.includes('.telao-actions button:focus') &&
       home.includes('window.delfestaCloseDashboard') && home.includes('voltar retorna à página anterior'));
+    check('voltar do telão: interna volta à Principal sem armar saída, duplo sair só na Principal',
+      home.includes('Hierarquia do voltar (Daniel, 23/12/2026)') &&
+      home.includes("const target=telaoView==='catalog'?'karaoke':'main'") &&
+      home.includes("if(telaoView!=='main'){ telaoBack(); return true; }") &&
+      !home.includes("if(directSong&&telaoView==='karaoke'){ stopDirectSong(); return true; }") &&
+      !home.includes("else if(directSong&&telaoView==='karaoke') stopDirectSong();"));
     check('karaokê no telão: catálogo focável, clique toca embed dentro do app, voltar para',
       home.includes("navBtn('telaoKaraokeBtn'") && home.includes('function telaoKaraokeCatalogHtml') &&
       home.includes('function playDirectSong') && home.includes('karaoke-grid') &&
@@ -654,7 +660,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-lance-conexao'") &&
+      home.includes("const APP_VERSION='2026-12-23-voltar-telao'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -663,10 +669,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-lance-conexao' &&
+      ver.version === '2026-12-23-voltar-telao' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
-      ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
+      ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
       home.includes('Atualizar app') && home.includes('DelfestaNative.updateApk') &&
       home.includes("location.replace('/telao?v='+Date.now())"));
     check('karaokê sem erro 153: Referer liberado pro YouTube e erro tratado em português',

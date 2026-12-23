@@ -2942,14 +2942,18 @@ function directSongHtml(){
  return `<div class="card"><h2>🎤 ${esc(directSong.title)}</h2>
  <p class="singer" style="text-align:center">${esc(directSong.artist)}${directSong.channel?' · karaokê: '+esc(directSong.channel):''}</p>
  ${ytStageHtml()}
- <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
+ <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-lance-conexao';
+const APP_VERSION='2026-12-23-voltar-telao';
 window.delfestaTelaoView=()=>telaoView;
+/* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
+ página interna volta (karaokê/leilão/números -> Principal, catálogo ->
+ karaokê) e NUNCA arma a saída; só na Principal o voltar retorna false e
+ o APK arma o "aperte de novo para sair". */
 window.delfestaCloseDashboard=()=>{
+ if(confirmResolve){ closeConfirm(false); return true; }
  if(pendingQueueStart){ cancelQueueStart(); return true; }
  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ setYtFull(false); return true; }
- if(directSong&&telaoView==='karaoke'){ stopDirectSong(); return true; }
  if(telaoView!=='main'){ telaoBack(); return true; }
  return false;
 };
@@ -3039,11 +3043,17 @@ function setTelaoView(v){
  if(b) b.focus({preventScroll:true});
 }
 function telaoBack(){
+ /* Voltar tem destino previsível: catálogo volta ao karaokê (de onde
+    saiu); karaokê, leilão e números voltam direto à Principal, sem
+    passear pelo histórico nem armar a saída do aplicativo. */
  const prev=telaoHistory.pop()||{view:'main',focusId:null};
- if(telaoView==='karaoke'&&prev.view!=='karaoke') stopKaraokeForPageChange();
- if(prev.view==='karaoke') karaokeStoppedNotice='';
- telaoView=prev.view; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); syncYtStage();
- const b=(prev.focusId&&$(prev.focusId))||$('telaoDashBtn');
+ const target=telaoView==='catalog'?'karaoke':'main';
+ if(telaoView==='karaoke'&&target!=='karaoke') stopKaraokeForPageChange();
+ if(target==='karaoke') karaokeStoppedNotice='';
+ if(target==='main') telaoHistory=[];
+ telaoView=target; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); syncYtStage();
+ const b=target==='karaoke'?($('telaoCatalogBtn')||$('telaoKaraokeBtn'))
+  :(prev.focusId&&prev.view==='main'&&$(prev.focusId))||$('telaoMainBtn');
  if(b) b.focus({preventScroll:true});
 }
 function telaoPriority(){
@@ -3467,7 +3477,6 @@ document.addEventListener('keydown',e=>{
   else if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
    setYtFull(false);
    const b=$('ytSizeBtn'); if(b) b.focus({preventScroll:true}); }
-  else if(directSong&&telaoView==='karaoke') stopDirectSong();
   else if(telaoView!=='main') telaoBack(); }
  else if(e.key.startsWith('Arrow')){
   e.preventDefault();
