@@ -144,7 +144,7 @@ exigir pré-cadastro de todo mundo.
 O app pode ser divulgado no grupo antes da festa: quem abre o link toca
 no próprio nome (sem código), cria um mini avatar (DiceBear local ou foto
 própria), confirma o prato da ceia e pode declarar uma contribuição
-voluntária de R$ 5 a R$ 20 para os presentes do leilão/lojinha — o app só
+voluntária (sugestão de R$ 5 a R$ 20, aceita mais) para os presentes do leilão/lojinha — o app só
 registra a declaração e soma o total; o recebimento é combinado por fora.
 Enquanto bloqueado, o servidor nega as funções da festa; o anfitrião
 libera (e pode bloquear de novo) pelo botão no cockpit do painel, no dia

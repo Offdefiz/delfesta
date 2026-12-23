@@ -112,8 +112,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const prevRes = await fetch(BASE + '/api/avatar-preview?style=notionists&seed=x1&bg=b6e3f4');
     check('prévia do criador de avatar gera SVG local',
       prevRes.status === 200 && (await prevRes.text()).includes('<svg'));
-    r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 25 }, ana);
-    check('contribuição fora de R$ 5–20 recusada', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 3 }, ana);
+    check('contribuição abaixo de R$ 5 recusada', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 50 }, ana);
+    check('contribuição acima de R$ 20 aceita sem travar', r.status === 200 && r.data.contributions.total === 50, JSON.stringify(r.data));
     r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 10 }, ana);
     check('contribuição declarada registra e soma', r.status === 200 && r.data.contributions.total === 10 && r.data.contributions.count === 1, JSON.stringify(r.data));
     r = await req('POST', '/api/participant/action', { action: 'declareContribution', amount: 15 }, ana);
@@ -196,7 +198,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-espera-contagem-fotos' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-contribuicao-livre' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -811,7 +813,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-espera-contagem-fotos'") &&
+      home.includes("const APP_VERSION='2026-12-23-contribuicao-livre'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -830,7 +832,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-espera-contagem-fotos' &&
+      ver.version === '2026-12-23-contribuicao-livre' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&

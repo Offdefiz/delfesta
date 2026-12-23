@@ -1213,7 +1213,7 @@ async function renderAvatarSvg(style, seed, bg) {
     size: 256,
   }).toString();
 }
-// Contribuição voluntária declarada (R$ 5–20) para os presentes do
+// Contribuição voluntária declarada (sugestão R$ 5–20, aceita mais) para os presentes do
 // leilão/lojinha. O app só registra a declaração e soma o total —
 // nenhum pagamento, QR ou chave passa por aqui.
 function contributionsView() {
@@ -1496,7 +1496,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-espera-contagem-fotos';
+const APP_VERSION = '2026-12-23-contribuicao-livre';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -3061,7 +3061,7 @@ app.post('/api/participant/action', async (req, res) => {
       return done({ avatar: avatarView(me), message: prev ? 'Avatar atualizado!' : 'Avatar criado! 🎨' });
     }
     case 'declareContribution': {
-      // Declaração voluntária de R$ 5 a R$ 20 para os presentes do
+      // Declaração voluntária (sugestão R$ 5 a R$ 20, aceita mais) para os presentes do
       // leilão/lojinha. Só registra e soma — pagamento é por fora,
       // combinado no grupo. Editar e retirar são permitidos.
       const key = avatarKey(me);
@@ -3073,8 +3073,8 @@ app.post('/api/participant/action', async (req, res) => {
           message: 'Declaração retirada. Sem problema nenhum!' });
       }
       const amount = Math.round((Number(String(p.amount).replace(',', '.')) || 0) * 100) / 100;
-      if (!(amount >= 5 && amount <= 20)) {
-        return fail('A contribuição é de R$ 5 a R$ 20 — ou pula, que participa igual.');
+      if (!(amount >= 5) || !Number.isFinite(amount)) {
+        return fail('A contribuição começa em R$ 5 (sugestão de R$ 5 a R$ 20, pode ser mais) — ou pula, que participa igual.');
       }
       const prev = state.contributions[key] || null;
       state.contributions[key] = {

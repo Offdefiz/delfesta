@@ -1804,16 +1804,17 @@ function contributionsHtml(){
 function contributionFormHtml(){
  const mine=S.me&&S.me.prelaunch?S.me.prelaunch.contribution:null;
  return `<div class="card prelaunch"><h2>🎁 Ajuda nos presentes?</h2>
-  <p>Estamos juntando uma <b>contribuição voluntária de R$ 5 a R$ 20</b> de quem
-  quiser, para comprar os <b>presentes do leilão e da lojinha</b> que a família
-  vai disputar com delfins no dia 25.</p>
+  <p>Estamos juntando uma <b>contribuição voluntária</b> de quem quiser —
+  a sugestão é de <b>R$ 5 a R$ 20</b>, e quem quiser e puder pode contribuir
+  com mais — para comprar os <b>presentes do leilão e da lojinha</b> que a
+  família vai disputar com delfins no dia 25.</p>
   <p class="muted">É só declarar aqui quanto você contribuiu — o recebimento você
   combina com o Daniel no grupo. Quem não contribuir participa igual, sem
   diferença nenhuma.</p>
   <div class="chip-row" style="justify-content:center">${[5,10,15,20].map(v=>
    `<button type="button" class="secondary" onclick="document.getElementById('contribAmount').value='${v}'">${money(v)}</button>`).join('')}</div>
-  <label for="contribAmount">Quanto você contribuiu? (R$ 5 a R$ 20)</label>
-  <input id="contribAmount" type="number" inputmode="decimal" min="5" max="20" step="0.01"
+  <label for="contribAmount">Quanto você contribuiu? (a partir de R$ 5)</label>
+  <input id="contribAmount" type="number" inputmode="decimal" min="5" step="0.01"
    placeholder="Ex.: 10" value="${mine||''}" style="font-size:24px;text-align:center;font-weight:800">
   <button class="big" style="width:100%;justify-content:center" onclick="declareContribution()"><span>Registrar minha contribuição</span></button>
   ${mine?`<button class="secondary" style="width:100%" onclick="removeContribution()">Retirar minha declaração</button>`
@@ -1823,7 +1824,7 @@ function contributionFormHtml(){
 async function declareContribution(){
  const raw=(($('contribAmount')||{}).value||'').replace(',','.');
  const amount=parseFloat(raw);
- if(!(amount>=5&&amount<=20)){ msg('A contribuição é de R$ 5 a R$ 20 — ou toca em “Agora não”.','warn'); return; }
+ if(!(amount>=5)){ msg('A contribuição começa em R$ 5 — sugestão de R$ 5 a R$ 20, pode ser mais. Ou toca em “Agora não”.','warn'); return; }
  const r=await partAction('declareContribution',{amount});
  if(r){ contribEditOpen=false; preserveRender(renderParticipant); }
 }
@@ -3803,7 +3804,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-espera-contagem-fotos';
+const APP_VERSION='2026-12-23-contribuicao-livre';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
