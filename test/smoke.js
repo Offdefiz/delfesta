@@ -52,12 +52,43 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     r = await req('POST', '/api/host/setup', { partyName: 'Natal Teste', pin: '1234', pinConfirm: '1234' });
     check('criar festa + PIN (código padrão natal)', r.status === 200 && r.data.token && r.data.partyCode === 'natal', JSON.stringify(r.data));
-    const host = r.data.token, code = r.data.partyCode;
+    let host = r.data.token; const code = r.data.partyCode;
 
     r = await req('POST', '/api/host/login', { pin: '0000' });
     check('login com PIN errado recusado', r.status === 401);
     r = await req('POST', '/api/host/login', { pin: '1234' });
     check('login do anfitrião', r.status === 200 && r.data.token);
+
+    // código próprio do anfitrião: separado do código da festa
+    r = await req('POST', '/api/host/login', { code: 'natal' });
+    check('código da festa (natal) NÃO entra no anfitrião', r.status === 401);
+    r = await req('POST', '/api/host/login', { code: '1234' });
+    check('código próprio do anfitrião entra', r.status === 200 && r.data.token);
+    const hostOldSession = r.data.token;
+    r = await req('POST', '/api/host/change-code', { currentCode: '0000', newCode: '5678', newCodeConfirm: '5678' }, host);
+    check('trocar código com atual errado é recusado', r.status === 401);
+    r = await req('POST', '/api/host/change-code', { currentCode: '1234', newCode: '5678', newCodeConfirm: '9999' }, host);
+    check('trocar código sem confirmação igual é recusado', r.status === 400);
+    r = await req('POST', '/api/host/change-code', { currentCode: '1234', newCode: '5678', newCodeConfirm: '5678' });
+    check('trocar código sem sessão de anfitrião é recusado', r.status === 401);
+    r = await req('POST', '/api/host/change-code', { currentCode: '1234', newCode: '5678', newCodeConfirm: '5678' }, host);
+    check('trocar código do anfitrião funciona e devolve sessão nova', r.status === 200 && r.data.token);
+    const hostNewSession = r.data.token;
+    r = await req('GET', '/api/state', null, hostOldSession);
+    check('sessão antiga de anfitrião cai após a troca', !(r.data.party && r.data.party.code));
+    r = await req('GET', '/api/state', null, hostNewSession);
+    check('sessão de quem trocou continua logada', r.data.party && r.data.party.code === 'natal');
+    r = await req('POST', '/api/host/login', { code: '1234' });
+    check('código antigo não entra mais', r.status === 401);
+    r = await req('POST', '/api/host/login', { code: '5678' });
+    check('código novo entra', r.status === 200 && r.data.token);
+    // volta pro código de teste usado no resto da suíte
+    r = await req('POST', '/api/host/change-code', { currentCode: '5678', newCode: '1234', newCodeConfirm: '1234' }, hostNewSession);
+    check('trocar de volta funciona (suíte segue com 1234)', r.status === 200 && r.data.token);
+    host = r.data.token; // sessão vigente após as trocas
+    r = await req('GET', '/api/state');
+    check('estado público/telão sem código nem hash do anfitrião',
+      !JSON.stringify(r.data).includes('pinHash') && !JSON.stringify(r.data).includes('pinSalt'));
 
     r = await req('POST', '/api/join', { partyCode: '000000', name: 'Ana' });
     check('código da festa errado recusado', r.status === 401);
@@ -102,7 +133,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-voltar-telao' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-codigo-anfitriao' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -660,7 +691,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-voltar-telao'") &&
+      home.includes("const APP_VERSION='2026-12-23-codigo-anfitriao'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -669,7 +700,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-voltar-telao' &&
+      ver.version === '2026-12-23-codigo-anfitriao' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -810,7 +841,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !docsText.includes('Daniel + Ceci') && !docsText.includes('central de jogos de celular') &&
       !docsText.includes('sorteia times'));
     check('frontend troca código nas Configurações e placeholder não fala 6 dígitos',
-      home.includes('changePartyCode') && home.includes('setPartyCode') &&
+      home.includes('changePartyCode') && home.includes('changeHostCode') && home.includes('Seu código de anfitrião') && home.includes('setPartyCode') &&
       home.includes('placeholder="código da festa"') && !home.includes('placeholder="6 dígitos"'));
 
     // reset preserva o código combinado (nada de aleatório novo)

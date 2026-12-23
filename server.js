@@ -1217,7 +1217,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-voltar-telao';
+const APP_VERSION = '2026-12-23-codigo-anfitriao';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1230,9 +1230,16 @@ function auth(req) {
   const t = (req.headers.authorization || '').replace(/^Bearer /, '');
   return verifyToken(t);
 }
+function hostCodeVersion() { return Number(state.party?.hostCodeVersion) || 0; }
 function requireHost(req, res) {
   const a = auth(req);
-  if (!a || a.role !== 'host') { res.status(401).json({ error: 'Sessão de anfitrião inválida. Entre com o PIN.' }); return null; }
+  // Token antigo (sem cv) vale enquanto o código nunca foi trocado:
+  // a sessão já logada do anfitrião não cai com esta formalização.
+  // Depois de uma troca, só token emitido com a versão nova entra.
+  if (!a || a.role !== 'host' || (Number(a.cv) || 0) !== hostCodeVersion()) {
+    res.status(401).json({ error: 'Sessão de anfitrião inválida. Entre com seu código próprio de anfitrião.' });
+    return null;
+  }
   return a;
 }
 function requireParticipant(req, res) {
@@ -1501,20 +1508,22 @@ let hostLockUntil = 0;
 let hostFailures = 0;
 
 app.post('/api/host/setup', (req, res) => {
-  if (state.party) return res.status(409).json({ error: 'A festa já existe. Entre com o PIN.' });
-  const { pin, pinConfirm, partyName } = req.body || {};
-  if (!/^\d{4,8}$/.test(String(pin || ''))) return res.status(400).json({ error: 'PIN deve ter de 4 a 8 dígitos.' });
+  if (state.party) return res.status(409).json({ error: 'A festa já existe. Entre com seu código próprio de anfitrião.' });
+  const pin = (req.body || {}).code ?? (req.body || {}).pin;
+  const pinConfirm = (req.body || {}).codeConfirm ?? (req.body || {}).pinConfirm;
+  const { partyName } = req.body || {};
+  if (!/^\d{4,8}$/.test(String(pin || ''))) return res.status(400).json({ error: 'Seu código de anfitrião deve ter de 4 a 8 dígitos.' });
   // Correção da armadilha nº 1: confirmação dupla do PIN na criação.
-  if (String(pin) !== String(pinConfirm)) return res.status(400).json({ error: 'PIN e confirmação não batem. Digite de novo.' });
+  if (String(pin) !== String(pinConfirm)) return res.status(400).json({ error: 'Código e confirmação não batem. Digite de novo.' });
   const salt = crypto.randomBytes(16).toString('hex');
   state.party = {
     name: String(partyName || 'Festa da família').slice(0, 80),
     code: DEFAULT_PARTY_CODE, codeCustomized: true, codeVersion: 2, phase: 'preparacao',
-    pinSalt: salt, pinHash: hashPin(pin, salt), createdAt: Date.now(),
+    pinSalt: salt, pinHash: hashPin(pin, salt), hostCodeVersion: 0, createdAt: Date.now(),
   };
   feed(`Festa "${state.party.name}" criada!`);
   save();
-  res.json({ token: makeToken({ role: 'host' }), partyCode: state.party.code });
+  res.json({ token: makeToken({ role: 'host', cv: hostCodeVersion() }), partyCode: state.party.code });
 });
 
 app.post('/api/host/login', (req, res) => {
@@ -1525,7 +1534,7 @@ app.post('/api/host/login', (req, res) => {
   if (attempts.length >= 10 || now < hostLockUntil) {
     return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto e tente de novo.' });
   }
-  const { pin } = req.body || {};
+  const pin = (req.body || {}).code ?? (req.body || {}).pin;
   const ok = crypto.timingSafeEqual(
     Buffer.from(hashPin(pin || '', state.party.pinSalt)),
     Buffer.from(state.party.pinHash)
@@ -1535,11 +1544,59 @@ app.post('/api/host/login', (req, res) => {
     loginAttempts.set(ip, attempts);
     hostFailures += 1;
     if (hostFailures >= 5) { hostLockUntil = now + 60_000; hostFailures = 0; }
-    return res.status(401).json({ error: 'PIN incorreto.' });
+    return res.status(401).json({ error: 'Código de anfitrião incorreto. O código da festa não entra aqui.' });
   }
   hostFailures = 0;
   loginAttempts.delete(ip);
-  res.json({ token: makeToken({ role: 'host' }), partyCode: state.party.code });
+  res.json({ token: makeToken({ role: 'host', cv: hostCodeVersion() }), partyCode: state.party.code });
+});
+
+// Troca do código próprio do anfitrião: exige sessão de anfitrião E o
+// código atual. O código nunca sai em estado público/telão/QR (só o
+// hash com salt fica no estado privado). Ao trocar, a versão sobe e
+// sessões antigas de anfitrião caem; quem trocou recebe token novo e
+// continua logado sem interrupção.
+app.post('/api/host/change-code', async (req, res) => {
+  if (!requireHost(req, res)) return;
+  if (!state.party) return res.status(404).json({ error: 'Nenhuma festa criada ainda.' });
+  const now = Date.now();
+  const ip = req.ip || 'local';
+  const attempts = (loginAttempts.get(ip) || []).filter((ts) => now - ts < 60_000);
+  if (attempts.length >= 10 || now < hostLockUntil) {
+    return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto e tente de novo.' });
+  }
+  const current = String((req.body || {}).currentCode ?? (req.body || {}).currentPin ?? '');
+  const next = String((req.body || {}).newCode ?? (req.body || {}).newPin ?? '');
+  const confirm = String((req.body || {}).newCodeConfirm ?? (req.body || {}).newPinConfirm ?? '');
+  const currentOk = crypto.timingSafeEqual(
+    Buffer.from(hashPin(current, state.party.pinSalt)),
+    Buffer.from(state.party.pinHash)
+  );
+  if (!currentOk) {
+    attempts.push(now);
+    loginAttempts.set(ip, attempts);
+    hostFailures += 1;
+    if (hostFailures >= 5) { hostLockUntil = now + 60_000; hostFailures = 0; }
+    return res.status(401).json({ error: 'Código atual incorreto. Nada foi trocado.' });
+  }
+  if (!/^\d{4,8}$/.test(next)) return res.status(400).json({ error: 'O código novo deve ter de 4 a 8 dígitos.' });
+  if (next !== confirm) return res.status(400).json({ error: 'Código novo e confirmação não batem. Nada foi trocado.' });
+  if (next === current) return res.status(400).json({ error: 'O código novo é igual ao atual. Escolha outro.' });
+  if (next.toLowerCase() === String(state.party.code).toLowerCase()) {
+    return res.status(400).json({ error: 'Seu código de anfitrião não pode ser o código da festa.' });
+  }
+  const before = { pinSalt: state.party.pinSalt, pinHash: state.party.pinHash, hostCodeVersion: state.party.hostCodeVersion };
+  const salt = crypto.randomBytes(16).toString('hex');
+  state.party.pinSalt = salt;
+  state.party.pinHash = hashPin(next, salt);
+  state.party.hostCodeVersion = hostCodeVersion() + 1;
+  hostFailures = 0;
+  loginAttempts.delete(ip);
+  try { await save(); } catch {
+    Object.assign(state.party, before);
+    return res.status(503).json({ error: 'Não consegui salvar agora. Confira a conexão e tente de novo — nada foi trocado.' });
+  }
+  res.json({ ok: true, token: makeToken({ role: 'host', cv: hostCodeVersion() }) });
 });
 
 // Trava simples contra força bruta no código da festa/pessoal.
@@ -1634,7 +1691,10 @@ app.post('/api/join', async (req, res) => {
 
 app.get('/api/state', (req, res) => {
   const a = auth(req);
-  const role = a ? a.role : 'telao';
+  // Sessão de anfitrião de código antigo não lê estado de anfitrião:
+  // cai para a visão pública do telão.
+  const role = a && a.role === 'host' && (Number(a.cv) || 0) !== hostCodeVersion()
+    ? 'telao' : (a ? a.role : 'telao');
   res.json(publicState(role, a && a.personId));
 });
 

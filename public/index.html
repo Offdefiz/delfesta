@@ -1011,17 +1011,18 @@
  <div class="card" id="setupBox">
  <h2> Criar a festa</h2>
  <label for="setupName">Nome da festa</label><input id="setupName" placeholder="Natal da família Delfino 2026" autocomplete="off">
- <label for="setupPin">Crie seu PIN de anfitrião (4 a 8 dígitos)</label>
+ <label for="setupPin">Crie seu código próprio de anfitrião (4 a 8 dígitos)</label>
  <input id="setupPin" type="password" inputmode="numeric" autocomplete="new-password">
- <label for="setupPin2">Repita o PIN para confirmar</label>
+ <label for="setupPin2">Repita o código para confirmar</label>
  <input id="setupPin2" type="password" inputmode="numeric" autocomplete="new-password"
  onkeydown="if(event.key==='Enter')hostSetup()">
  <button class="big" onclick="hostSetup()"><span class="ic"></span><span>Criar festa</span></button>
- <p class="muted">Guarde esse PIN: é ele que comanda a festa. A confirmação dupla evita criar com PIN errado e ficar trancado para fora.</p>
+ <p class="muted">Esse código é só seu, separado do código da festa que a família usa. Guarde ele fora do celular: não tem recuperação por e-mail ou SMS, e é ele que comanda a festa.</p>
  </div>
  <div class="card" id="loginBox">
  <h2> Anfitrião — entrar</h2>
- <label for="loginPin">Seu PIN</label>
+ <p class="muted">Aqui entra só o seu código próprio de anfitrião. O código da festa é para a família e não abre este painel.</p>
+ <label for="loginPin">Seu código de anfitrião</label>
  <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password"
  onkeydown="if(event.key==='Enter')hostLogin()">
  <button class="big" onclick="hostLogin()"><span class="ic"></span><span>Entrar</span></button>
@@ -2467,6 +2468,15 @@ function renderHost(){
  <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
  <div class="row"><input id="newPartyCode" inputmode="numeric" maxlength="8" placeholder="Novo código (4 a 8 dígitos)" aria-label="Novo código da festa">
  <button onclick="changePartyCode()">Trocar código</button></div>
+ <h3>🔐 Seu código de anfitrião</h3>
+ <p class="muted">Código próprio seu, separado do código da festa e do código pessoal de cada convidado. Ele nunca aparece no telão, no QR nem no celular da família. <b>Não tem recuperação por e-mail ou SMS</b> — guarde o código fora do celular. Ao trocar, esta sessão continua logada e as outras sessões de anfitrião precisam entrar com o código novo.</p>
+ <label for="hostCodeCurrent">Código atual</label>
+ <input id="hostCodeCurrent" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8">
+ <label for="hostCodeNew">Código novo (4 a 8 dígitos)</label>
+ <input id="hostCodeNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">
+ <label for="hostCodeNew2">Repita o código novo</label>
+ <input id="hostCodeNew2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">
+ <button onclick="changeHostCode()">Trocar meu código de anfitrião</button>
  <h3> Missões secretas</h3>
  <p class="muted">Distribui em silêncio para quem já entrou e ainda não tem missão. Nada aparece no telão.</p>
  ${(S.missions||[]).map(m=>`<div class="team"><div><b>${esc(m.personName||'?')}</b><div class="muted">${esc(m.text)}</div></div>
@@ -2521,7 +2531,7 @@ function renderHost(){
  <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})"> Premiação</button>
  <button class="secondary" onclick="hostAction('setPhase',{phase:'encerrada'})">Encerrar</button>
  </div>
- <button class="danger" onclick="confirmHostAction('Apagar a festa atual e começar outra? O PIN continua o mesmo.','resetParty')">Nova festa (apaga estado atual)</button>
+ <button class="danger" onclick="confirmHostAction('Apagar a festa atual e começar outra? Seu código de anfitrião continua o mesmo.','resetParty')">Nova festa (apaga estado atual)</button>
  </details>
  <div class="card" id="host-feed"><h2> Acontecendo</h2>${feedHtml()}</div>`;
 }
@@ -2541,6 +2551,21 @@ async function changePartyCode(){
  if(await askConfirm({title:'Trocar o código da festa para '+code+'?',body:'Quem ainda não entrou só entra com o código novo. O QR do telão passa a levar o código novo.',okLabel:'Trocar código'}))
  hostAction('setPartyCode',{code});
  else msg('Código não trocado.','warn');
+}
+async function changeHostCode(){
+ const current=$('hostCodeCurrent').value.trim(), next=$('hostCodeNew').value.trim(), confirm=$('hostCodeNew2').value.trim();
+ if(!/^\d{4,8}$/.test(next)){ msg('O código novo deve ter de 4 a 8 dígitos.','err'); return; }
+ if(next!==confirm){ msg('Código novo e confirmação não batem. Nada foi trocado.','err'); return; }
+ if(!(await askConfirm({title:'Trocar seu código de anfitrião?',body:'Vale na hora. Esta sessão continua logada; outras sessões de anfitrião vão precisar do código novo. Não tem recuperação por e-mail ou SMS: guarde o código fora do celular.',okLabel:'Trocar meu código'}))){
+  msg('Código não trocado.','warn'); return;
+ }
+ try{
+  const r=await post('/api/host/change-code',{currentCode:current,newCode:next,newCodeConfirm:confirm},hostToken);
+  if(r.token){ hostToken=r.token; localStorage.setItem('delfesta_host',hostToken); }
+  ['hostCodeCurrent','hostCodeNew','hostCodeNew2'].forEach(id=>{ if($(id)) $(id).value=''; });
+  msg('🔐 Seu código de anfitrião foi trocado. Guarde ele fora do celular.');
+  refresh(true);
+ }catch(e){ msg(e.message,'err'); }
 }
 async function renameGuest(rosterId,current){
  const name=await askConfirm({title:'Nome de exibição deste convidado',input:current,okLabel:'Salvar nome'});
@@ -2944,7 +2969,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-voltar-telao';
+const APP_VERSION='2026-12-23-codigo-anfitriao';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
