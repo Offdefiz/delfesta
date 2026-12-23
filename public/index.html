@@ -627,13 +627,13 @@ async function api(path,opts={},token){
 }
 const post=(path,body,token)=>api(path,{method:'POST',body:JSON.stringify(body)},token);
 
-let lastStateJson='', pollDelay=2500, pollTimer=null, refreshing=false;
+let lastStateJson='', pollDelay=1000, pollTimer=null, refreshing=false;
 async function refresh(force){
  if(refreshing) return; refreshing=true;
  try{
  const token = view==='host'?hostToken : view==='participant'?partToken : '';
  const fresh=await api('/api/state',{},token||undefined);
- pollDelay=2500;
+ pollDelay=1000;
  if(window.__offline){ window.__offline=false; $('connBanner').classList.remove('on'); msg(' Conexão de volta — tela atualizada!'); }
  const json=JSON.stringify(fresh);
  const changed=force||json!==lastStateJson;
@@ -1220,7 +1220,7 @@ function toggleFullscreen(){
 }
 
 /* ---------- preservar o que a pessoa está fazendo entre atualizações ----------
- O polling redesenha a tela a cada 2,5s; sem isto, texto digitado e o
+ O polling busca o estado a cada 1s e só redesenha se mudou; sem isto, texto digitado e o
  texto some no meio. Guardamos os campos digitados. */
 let clearInputsOnce=false;
 function preserveRender(renderFn){

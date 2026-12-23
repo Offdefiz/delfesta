@@ -571,7 +571,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('max-width:340px') && home.includes('max-width:480px') &&
       home.includes('min-width:1600px') && home.includes('tabular-nums'));
     check('conexão: banner, backoff e reconexão imediata',
-      home.includes('connBanner') && home.includes('pollDelay') &&
+      home.includes('connBanner') && home.includes('pollDelay=1000') && !home.includes('pollDelay=2500') &&
       home.includes("addEventListener('online'") && home.includes('visibilitychange'));
     check('feedback específico e trava de duplo toque',
       home.includes('HOST_FEEDBACK') && home.includes('Voto registrado') &&
