@@ -910,6 +910,35 @@
  .catalog-discreet{opacity:.6;font-size:16px}
  .catalog-discreet:hover,.catalog-discreet:focus-visible{opacity:1}
  .switch-person{width:100%;min-height:60px;font-size:18px}
+ /* Correções do teste por personas (23/12/2026): botão nunca nasce
+ atrás de barra fixa/sticky; aviso não intercepta clique; confirmação
+ no centro da tela; contraste explícito nos cartões claros. */
+ button,input,select,textarea,details.mais,.card{scroll-margin-top:170px;scroll-margin-bottom:150px}
+ #msg{pointer-events:none}
+ .confirm-overlay{align-items:center;overflow-y:auto}
+ .confirm-card{margin:auto 0}
+ body.confirm-open{overflow:hidden}
+ body:not([data-view="telao"]) .bid-row{color:#2e2118;background:#fffdf7}
+ body:not([data-view="telao"]) .bid-row.top{color:#3a2a00;background:#fdf3d7}
+ body:not([data-view="telao"]) .bid-row .when{color:#5f4b36}
+ .karaoke-add-panel{color:#2e2118}
+ .karaoke-add-panel input{background:#fff;color:#2e2118;border-color:#d8c9ae}
+ .karaoke-add-panel input::placeholder{color:#6b5844;opacity:1}
+ body[data-device="tv"] .karaoke-add-panel{background:rgba(255,255,255,.94)}
+ details.mais{color:#2e2118}
+ details.mais>summary{color:#2e2118}
+ body[data-device="tv"] details.mais{background:#fffaf1}
+ .auction-item,.shop-item{color:#2e2118}
+ body[data-device="tv"] .auction-item,body[data-device="tv"] .shop-item{background:rgba(255,255,255,.94)}
+ .auction-card{padding-bottom:26px}
+ .auction-offer{position:sticky;bottom:calc(104px + env(safe-area-inset-bottom));z-index:5;
+  box-shadow:0 18px 42px rgba(15,23,42,.35)}
+ .queue-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+ .queue-remove{min-height:52px;padding:8px 14px;border-radius:999px;font-weight:850}
+ .guest-search{font-size:20px;min-height:64px}
+ .house-jump{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+ .house-jump button{min-height:52px;padding:8px 14px;border-radius:999px}
+ .house-title{scroll-margin-top:170px}
 </style>
 </head>
 <body>
@@ -1015,7 +1044,7 @@
  <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic"></span><span>Ver a lista e escolher meu nome</span></button>
  <div id="rosterBox" class="hidden">
  <label for="guestSearch">Quem é você? Toque no seu nome</label>
- <input id="guestSearch" placeholder=" Buscar meu nome…" autocomplete="off" oninput="renderRoster()">
+ <input id="guestSearch" class="guest-search" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()"><div class="house-jump" aria-label="Ir para uma casa"><button type="button" class="secondary" onclick="document.getElementById('house-1')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 1</button><button type="button" class="secondary" onclick="document.getElementById('house-2')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 2</button><button type="button" class="secondary" onclick="document.getElementById('house-3')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 3</button><button type="button" class="secondary" onclick="document.getElementById('house-4')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 4</button><button type="button" class="secondary" onclick="document.getElementById('house-5')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 5</button><button type="button" class="secondary" onclick="document.getElementById('house-6')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 6</button><button type="button" class="secondary" onclick="document.getElementById('house-7')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 7</button></div>
  <div id="rosterList"></div>
  <div id="selectedBox" class="hidden">
  <div id="selectedInfo" class="okmsg"></div>
@@ -1190,7 +1219,9 @@ async function loadRoster(){
  $('rosterBox').classList.remove('hidden');
  $('selectedBox').classList.add('hidden');
  renderRoster();
- $('guestSearch').focus({preventScroll:true});
+ const fromQr=new URLSearchParams(location.search).has('code');
+ if(fromQr) $('rosterBox').scrollIntoView({block:'start'});
+ else $('guestSearch').focus({preventScroll:true});
  }catch(e){ msg(e.message,'err'); }
 }
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -1203,7 +1234,7 @@ function renderRoster(){
  if(!guests.length) continue;
  const present=rosterGuests.filter(g=>g.house===h&&g.present).length;
  const total=rosterGuests.filter(g=>g.house===h).length;
- html+=`<div class="house-title"> Casa ${h} <span class="count">${present}/${total} já entraram</span></div><div class="guest-grid">`;
+ html+=`<div class="house-title" id="house-${h}"> Casa ${h} <span class="count">${present}/${total} já entraram</span></div><div class="guest-grid">`;
  html+=guests.map(g=>g.noApp
  ?`<div class="guest taken" aria-disabled="true">
  <span class="who"><b>${esc(g.name)} </b>${g.note?`<small>${esc(g.note)}</small>`:''}</span>
@@ -1266,7 +1297,7 @@ async function joinFreeName(){
  ou Esc. Erro da ação continua visível via msg(). */
 let confirmResolve=null;
 function closeConfirm(value){
- $('confirmBox').classList.add('hidden');
+ $('confirmBox').classList.add('hidden'); document.body.classList.remove('confirm-open');
  const r=confirmResolve; confirmResolve=null;
  if(r) r(value);
 }
@@ -1283,7 +1314,8 @@ function askConfirm({title,body='',okLabel='Confirmar',cancelLabel='Voltar',dang
   const ok=$('confirmOk'), cancel=$('confirmCancel');
   ok.textContent=okLabel; cancel.textContent=cancelLabel;
   ok.className=danger?'danger':'';
-  $('confirmBox').classList.remove('hidden');
+  $('confirmBox').classList.remove('hidden'); document.body.classList.add('confirm-open');
+  $('confirmBox').scrollTop=0;
   ok.onclick=()=>closeConfirm(input!==null&&input!==undefined?inp.value:true);
   cancel.onclick=()=>closeConfirm(input!==null&&input!==undefined?null:false);
   $('confirmBox').onclick=e=>{ if(e.target===$('confirmBox')) closeConfirm(input!==null&&input!==undefined?null:false); };
@@ -1328,7 +1360,8 @@ const HOST_FEEDBACK={
  karaokeClearQueue:'Fila do karaokê limpa.',
 };
 async function guardedAction(fn){
- if(actionBusy) return; actionBusy=true;
+ if(actionBusy){ msg('Aguarde um instante — a ação anterior ainda está terminando.','warn'); return null; }
+ actionBusy=true;
  const btn=document.activeElement;
  if(btn&&btn.tagName==='BUTTON') btn.setAttribute('aria-busy','true');
  try{ return await fn(); }
@@ -1345,7 +1378,7 @@ async function hostAction(action,payload={}){
 const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.',
  transfer:'', buyShopItem:'', karaokeVote:'',
  auctionBid:'',
- karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!'};
+ karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
 async function partAction(action,payload={}){
  return guardedAction(async()=>{
  try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); clearInputsOnce=true;
@@ -1673,7 +1706,7 @@ function auctionHtml(){
  const balance=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
  const next=a.nextBid||a.minPrice;
  const quick=[0,4,9,19].map(d=>next+d).filter(v=>v<=balance);
- return `<div class="card"><h2>🔨 Leilão ao vivo</h2>${photo}
+ return `<div class="card auction-card"><h2>🔨 Leilão ao vivo</h2>${photo}
  <p class="auction-joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
  ${a.currentBid
   ?`<div class="auction-current"><span class="amt">${a.currentBid}</span>
@@ -1686,7 +1719,7 @@ function auctionHtml(){
   :`<label for="auctionBidAmount">Seu lance (mínimo ${next} delfins)</label>
    <div class="chip-row">${quick.map(v=>`<button type="button" class="secondary" onclick="setAuctionBid(${v})">${v}</button>`).join('')}</div>
    <input id="auctionBidAmount" type="number" inputmode="numeric" min="${next}" max="${balance}" placeholder="Mínimo ${next}">
-   <button class="big" style="justify-content:center" onclick="submitBid()"><span>🔨 Ofertar</span></button>
+   <button type="button" class="big auction-offer" style="justify-content:center" onclick="submitBid()"><span>🔨 Ofertar</span></button>
    <p class="muted">Lance é compromisso: se você vencer, o valor sai do seu saldo na hora do VENDIDO. Quem perde não paga nada.</p>`}
  <h3>Lances</h3>${auctionBidsHtml(a,12)}
  </div>`;
@@ -1850,9 +1883,9 @@ function karaokeHtml(){
  const queueHtml=k.queue.length?k.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
  <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
  <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span>
- ${q.personId===me.id&&i>0&&ecoOn()?(me.karaokeSkipUsed
+ ${q.personId===me.id?`<span class="queue-actions">${i>0&&ecoOn()?(me.karaokeSkipUsed
  ?`<button type="button" class="queue-skip" disabled>Furar fila<small>já usou (1x por pessoa)</small></button>`
- :`<button type="button" class="queue-skip" ${myBalance<30?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>30 delfins · 1x por pessoa${myBalance<30?' · saldo '+myBalance:''}</small></button>`):''}</div>`).join('')
+ :`<button type="button" class="queue-skip" ${myBalance<30?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>30 delfins · 1x por pessoa${myBalance<30?' · saldo '+myBalance:''}</small></button>`):''}<button type="button" class="secondary queue-remove" onclick="removeOwnKaraoke('${q.id}')">Tirar da fila</button></span>`:''}</div>`).join('')
  :'<p class="muted">Fila vazia. Peça a primeira música!</p>';
  const mySongs=k.queue.map((q,i)=>({...q,pos:i+1})).filter(q=>q.personId===me.id);
  const addLabel=mySongs.length>=2?'Fila cheia pra você (2 pedidos)':'Adicionar música';
@@ -1892,6 +1925,15 @@ function karaokeHtml(){
  }
  return `<div class="card"><h2>Karaokê</h2>${now}${lastHtml}${addButton}${panelHtml}
  <h3>Fila</h3>${queueHtml}</div>`;
+}
+async function removeOwnKaraoke(queueId){
+ const q=karaokeState().queue.find(x=>x.id===queueId);
+ if(!q){ msg('Essa música já saiu da fila.','warn'); refresh(true); return; }
+ if(!await askConfirm({title:'Tirar "'+q.title+'" da fila?',
+  body:'Só sai o seu pedido. '+(q.skipPaid?'Os 30 delfins do furo de fila não voltam.':'Nenhum delfin é cobrado.'),
+  okLabel:'Tirar da fila',danger:true})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
+ const r=await partAction('karaokeRemoveOwn',{queueId});
+ if(r) msg('Música tirada da fila.');
 }
 async function skipKaraokeQueue(queueId,pos){
  const bal=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
@@ -2902,7 +2944,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-ux-auditoria';
+const APP_VERSION='2026-12-23-personas-fix';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(pendingQueueStart){ cancelQueueStart(); return true; }
@@ -3122,10 +3164,19 @@ window.addEventListener('message',e=>{
  if(directSong) setTimeout(()=>{ if(directSong){ ytErrorMsg=''; stopDirectSong(); } },4500);
 });
 /* Indicadores de rolagem do telão (dashboard/lista cortados na TV) */
+function telaoMaxScroll(){
+ return Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+}
+function clampTelaoScroll(){
+ if(view!=='telao') return 0;
+ const max=telaoMaxScroll();
+ if(window.scrollY>max+1) window.scrollTo({top:max,behavior:'instant'});
+ return max;
+}
 function updateScrollHints(){
  if(view!=='telao') return;
- const max=document.documentElement.scrollHeight-window.innerHeight;
- const y=window.scrollY;
+ const max=clampTelaoScroll();
+ const y=Math.min(window.scrollY,max);
  let down=document.getElementById('scrollHintDown'), up=document.getElementById('scrollHintUp');
  if(!down){ down=document.createElement('div'); down.id='scrollHintDown'; down.className='scroll-hint down'; down.textContent='▼ tem mais — seta pra baixo'; document.body.appendChild(down); }
  if(!up){ up=document.createElement('div'); up.id='scrollHintUp'; up.className='scroll-hint up'; up.textContent='▲ seta pra cima volta'; document.body.appendChild(up); }
@@ -3283,7 +3334,7 @@ function renderTelao(){
  }
  if(!fb&&!telaoFocusInit) fb=$(primaryId);
  if(fb) fb.focus({preventScroll:true});
- if(lastTelaoEffectiveView===effectiveView&&!stateChanged&&savedScrollY>0) window.scrollTo({top:savedScrollY,behavior:'instant'});
+ if(lastTelaoEffectiveView===effectiveView&&!stateChanged&&savedScrollY>0) window.scrollTo({top:Math.min(savedScrollY,telaoMaxScroll()),behavior:'instant'});
  lastTelaoEffectiveView=effectiveView;
  telaoLastStateKey=stateKey;
  telaoFocusInit=true;
@@ -3434,7 +3485,9 @@ document.addEventListener('keydown',e=>{
   if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!document.querySelector('#telao .yt-stage.full')){
    /* Fim dos focáveis naquela direção: rola o resto da página.
       Em tela cheia não rola nada atrás do vídeo: foco fica onde está. */
-   window.scrollBy({top:(e.key==='ArrowDown'?1:-1)*Math.round(window.innerHeight*0.7),behavior:'smooth'});
+   const max=telaoMaxScroll();
+   const target=Math.max(0,Math.min(max,window.scrollY+(e.key==='ArrowDown'?1:-1)*Math.round(window.innerHeight*0.7)));
+   window.scrollTo({top:target,behavior:'smooth'});
    setTimeout(updateScrollHints,350);
   }
  }

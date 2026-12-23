@@ -102,7 +102,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-ux-auditoria' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
+      telao.appVersion === '2026-12-23-personas-fix' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -654,7 +654,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-ux-auditoria'") &&
+      home.includes("const APP_VERSION='2026-12-23-personas-fix'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -663,7 +663,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-ux-auditoria' &&
+      ver.version === '2026-12-23-personas-fix' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -677,7 +677,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('Voltando pra lista pra escolher outra música'));
     check('dashboard rola com setas do controle: cartões focáveis, rolagem de página e indicadores',
       home.includes('class="card dash-card" id="dashCard1" tabindex="0"') &&
-      home.includes('#telao [tabindex="0"]') && home.includes('window.scrollBy') &&
+      home.includes('#telao [tabindex="0"]') && home.includes('clampTelaoScroll') &&
       home.includes('scroll-hint') && home.includes('tem mais — seta pra baixo') &&
       home.includes('fb.focus({preventScroll:true})') &&
       home.includes('lastTelaoEffectiveView===effectiveView'));
@@ -1379,6 +1379,46 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ux desfazer: encerrar momento restaura o momento',
       r.status === 200 && !!(await req('GET', '/api/state')).data.moment);
     await req('POST', '/api/host/action', { action: 'clearMoment' }, host);
+
+    // correções do teste por personas: própria música, contraste,
+    // Ofertar visível, QR com código, lista buscável e telão sem vazio
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRequest', catalogIndex: 4 }, duda);
+    const ownQueueId = r.data.queueId;
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRemoveOwn', queueId: ownQueueId }, rafa);
+    check('personas: ninguém tira música de outra pessoa da fila',
+      r.status === 400 && /só pode tirar/.test(r.data.error || ''));
+    r = await req('POST', '/api/participant/action',
+      { action: 'karaokeRemoveOwn', queueId: ownQueueId }, duda);
+    check('personas: participante tira a própria música da fila',
+      r.status === 200 &&
+      !(await req('GET', '/api/state')).data.karaoke.queue.some((q) => q.id === ownQueueId),
+      JSON.stringify(r.data));
+    const homePersonas = await (await fetch(BASE + '/')).text();
+    check('personas: confirmação central, aviso sem interceptar clique e ação ocupada avisa',
+      homePersonas.includes('.confirm-overlay{align-items:center') &&
+      homePersonas.includes('#msg{pointer-events:none}') &&
+      homePersonas.includes('scroll-margin-bottom:150px') &&
+      homePersonas.includes('ação anterior ainda está terminando') &&
+      homePersonas.includes('function removeOwnKaraoke') &&
+      homePersonas.includes('Tirar da fila'));
+    check('personas: contraste explícito em busca, Mais e lance',
+      homePersonas.includes('.karaoke-add-panel input{background:#fff;color:#2e2118') &&
+      homePersonas.includes('details.mais{color:#2e2118}') &&
+      homePersonas.includes('.bid-row.top{color:#3a2a00;background:#fdf3d7}'));
+    check('personas: Ofertar nasce acima da barra inferior',
+      homePersonas.includes('class="big auction-offer"') &&
+      homePersonas.includes('.auction-offer{position:sticky;bottom:calc(104px'));
+    check('personas: QR embute código e lista tem busca/atalhos por casa',
+      homePersonas.includes("location.origin+'/'+(code?'?code='+encodeURIComponent(code):'')") &&
+      homePersonas.includes('class="guest-search"') &&
+      homePersonas.includes('house-jump') &&
+      homePersonas.includes("id=\"house-${h}\""));
+    check('personas: telão limita rolagem ao conteúdo real',
+      homePersonas.includes('function clampTelaoScroll') &&
+      homePersonas.includes('Math.min(max,window.scrollY') &&
+      homePersonas.includes('Math.min(savedScrollY,telaoMaxScroll())'));
 
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);

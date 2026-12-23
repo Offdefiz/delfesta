@@ -1189,7 +1189,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-ux-auditoria';
+const APP_VERSION = '2026-12-23-personas-fix';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -2712,6 +2712,18 @@ app.post('/api/participant/action', async (req, res) => {
       feed(`🎤 ${me.name} furou a fila do karaokê com "${item.title}"!`);
       return done({ balance: effectiveBalance(me.id), position: 1, queueId: item.id, title: item.title,
         message: `"${item.title}" furou a fila por ${SKIP_QUEUE_PRICE} delfins e agora é a nº 1. Saldo: ${effectiveBalance(me.id)} delfins.` });
+    }
+    case 'karaokeRemoveOwn': {
+      ensureEconomyShapes();
+      const idx = state.karaoke.queue.findIndex((q) => q.id === p.queueId);
+      if (idx < 0) return fail('Essa música já saiu da fila.');
+      if (state.karaoke.queue[idx].personId !== me.id) {
+        return fail('Você só pode tirar da fila uma música pedida por você.');
+      }
+      const [removed] = state.karaoke.queue.splice(idx, 1);
+      feed(`🎤 ${me.name} tirou "${removed.title}" da fila do karaokê`);
+      return done({ queueId: removed.id, title: removed.title,
+        message: `"${removed.title}" saiu da fila.` });
     }
     case 'karaokeVote': {
       ensureEconomyShapes();
