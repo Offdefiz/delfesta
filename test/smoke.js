@@ -648,12 +648,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directPauseBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-controle-telao5'") &&
+      home.includes("const APP_VERSION='2026-12-23-adicionar-musica6'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,45000)'));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-controle-telao5' &&
+      ver.version === '2026-12-23-adicionar-musica6' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -671,9 +671,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('scroll-hint') && home.includes('tem mais — seta pra baixo') &&
       home.includes('fb.focus({preventScroll:true})') &&
       home.includes('lastTelaoEffectiveView===effectiveView'));
-    check('karaokê pedido pelo celular: busca por nome, link conferido e troca automática',
-      home.includes('requestKaraokeSearch') && home.includes('Buscar karaokê e pedir') &&
-      home.includes('openOfficialYouTube') && home.includes('Abrir no YouTube da TV'));
+    check('karaokê pedido pelo celular: botão Adicionar música, busca inteligente e só karaokê',
+      home.includes('id="karaokeAddBtn"') && home.includes('Adicionar música') &&
+      home.includes('function toggleKaraokeAdd') && home.includes('Voltar para a fila') &&
+      home.includes('function searchKaraokeOptions') && home.includes('/api/participant/karaoke-search') &&
+      home.includes('Buscar opções de karaokê') && home.includes('nada de clipe ou música original') &&
+      home.includes('Seu pedido já está na fila') && home.includes('openOfficialYouTube') &&
+      home.includes('Abrir no YouTube da TV'));
     check('karaokê tela cheia x pequeno: palco cobre a TV, botão Diminuir/Tela cheia, voltar diminui antes de parar',
       home.includes('.yt-stage.full{position:fixed;inset:0') &&
       home.includes('function toggleYtSize') && home.includes('id="ytSizeBtn"') &&
@@ -944,6 +948,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'adjustCoins', personId: dudaId, amount: -999 }, host);
     check('delfins: ajuste do anfitrião não deixa saldo negativo', r.status === 400);
     await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+
+    // busca inteligente: erro de ortografia encontra a música certa e
+    // só apresenta karaokê com letra incorporável, nunca a original.
+    for (const [query, expected] of [
+      ['evidensias', 'Evidências'],
+      ['xeia de manias', 'Cheia de Manias'],
+      ['tempo perdiddo', 'Tempo Perdido'],
+    ]) {
+      r = await req('POST', '/api/participant/karaoke-search', { query }, duda);
+      check(`busca inteligente entende "${query}"`,
+        r.status === 200 && r.data.options?.[0]?.title === expected &&
+        r.data.options.every((o) => o.embeddable && o.videoId &&
+          o.kind === 'karaoke-com-letra'),
+        JSON.stringify(r.data).slice(0, 500));
+    }
+    r = await req('POST', '/api/participant/karaoke-search', { query: 'zzzzqqqq inexistente' }, duda);
+    check('busca inteligente sem compatível devolve lista vazia ou sugestões do catálogo',
+      r.status === 200 && Array.isArray(r.data.options) && Array.isArray(r.data.suggestions) &&
+      r.data.suggestions.every((o) => o.source === 'catalogo' && o.embeddable));
 
     // karaokê: pedir do catálogo já entra com vídeo; por link também; 1 por pessoa
     r = await req('POST', '/api/participant/action',

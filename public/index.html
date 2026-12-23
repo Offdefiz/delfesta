@@ -519,6 +519,21 @@
  .stars button.on{background:linear-gradient(180deg,#f0d48a,#d9a441);color:#4a3200}
  body[data-device="tv"] .stars button{background:rgba(255,255,255,.12);color:#b9c2d9;border-color:rgba(255,255,255,.25)}
  body[data-device="tv"] .stars button.on{background:linear-gradient(180deg,#f0d48a,#d9a441);color:#4a3200}
+ /* Botão principal da aba Karaokê do participante: grande, no topo do
+ card e fácil de tocar. O formulário só abre quando a pessoa chama. */
+ .karaoke-add{width:100%;min-height:72px;margin:14px 0 8px;padding:16px 20px;border-radius:22px;
+ display:flex;align-items:center;justify-content:center;gap:13px;font-size:21px;line-height:1.15}
+ .karaoke-add .plus{flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+ background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.45);font-size:30px;font-weight:500;line-height:1}
+ .karaoke-add .add-copy{text-align:left}
+ .karaoke-add .add-copy b{display:block}
+ .karaoke-add .add-copy small{display:block;margin-top:3px;font-size:14px;font-weight:650;opacity:.86}
+ .karaoke-add-panel{margin:10px 0 18px;padding:18px;border-radius:22px;
+ background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.68);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 12px 32px rgba(15,23,42,.10);
+ animation:paneIn .3s var(--ease) both}
+ .karaoke-add-panel h3{margin-top:0}
+ .karaoke-add-close{width:100%;min-height:56px;margin-top:14px}
  .queue-row{display:flex;gap:12px;align-items:center;padding:11px 14px;margin:8px 0;border-radius:18px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.6);color:var(--ink)}
  body[data-device="tv"] .queue-row{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18);color:#f2f4fa;font-size:22px;padding:14px 18px}
  .queue-row .pos-n{flex:none;width:38px;height:38px;border-radius:50%;background:var(--pine);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
@@ -1181,6 +1196,7 @@ function bugigangaHtml(){
  o polling de 1s não rouba texto nem foco de ninguém.
  ============================================================ */
 let pixOpen=false, receiveOpen=false, pixToId=null, pixQuery='', catalogQuery='', pixReceipt=null;
+let karaokeAddOpen=false, karaokeSmartQuery='', karaokeSmartResults=null, karaokeSmartSuggestions=[], karaokeSearching=false, karaokeSearchError='';
 let pendingPixId=new URLSearchParams(location.search).get('pix')||sessionStorage.getItem('delfesta_pix')||'';
 if(pendingPixId) sessionStorage.setItem('delfesta_pix',pendingPixId);
 let karaokeUnlocked=localStorage.getItem('delfesta_karaoke_unlocked')==='1';
@@ -1359,32 +1375,114 @@ async function submitBid(){
  if(!amount||amount<1){ msg('Informe seu lance em delfins.','warn'); return; }
  await partAction('auctionBid',{amount});
 }
+/* Busca tolerante também no catálogo local: acento, ordem das palavras
+ e erro comum de ortografia (evidensias, xeia, perdiddo) não escondem
+ a música certa. A busca completa, com opções do YouTube conferidas,
+ fica no servidor; aqui é só para ordenar o catálogo na hora. */
+function karaokeFuzzyText(v){
+ return norm(v).replace(/&/g,' e ').replace(/[^a-z0-9]+/g,' ').trim()
+ .replace(/\bch/g,'x').replace(/ph/g,'f').replace(/y/g,'i')
+ .replace(/c(?=[ei])/g,'s').replace(/z/g,'s').replace(/qu/g,'k')
+ .replace(/(.)\1+/g,'$1');
+}
+function karaokeEditDistance(a,b){
+ const rows=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+ let prev=rows[0]; rows[0]=i;
+ for(let j=1;j<=b.length;j++){
+ const old=rows[j];
+ rows[j]=Math.min(rows[j]+1,rows[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));
+ prev=old;
+ }
+ }
+ return rows[b.length];
+}
+function karaokeFuzzyScore(query,text){
+ const stop=new Set(['a','o','e','de','do','da','dos','das','em','no','na']);
+ const qTokens=karaokeFuzzyText(query).split(' ').filter(t=>t&&!stop.has(t));
+ const tTokens=karaokeFuzzyText(text).split(' ').filter(t=>t&&!stop.has(t));
+ if(!qTokens.length||!tTokens.length) return 0;
+ const tokenScores=qTokens.map(q=>Math.max(...tTokens.map(t=>{
+ if(q===t) return 1;
+ if(q.length>3&&(t.startsWith(q)||q.startsWith(t))) return .88;
+ return 1-karaokeEditDistance(q,t)/Math.max(q.length,t.length);
+ })));
+ return tokenScores.reduce((sum,n)=>sum+n,0)/tokenScores.length;
+}
 function catalogListHtml(){
- const q=norm(catalogQuery);
- const items=(karaokeState().catalog||[]).map((c,i)=>({...c,idx:i}))
- .filter(c=>!q||norm(c.title+' '+c.artist).includes(q));
- if(!items.length) return '<p class="muted">Nenhuma música do catálogo com essa busca. Cole um link do YouTube abaixo.</p>';
+ const q=catalogQuery.trim();
+ const items=(karaokeState().catalog||[]).map((c,i)=>({...c,idx:i,
+ score:q?Math.max(karaokeFuzzyScore(q,c.title),karaokeFuzzyScore(q,c.title+' '+c.artist)*.96):1}))
+ .filter(c=>!q||c.score>=.52)
+ .sort((a,b)=>b.score-a.score||a.idx-b.idx);
+ if(!items.length) return '<p class="muted">Nenhuma música parecida no catálogo. Usa a busca inteligente acima ou cola um link de karaokê abaixo.</p>';
  return items.map(c=>`<button type="button" class="guest" onclick="requestCatalog(${c.idx})">
- <span class="who"><b>${esc(c.title)}</b><small>${esc(c.artist)}${c.videoId?' · karaokê pronto':''}</small></span><span class="st">pedir</span></button>`).join('');
+ <span class="who"><b>${esc(c.title)}</b><small>${esc(c.artist)} · karaokê com letra</small></span><span class="st">adicionar</span></button>`).join('');
 }
 function onCatalogSearch(v){ catalogQuery=v; const el=$('karaokeCatalog'); if(el) el.innerHTML=catalogListHtml(); }
+function toggleKaraokeAdd(force){
+ karaokeAddOpen=typeof force==='boolean'?force:!karaokeAddOpen;
+ preserveRender(renderParticipant);
+ setTimeout(()=>{
+ const target=karaokeAddOpen?$('karaokeAddPanel'):$('karaokeAddBtn');
+ if(target) target.scrollIntoView({behavior:'smooth',block:'start'});
+ },60);
+}
+function closeKaraokeAdd(){ toggleKaraokeAdd(false); }
+function karaokeQueuedMessage(r){
+ if(r&&r.position) msg('Música adicionada! Você está na posição '+r.position+' da fila.');
+ else if(r&&r.message) msg(r.message);
+}
 async function requestCatalog(idx){
  const c=(karaokeState().catalog||[])[idx]; if(!c) return;
- await partAction('karaokeRequest',{catalogIndex:idx,title:c.title,artist:c.artist,videoId:c.videoId||undefined});
+ const r=await partAction('karaokeRequest',{catalogIndex:idx,title:c.title,artist:c.artist,videoId:c.videoId||undefined});
+ if(r){ karaokeAddOpen=false; preserveRender(renderParticipant); karaokeQueuedMessage(r); }
 }
-async function requestKaraokeSearch(){
- const query=(($('karaokeQuery')||{}).value||'').trim();
- if(!query){ msg('Escreve o nome da música (e do artista, se souber).','warn'); return; }
- msg('Procurando um karaokê dessa música que toque no telão…');
- const r=await partAction('karaokeRequest',{query});
- if(r&&r.message) msg(r.message);
+async function searchKaraokeOptions(){
+ const query=(($('karaokeQuery')||{}).value||karaokeSmartQuery||'').trim();
+ karaokeSmartQuery=query;
+ if(query.length<2){ msg('Escreve o nome da música, do seu jeito mesmo.','warn'); return; }
+ karaokeSearching=true; karaokeSearchError=''; karaokeSmartResults=null; karaokeSmartSuggestions=[];
+ preserveRender(renderParticipant);
+ try{
+ const r=await post('/api/participant/karaoke-search',{query},partToken);
+ karaokeSmartResults=Array.isArray(r.options)?r.options:[];
+ karaokeSmartSuggestions=Array.isArray(r.suggestions)?r.suggestions:[];
+ if(r.correctedQuery&&norm(r.correctedQuery)!==norm(query))
+ msg('Entendi como “'+r.correctedQuery+'”. Escolhe uma opção de karaokê abaixo.');
+ }catch(e){
+ karaokeSmartResults=[]; karaokeSearchError=e.message||'Não consegui buscar agora.';
+ }finally{
+ karaokeSearching=false; preserveRender(renderParticipant);
+ setTimeout(()=>{ const el=$('karaokeSmartResults'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60);
+ }
+}
+async function requestKaraokeOption(index){
+ const option=(karaokeSmartResults||[])[index]; if(!option) return;
+ const r=option.catalogIndex!==null&&option.catalogIndex!==undefined
+ ?await partAction('karaokeRequest',{catalogIndex:option.catalogIndex})
+ :await partAction('karaokeRequest',{selectedKaraoke:true,videoId:option.videoId,title:option.title,artist:option.artist||'',channel:option.channel||''});
+ if(r){ karaokeAddOpen=false; karaokeSmartResults=null; preserveRender(renderParticipant); karaokeQueuedMessage(r); }
+}
+function karaokeSmartResultsHtml(){
+ if(karaokeSearching) return '<p class="muted" id="karaokeSmartResults">Procurando só karaokês com letra que toquem no telão…</p>';
+ if(karaokeSearchError) return `<div class="warn" id="karaokeSmartResults">${esc(karaokeSearchError)}</div>`;
+ if(karaokeSmartResults===null) return '';
+ if(karaokeSmartResults.length) return `<div id="karaokeSmartResults"><h3>Escolhe o karaokê</h3>
+ <p class="muted">Só aparecem versões de karaokê com letra, conferidas para tocar no telão. Nada de clipe ou música original.</p>
+ <div class="catalog-list">${karaokeSmartResults.map((o,i)=>`<button type="button" class="guest" onclick="requestKaraokeOption(${i})">
+ <span class="who"><b>${esc(o.title)}</b><small>${esc(o.artist||o.channel||'Karaokê')}${o.channel&&o.artist?' · '+esc(o.channel):''} · karaokê com letra</small></span><span class="st">adicionar</span></button>`).join('')}</div></div>`;
+ const suggestions=karaokeSmartSuggestions.length?`<p class="muted">Talvez seja uma destas do catálogo:</p>
+ <div class="catalog-list">${karaokeSmartSuggestions.map(o=>`<button type="button" class="guest" onclick="requestCatalog(${o.catalogIndex})">
+ <span class="who"><b>${esc(o.title)}</b><small>${esc(o.artist)} · karaokê com letra</small></span><span class="st">adicionar</span></button>`).join('')}</div>`:'';
+ return `<div id="karaokeSmartResults"><div class="warn">Não achei um karaokê compatível com esse nome. Confere a escrita, tenta título + artista ou escolhe uma sugestão próxima.</div>${suggestions}</div>`;
 }
 async function requestKaraokeLink(){
  const url=(($('karaokeUrl')||{}).value||'').trim();
  const title=(($('karaokeTitle')||{}).value||'').trim();
  if(!url){ msg('Cole o link do YouTube da música.','warn'); return; }
  const r=await partAction('karaokeRequest',{url,title:title||undefined});
- if(r&&r.message) msg(r.message);
+ if(r){ karaokeAddOpen=false; preserveRender(renderParticipant); karaokeQueuedMessage(r); }
 }
 async function countdownText(endsAt){
  const left=Math.max(0,Math.ceil(((endsAt||0)-Date.now())/1000));
@@ -1422,31 +1520,57 @@ function karaokeHtml(){
  <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
  <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span></div>`).join('')
  :'<p class="muted">Fila vazia. Peça a primeira música!</p>';
- let requestHtml='';
+ const mySong=myIdx>=0?k.queue[myIdx]:null;
+ const addLabel=myIdx>=0?'Seu pedido já está na fila'
+ :iAmSinger?'Você está cantando agora':'Adicionar música';
+ const addSub=myIdx>=0?`“${mySong.title}” · posição ${myIdx+1} de ${k.queue.length}`
+ :iAmSinger?'Depois da sua vez, você pode pedir outra'
+ :'Busca pelo nome, catálogo ou link de karaokê';
+ const addButton=`<button type="button" class="karaoke-add" id="karaokeAddBtn"
+ aria-expanded="${karaokeAddOpen?'true':'false'}" aria-controls="karaokeAddPanel" onclick="toggleKaraokeAdd()">
+ <span class="plus" aria-hidden="true">+</span>
+ <span class="add-copy"><b>${esc(addLabel)}</b><small>${esc(addSub)}</small></span></button>`;
+ let panelHtml='';
+ if(karaokeAddOpen){
  if(myIdx>=0){
- requestHtml=`<p class="okmsg">Seu pedido está na posição <b>${myIdx+1}</b> da fila.</p>`+
- (myIdx===0?'<p class="muted">Você é o próximo! Prepare a voz.</p>'
- :ecoOn()?'<button class="big" style="justify-content:center" onclick="skipKaraokeQueue()"><span>Furar a fila por 40 delfins</span></button>':'');
+ panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
+ <h3>Você já tem uma música na fila</h3>
+ <p class="okmsg"><b>${esc(mySong.title)}${mySong.artist?' — '+esc(mySong.artist):''}</b><br>
+ Posição <b>${myIdx+1}</b> de ${k.queue.length}. Um pedido por pessoa, para todo mundo ter vez.</p>
+ ${myIdx===0?'<p class="muted">Você é o próximo! Prepare a voz.</p>'
+ :ecoOn()?'<button class="big" style="justify-content:center" onclick="skipKaraokeQueue()"><span>Furar a fila por 40 delfins</span></button>':''}
+ <button type="button" class="secondary karaoke-add-close" onclick="closeKaraokeAdd()">Voltar para a fila</button></div>`;
  }else if(iAmSinger){
- requestHtml='<p class="muted">Você está cantando agora. Depois pode pedir outra.</p>';
+ panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
+ <h3>É a sua vez no microfone</h3>
+ <p class="muted">Você está cantando agora. Quando terminar a votação, o botão libera para adicionar outra música.</p>
+ <button type="button" class="secondary karaoke-add-close" onclick="closeKaraokeAdd()">Voltar para a fila</button></div>`;
  }else{
- requestHtml=`<h3>Pedir uma música</h3>
- <p class="muted">Um pedido por pessoa. Música do catálogo já entra com o karaokê pronto pro telão; ou cole um link do YouTube.</p>
- <label for="karaokeSearch">Buscar no catálogo</label>
+ panelHtml=`<div class="karaoke-add-panel" id="karaokeAddPanel">
+ <h3>Adicionar música</h3>
+ <p class="muted">Digite do seu jeito, mesmo com erro de ortografia. A busca entende e mostra só opções de <b>karaokê com letra</b> — nada de clipe ou música original.</p>
+ <label for="karaokeQuery">Nome da música</label>
+ <input id="karaokeQuery" placeholder="Ex.: evidensias, xeia de manias…" autocomplete="off"
+ value="${esc(karaokeSmartQuery)}" oninput="karaokeSmartQuery=this.value"
+ onkeydown="if(event.key==='Enter'){event.preventDefault();searchKaraokeOptions();}">
+ <button type="button" class="big" style="justify-content:center" ${karaokeSearching?'disabled':''}
+ onclick="searchKaraokeOptions()"><span>${karaokeSearching?'Buscando karaokês…':'Buscar opções de karaokê'}</span></button>
+ ${karaokeSmartResultsHtml()}
+ <h3>Catálogo da festa</h3>
+ <label for="karaokeSearch">Filtrar o catálogo</label>
  <input id="karaokeSearch" placeholder="Título ou artista…" autocomplete="off" value="${esc(catalogQuery)}" oninput="onCatalogSearch(this.value)">
  <div class="catalog-list" id="karaokeCatalog">${catalogListHtml()}</div>
- <label for="karaokeQuery">Ou peça qualquer música pelo nome</label>
- <input id="karaokeQuery" placeholder="Ex.: Boate Azul Bruno e Marrone" autocomplete="off">
- <button class="big" style="justify-content:center" onclick="requestKaraokeSearch()"><span>Buscar karaokê e pedir</span></button>
- <p class="muted">A gente acha um karaokê com letra que toque no telão e já coloca na fila.</p>
- <label for="karaokeUrl">Ou cole o link do YouTube</label>
+ <h3>Tem o link do karaokê?</h3>
+ <label for="karaokeUrl">Link do YouTube</label>
  <input id="karaokeUrl" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" inputmode="url">
  <label for="karaokeTitle">Nome da música (opcional)</label>
  <input id="karaokeTitle" placeholder="Ex.: Evidências" autocomplete="off">
- <button class="big" style="justify-content:center" onclick="requestKaraokeLink()"><span>Pedir pelo link</span></button>`;
+ <button type="button" class="big" style="justify-content:center" onclick="requestKaraokeLink()"><span>Adicionar pelo link</span></button>
+ <button type="button" class="secondary karaoke-add-close" onclick="closeKaraokeAdd()">Voltar para a fila</button></div>`;
  }
- return `<div class="card"><h2>Karaokê</h2>${now}${lastHtml}
- <h3>Fila</h3>${queueHtml}${requestHtml}</div>`;
+ }
+ return `<div class="card"><h2>Karaokê</h2>${now}${lastHtml}${addButton}${panelHtml}
+ <h3>Fila</h3>${queueHtml}</div>`;
 }
 async function skipKaraokeQueue(){
  if(!confirm('Furar a fila do karaokê por 40 delfins? Vale uma vez por pessoa.')) return;
@@ -2071,7 +2195,7 @@ function directSongHtml(){
  <button type="button" id="directStopBtn" onclick="stopDirectSong()">⏹ Parar e voltar à lista</button>`)}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-controle-telao5';
+const APP_VERSION='2026-12-23-adicionar-musica6';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ ytFull=false; renderTelao(); return true; }

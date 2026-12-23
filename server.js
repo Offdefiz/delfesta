@@ -491,37 +491,140 @@ async function youtubeOembed(videoId) {
   if (out) embedCache.set(videoId, out);
   return out;
 }
-async function searchKaraokeVideo(query) {
-  const q = String(query || '').trim();
-  if (!q) return null;
+// Busca inteligente de karaokê: entende acento, ordem das palavras e
+// erro comum de ortografia. Só devolve karaokê com letra — clipe, áudio
+// oficial e música original com vocal nunca viram opção.
+function karaokeNormText(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function karaokePhoneticText(value) {
+  return karaokeNormText(value)
+    .replace(/\bch/g, 'x').replace(/ph/g, 'f').replace(/y/g, 'i')
+    .replace(/c(?=[ei])/g, 's').replace(/z/g, 's').replace(/qu/g, 'k')
+    .replace(/(.)\1+/g, '$1');
+}
+function karaokeEditDistance(a, b) {
+  const rows = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = rows[0];
+    rows[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const old = rows[j];
+      rows[j] = Math.min(rows[j] + 1, rows[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = old;
+    }
+  }
+  return rows[b.length];
+}
+function karaokeFuzzyScore(query, text) {
+  const stop = new Set(['a', 'o', 'e', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na']);
+  const qTokens = karaokePhoneticText(query).split(' ').filter((t) => t && !stop.has(t));
+  const tTokens = karaokePhoneticText(text).split(' ').filter((t) => t && !stop.has(t));
+  if (!qTokens.length || !tTokens.length) return 0;
+  const scores = qTokens.map((q) => Math.max(...tTokens.map((t) => {
+    if (q === t) return 1;
+    if (q.length > 3 && (t.startsWith(q) || q.startsWith(t))) return 0.88;
+    return 1 - karaokeEditDistance(q, t) / Math.max(q.length, t.length);
+  })));
+  return scores.reduce((sum, n) => sum + n, 0) / scores.length;
+}
+function isKaraokeVideo(title, channel) {
+  const text = karaokeNormText(`${title || ''} ${channel || ''}`);
+  return /\bkaraoke\b|\bkaraok\b|sing king|playback com letra|instrumental com letra/.test(text);
+}
+function cleanKaraokeTitle(title) {
+  return String(title || '')
+    .replace(/\s*[\[(][^\])]*(karaok|letra|playback)[^\])]*[\])]\s*/gi, ' ')
+    .replace(/\s*[-|–—]\s*(karaok[eê].*|com letra.*)$/i, '')
+    .replace(/^\s*karaok[eê]\s*[-:|–—]?\s*/i, '')
+    .replace(/\s+/g, ' ').trim().slice(0, 80) || 'Karaokê';
+}
+function catalogKaraokeMatches(query) {
+  return KARAOKE_CATALOG.map((c, catalogIndex) => ({
+    ...c,
+    catalogIndex,
+    score: Math.max(
+      karaokeFuzzyScore(query, c.title),
+      karaokeFuzzyScore(query, `${c.title} ${c.artist}`) * 0.96,
+    ),
+  })).sort((a, b) => b.score - a.score || a.catalogIndex - b.catalogIndex);
+}
+async function youtubeKaraokeCandidates(query) {
   let html = '';
   try {
     const r = await fetch('https://www.youtube.com/results?search_query='
-      + encodeURIComponent(q + ' karaoke com letra'),
+      + encodeURIComponent(query + ' karaoke com letra'),
       { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
           'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
+    if (!r.ok) return [];
     html = await r.text();
-  } catch { return null; }
+  } catch { return []; }
   const candidates = [];
-  for (const part of html.split('"videoRenderer":{').slice(1, 25)) {
-    const vid = (part.match(/"videoId":"([\w-]{11})"/) || [])[1];
-    if (!vid || candidates.some((c) => c.videoId === vid)) continue;
+  for (const part of html.split('"videoRenderer":{').slice(1, 35)) {
+    const videoId = (part.match(/"videoId":"([\w-]{11})"/) || [])[1];
+    if (!videoId || candidates.some((c) => c.videoId === videoId)) continue;
     const rawTitle = (part.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || [])[1] || '';
     const rawChannel = (part.match(/"ownerText":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || [])[1] || '';
     let title = rawTitle, channel = rawChannel;
     try { title = JSON.parse('"' + rawTitle + '"'); } catch {}
     try { channel = JSON.parse('"' + rawChannel + '"'); } catch {}
-    candidates.push({ videoId: vid, title, channel });
+    if (!isKaraokeVideo(title, channel)) continue;
+    candidates.push({ videoId, title, channel });
   }
-  // Karaokê de verdade primeiro; depois confere incorporação um a um.
-  candidates.sort((a, b) =>
-    (/karaok/i.test(b.title + b.channel) ? 1 : 0) - (/karaok/i.test(a.title + a.channel) ? 1 : 0));
-  for (const c of candidates.slice(0, 10)) {
+  return candidates;
+}
+async function searchKaraokeOptions(query, limit = 6) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { options: [], suggestions: [], correctedQuery: '' };
+  const catalogMatches = catalogKaraokeMatches(q);
+  const bestCatalog = catalogMatches[0];
+  const correctedQuery = bestCatalog && bestCatalog.score >= 0.62
+    ? `${bestCatalog.title} ${bestCatalog.artist}` : '';
+  const searchQuery = correctedQuery || q;
+  const options = [];
+  const seen = new Set();
+  for (const c of catalogMatches.filter((x) => x.score >= 0.62)) {
+    if (seen.has(c.videoId)) continue;
+    seen.add(c.videoId);
+    options.push({
+      videoId: c.videoId, title: c.title, artist: c.artist, channel: c.channel,
+      catalogIndex: c.catalogIndex, source: 'catalogo', kind: 'karaoke-com-letra', embeddable: true,
+    });
+  }
+  const candidates = (await youtubeKaraokeCandidates(searchQuery))
+    .map((c) => ({ ...c, score: karaokeFuzzyScore(searchQuery, cleanKaraokeTitle(c.title)) }))
+    .filter((c) => c.score >= 0.34)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 14);
+  const checked = await Promise.all(candidates.map(async (c) => {
     const o = await youtubeOembed(c.videoId);
-    if (o && o.embeddable) return { ...c, embeddable: true };
+    return { ...c, oembed: o };
+  }));
+  for (const c of checked) {
+    if (options.length >= limit) break;
+    if (!c.oembed?.embeddable || seen.has(c.videoId)) continue;
+    const title = cleanKaraokeTitle(c.oembed.title || c.title);
+    const channel = c.oembed.author || c.channel || '';
+    if (!isKaraokeVideo(c.oembed.title || c.title, channel)) continue;
+    seen.add(c.videoId);
+    options.push({
+      videoId: c.videoId, title, artist: '', channel,
+      catalogIndex: null, source: 'youtube', kind: 'karaoke-com-letra', embeddable: true,
+    });
   }
-  return null;
+  const suggestions = catalogMatches
+    .filter((c) => c.score >= 0.38 && !options.some((o) => o.videoId === c.videoId))
+    .slice(0, 4)
+    .map((c) => ({
+      videoId: c.videoId, title: c.title, artist: c.artist, channel: c.channel,
+      catalogIndex: c.catalogIndex, source: 'catalogo', kind: 'karaoke-com-letra', embeddable: true,
+    }));
+  return { options: options.slice(0, limit), suggestions, correctedQuery };
+}
+async function searchKaraokeVideo(query) {
+  const { options } = await searchKaraokeOptions(query, 1);
+  return options[0] ? { ...options[0], embeddable: true } : null;
 }
 
 const START_BALANCE = 100;
@@ -930,7 +1033,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-controle-telao5';
+const APP_VERSION = '2026-12-23-adicionar-musica6';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -2019,6 +2122,18 @@ app.post('/api/telao/karaoke-ended', async (req, res) => {
 });
 setInterval(() => { try { maybeAutoCloseKaraokeVoting(); } catch (e) { console.error(e); } }, 1000);
 
+// Busca inteligente do botão Adicionar música: não grava nada na festa,
+// só apresenta opções de karaokê com letra já conferidas como
+// incorporáveis. A pessoa escolhe uma e aí sim entra na fila.
+app.post('/api/participant/karaoke-search', async (req, res) => {
+  const a = requireParticipant(req, res);
+  if (!a) return;
+  const query = String(req.body?.query || '').trim().slice(0, 120);
+  if (query.length < 2) return res.status(400).json({ error: 'Escreve o nome da música para buscar.' });
+  const result = await searchKaraokeOptions(query, 6);
+  res.json({ ok: true, query, ...result });
+});
+
 // ---------- ações do participante ----------
 app.post('/api/participant/action', async (req, res) => {
   const a = requireParticipant(req, res);
@@ -2153,14 +2268,24 @@ app.post('/api/participant/action', async (req, res) => {
           if (!found) return fail('Não achei um karaokê dessa música que toque no telão. '
             + 'Tenta escrever título + artista, escolhe do catálogo ou cola um link do YouTube.');
           videoId = found.videoId; embeddable = true; channel = found.channel || '';
-          if (!p.title) p.title = query;
+          p.title = found.title || query;
+          if (found.artist) p.artist = found.artist;
         }
       }
       if (p.url || p.videoId) {
         videoId = extractVideoId(p.videoId || p.url);
         if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
         const o = await youtubeOembed(videoId);
-        if (o) {
+        if (p.selectedKaraoke) {
+          // Opção da busca inteligente: o servidor confere de novo para
+          // nunca aceitar clipe/música original disfarçado de karaokê.
+          if (!o?.embeddable || !isKaraokeVideo(o.title, o.author)) {
+            return fail('Essa opção não é um karaokê que toque no telão. Busca de novo e escolhe outra.');
+          }
+          embeddable = true;
+          p.title = cleanKaraokeTitle(o.title || p.title);
+          channel = o.author || String(p.channel || '').slice(0, 80);
+        } else if (o) {
           embeddable = o.embeddable;
           if (!p.title && o.title) p.title = o.title;
           channel = o.author || '';
