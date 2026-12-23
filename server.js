@@ -518,6 +518,16 @@ app.get('/delfesta.apk', (req, res) => {
     .set('Cache-Control', 'public, max-age=3600')
     .send(Buffer.from(apk, 'base64'));
 });
+// APK do telão (com.delfesta.telao) para Fire Stick/TV: abre direto /telao.
+// Bastidor do anfitrião — este link NÃO aparece na tela da família.
+app.get('/delfesta-telao.apk', (req, res) => {
+  let apk;
+  try { apk = require('./apk-telao'); } catch { return res.status(404).json({ error: 'APK do telão ainda não publicado.' }); }
+  res.type('application/vnd.android.package-archive')
+    .set('Content-Disposition', 'attachment; filename="delfesta-telao.apk"')
+    .set('Cache-Control', 'public, max-age=3600')
+    .send(Buffer.from(apk, 'base64'));
+});
 // Digital Asset Links: prova que o APK com.delfesta.app é deste site,
 // para o TWA abrir em tela cheia, sem barra do navegador.
 app.get('/.well-known/assetlinks.json', (req, res) => {

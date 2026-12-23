@@ -520,6 +520,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('APK servido (assinado, abre o site em tela cheia)',
       apkRes.ok && apkBuf.length > 10000 &&
       (apkRes.headers.get('content-type') || '').includes('android.package-archive'));
+    // APK do telão (Fire Stick/TV) servido, sem vazar na tela da família
+    const telaoApkRes = await fetch(BASE + '/delfesta-telao.apk');
+    const telaoApkBuf = Buffer.from(await telaoApkRes.arrayBuffer());
+    check('APK do telão servido (200, content-type APK, magic bytes PK)',
+      telaoApkRes.status === 200 && telaoApkBuf.length > 10000 &&
+      (telaoApkRes.headers.get('content-type') || '').includes('android.package-archive') &&
+      telaoApkBuf[0] === 0x50 && telaoApkBuf[1] === 0x4b);
+    check('link do APK do telão não aparece na tela da família',
+      !home.includes('delfesta-telao.apk'));
     const links = await (await fetch(BASE + '/.well-known/assetlinks.json')).json();
     check('assetlinks do APK íntegro', links[0].target.package_name === 'com.delfesta.app');
     // push nativo Android (FCM): registro de token + boas-vindas no mock
