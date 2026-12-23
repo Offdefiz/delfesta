@@ -1217,7 +1217,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-codigo-anfitriao';
+const APP_VERSION = '2026-12-23-reset-anfitriao';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1597,6 +1597,41 @@ app.post('/api/host/change-code', async (req, res) => {
     return res.status(503).json({ error: 'Não consegui salvar agora. Confira a conexão e tente de novo — nada foi trocado.' });
   }
   res.json({ ok: true, token: makeToken({ role: 'host', cv: hostCodeVersion() }) });
+});
+
+// Reset assistido do código do anfitrião (dono esqueceu o atual):
+// endpoint temporário, uso único e com expiração curta, protegido por
+// token aleatório forte do qual só o hash fica no código. Remover após o uso.
+const HOST_RESET_TOKEN_HASH = '683da53b3b187f110ab38f4690e11c1d2726e2aa204344efc5161c1d8448153f';
+const HOST_RESET_EXPIRES_AT = 1798014254671;
+app.post('/api/host/reset-code', async (req, res) => {
+  if (!state.party) return res.status(404).json({ error: 'Nenhuma festa criada ainda.' });
+  if (Date.now() > HOST_RESET_EXPIRES_AT || state.party.hostResetUsedAt) {
+    return res.status(410).json({ error: 'Reset indisponível.' });
+  }
+  const given = crypto.createHash('sha256').update(String((req.body || {}).resetToken || '')).digest('hex');
+  if (!crypto.timingSafeEqual(Buffer.from(given), Buffer.from(HOST_RESET_TOKEN_HASH))) {
+    return res.status(401).json({ error: 'Reset não autorizado.' });
+  }
+  const next = String((req.body || {}).newCode ?? '');
+  if (!/^\d{4,8}$/.test(next)) return res.status(400).json({ error: 'O código novo deve ter de 4 a 8 dígitos.' });
+  if (next.toLowerCase() === String(state.party.code).toLowerCase()) {
+    return res.status(400).json({ error: 'Seu código de anfitrião não pode ser o código da festa.' });
+  }
+  const before = { pinSalt: state.party.pinSalt, pinHash: state.party.pinHash, hostCodeVersion: state.party.hostCodeVersion, hostResetUsedAt: state.party.hostResetUsedAt };
+  const salt = crypto.randomBytes(16).toString('hex');
+  state.party.pinSalt = salt;
+  state.party.pinHash = hashPin(next, salt);
+  state.party.hostCodeVersion = hostCodeVersion() + 1;
+  state.party.hostResetUsedAt = Date.now();
+  hostFailures = 0;
+  hostLockUntil = 0;
+  loginAttempts.clear();
+  try { await save(); } catch {
+    Object.assign(state.party, before);
+    return res.status(503).json({ error: 'Não consegui salvar agora. Nada foi trocado.' });
+  }
+  res.json({ ok: true });
 });
 
 // Trava simples contra força bruta no código da festa/pessoal.
