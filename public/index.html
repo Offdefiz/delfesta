@@ -1204,6 +1204,44 @@
 <main>
  <div id="connBanner" class="conn-banner warn" role="status"> Sem conexão com o servidor — mostrando a última tela conhecida e tentando de novo automaticamente.</div>
  <div id="msg" aria-live="polite"></div>
+ <!-- Nunca tela branca: se o script principal demorar ou falhar
+      (WebView antigo, rede lenta), isto aparece com saída. Script
+      em ES5 de propósito, para rodar até em WebView velho. -->
+ <div id="bootFallback" class="card hero hidden" role="status">
+  <div class="hero-brand"><img src="/icon-192.png" alt="" style="width:56px;height:56px"><span class="wordmark">Del<span class="w2">festa</span><span class="dot">.</span></span></div>
+  <h2 id="bootTitle">Carregando o Delfesta…</h2>
+  <p class="muted" id="bootText">Um instante: na primeira abertura o servidor pode demorar um pouquinho para acordar.</p>
+  <button class="big hidden" id="bootRetry" style="width:100%;justify-content:center" onclick="location.reload()"><span>Tentar de novo</span></button>
+  <p class="muted hidden" id="bootHint">Se continuar assim, confira a internet do celular. No Android antigo, atualizar o <b>Android System WebView</b> na Play Store também resolve.</p>
+ </div>
+ <script>
+ (function(){
+  window.__delfestaBooted=false;
+  function showBoot(title,text){
+   var box=document.getElementById('bootFallback'); if(!box) return;
+   box.classList.remove('hidden');
+   if(title) document.getElementById('bootTitle').textContent=title;
+   if(text) document.getElementById('bootText').textContent=text;
+  }
+  window.__showBootError=function(detail){
+   if(window.__delfestaBooted) return;
+   showBoot('Não consegui abrir o Delfesta','Algo travou na abertura neste aparelho.'+(detail?' ('+detail+')':''));
+   document.getElementById('bootRetry').classList.remove('hidden');
+   document.getElementById('bootHint').classList.remove('hidden');
+  };
+  window.addEventListener('error',function(e){
+   if(!window.__delfestaBooted) window.__showBootError(e&&e.message?String(e.message).slice(0,120):'');
+  });
+  setTimeout(function(){ if(!window.__delfestaBooted) showBoot(); },900);
+  setTimeout(function(){
+   if(!window.__delfestaBooted){
+    showBoot('Está demorando mais que o normal…','O servidor pode estar acordando. Espera mais um pouco ou toca em tentar de novo.');
+    document.getElementById('bootRetry').classList.remove('hidden');
+    document.getElementById('bootHint').classList.remove('hidden');
+   }
+  },15000);
+ })();
+ </script>
 
  <!-- PRIMEIRA E UNICA TELA DO PARTICIPANTE: Android ou iPhone -->
  <section id="installGate" class="hidden">
@@ -1298,7 +1336,7 @@
  <div id="pushBox" class="install-box phone-only hidden"></div>
  <div id="rosterBox" class="hidden">
  <label for="guestSearch">Quem é você? Toque no seu nome</label>
- <input id="guestSearch" class="guest-search" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()"><div class="house-jump" aria-label="Ir para uma casa"><button type="button" class="secondary" onclick="document.getElementById('house-1')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 1</button><button type="button" class="secondary" onclick="document.getElementById('house-2')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 2</button><button type="button" class="secondary" onclick="document.getElementById('house-3')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 3</button><button type="button" class="secondary" onclick="document.getElementById('house-4')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 4</button><button type="button" class="secondary" onclick="document.getElementById('house-5')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 5</button><button type="button" class="secondary" onclick="document.getElementById('house-6')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 6</button><button type="button" class="secondary" onclick="document.getElementById('house-7')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 7</button></div>
+ <input id="guestSearch" class="guest-search" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()"><div class="house-jump" aria-label="Ir para uma casa"><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-1');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 1</button><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-2');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 2</button><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-3');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 3</button><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-4');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 4</button><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-5');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 5</button><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-6');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 6</button><button type="button" class="secondary" onclick="(function(){var e=document.getElementById('house-7');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});})()">Casa 7</button></div>
  <div id="rosterList"></div>
  <div id="selectedBox" class="hidden">
  <div id="selectedInfo" class="okmsg"></div>
@@ -1346,10 +1384,11 @@ de ancestral. Preenchida por renderParticipant, visível só nele. -->
 </div>
 
 <script>
-let view='join', hostToken=localStorage.getItem('delfesta_host')||'', partToken=localStorage.getItem('delfesta_part')||'';
+const lsGet=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
+let view='join', hostToken=lsGet('delfesta_host'), partToken=lsGet('delfesta_part');
 let S=null, gameState={};
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
 function show(v){ view=v; document.body.dataset.view=v; ['installGate','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); document.body.classList.toggle('has-tabbar',v==='participant'); $('tabbar').classList.toggle('hidden',v!=='participant'); refresh(true); }
 const ROUTE=location.pathname.replace(/\/+$/,'').split('/').pop();
@@ -1375,11 +1414,12 @@ function backToParty(){
 }
 window.addEventListener('popstate',()=>goHome());
 async function api(path,opts={},token){
- const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),12000);
+ const ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+ const timer=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
  let r;
  try{
- r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},signal:ctrl.signal,...opts});
- }finally{ clearTimeout(timer); }
+ r=await fetch(path,{headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(ctrl?{signal:ctrl.signal}:{}),...opts});
+ }finally{ if(timer) clearTimeout(timer); }
  const data=await r.json().catch(()=>({}));
  if(!r.ok) throw new Error(data.error||('Erro '+r.status));
  return data;
@@ -1397,7 +1437,7 @@ async function refresh(force){
  if(window.__offline){ window.__offline=false; $('connBanner').classList.remove('on'); msg(' Conexão de volta — tela atualizada!'); }
  const json=JSON.stringify(fresh);
  const changed=force||json!==lastStateJson;
- const prevHouses=S&&S.houses?Object.fromEntries(S.houses.map(h=>[h.house,h.points])):{};
+ const prevHouses={}; if(S&&S.houses) S.houses.forEach(h=>{ prevHouses[h.house]=h.points; });
  S=fresh; lastStateJson=json;
  if(view==='host'&&S.party&&!S.roster){ hostToken=''; localStorage.removeItem('delfesta_host'); show('hostAuth'); msg('Sessão de anfitrião expirada. Digite seu código de novo.','warn'); }
  if(view==='telao'&&typeof handleVersionInfo==='function') handleVersionInfo(fresh);
@@ -3827,7 +3867,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-android-apk-fluxo';
+const APP_VERSION='2026-12-23-android-branco-erro';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -3978,10 +4018,10 @@ function telaoStripHtml(){
  const k=karaokeState();
  const next=k.queue&&k.queue[0];
  const chips=[
- `<div class="telao-chip"><b>${st.present??0}/${st.expected??0}</b><span>já chegaram</span></div>`,
- ecoOn()?`<div class="telao-chip"><b>${(st.delfins||{}).circulation??0}</b><span>delfins em circulação</span></div>`:'',
+ `<div class="telao-chip"><b>${st.present||0}/${st.expected||0}</b><span>já chegaram</span></div>`,
+ ecoOn()?`<div class="telao-chip"><b>${(st.delfins||{}).circulation||0}</b><span>delfins em circulação</span></div>`:'',
  `<div class="telao-chip"><b>${next?esc(next.title):'—'}</b><span>${next?'próxima no karaokê · '+esc(next.personName):'nenhuma música na fila'}</span></div>`,
- `<div class="telao-chip"><b>${(st.karaoke||{}).sung??0}</b><span>música(s) já cantada(s)</span></div>`,
+ `<div class="telao-chip"><b>${(st.karaoke||{}).sung||0}</b><span>música(s) já cantada(s)</span></div>`,
  ].filter(Boolean).join('');
  return `<div class="telao-strip">${chips}</div>`;
 }
@@ -4003,34 +4043,34 @@ function telaoDashboardHtml(){
  :'aberto, esperando o primeiro lance'}.</p>`:'<p class="dash-note">Nenhum leilão aberto agora.</p>';
  return `<div class="dash-grid">
  <div class="card dash-card" id="dashCard1"><h2>Quem chegou</h2>
- ${statTiles([[`${st.present??0}/${st.expected??0}`,'presentes na festa'],
+ ${statTiles([[`${st.present||0}/${st.expected||0}`,'presentes na festa'],
  [houses.filter(h=>h.present>=h.total&&h.total).length+' de '+houses.length,'casas completas']])}
  ${houses.map(h=>`<div class="house-bar"><span class="hn">Casa ${h.house}</span>
  <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
  <span class="hc">${h.present}/${h.total}</span></div>`).join('')}</div>
  <div class="card dash-card" id="dashCard2"><h2>Grupos</h2>
  ${statTiles([[tp.vermelho||0,'pontos do Vermelho'],[tp.verde||0,'pontos do Verde'],
- [((S.teams||{}).members||{}).vermelho?.length??0,'pessoas no Vermelho'],
- [((S.teams||{}).members||{}).verde?.length??0,'pessoas no Verde']])}
+ [(((S.teams||{}).members||{}).vermelho||[]).length,'pessoas no Vermelho'],
+ [(((S.teams||{}).members||{}).verde||[]).length,'pessoas no Verde']])}
  <p class="dash-note">${S.teams&&S.teams.drawnAt?'Grupos sorteados e jogando a noite toda.':'Grupos ainda não sorteados.'}</p></div>
  <div class="card dash-card" id="dashCard3"><h2>Delfins</h2>
- ${ecoOn()?statTiles([[d.circulation??0,'em circulação'],[d.earned??0,'ganhos nos jogos'],
- [d.spent??0,'gastos (loja, leilão, fila)'],[d.transfers??0,'Pix da festa · '+(d.transferVolume??0)+' delfins']])
+ ${ecoOn()?statTiles([[d.circulation||0,'em circulação'],[d.earned||0,'ganhos nos jogos'],
+ [d.spent||0,'gastos (loja, leilão, fila)'],[d.transfers||0,'Pix da festa · '+(d.transferVolume||0)+' delfins']])
  :'<p class="dash-note">Economia desligada pelo anfitrião agora.</p>'}
  <p class="dash-note">Saldo é de cada um: sem ranking público, nem aqui.</p></div>
  <div class="card dash-card" id="dashCard4"><h2>Karaokê</h2>
- ${statTiles([[kar.queued??0,'na fila'],[kar.sung??0,'já cantadas'],
- [kar.sung?fmtAvg(kar.avg)+'★':'—','nota média'],[kar.votes??0,'votos nas performances']])}
+ ${statTiles([[kar.queued||0,'na fila'],[kar.sung||0,'já cantadas'],
+ [kar.sung?fmtAvg(kar.avg)+'★':'—','nota média'],[kar.votes||0,'votos nas performances']])}
  ${best}</div>
  <div class="card dash-card" id="dashCard5"><h2>Jogos</h2>
- ${statTiles([[(st.quiz||{}).rounds??0,'rodadas de quiz'],[(st.quiz||{}).answers??0,'respostas no quiz'],
- [(st.polls||{}).count??0,'votações abertas'],[(st.polls||{}).votes??0,'votos no quem é mais provável'],
- [`${mis.done??0}/${mis.total??0}`,'missões cumpridas'],
- [(st.bugiganga||{}).opened??0+' de '+((st.bugiganga||{}).gifts??0),'bugigangas abertas · '+((st.bugiganga||{}).steals??0)+' roubo(s)']])}
+ ${statTiles([[(st.quiz||{}).rounds||0,'rodadas de quiz'],[(st.quiz||{}).answers||0,'respostas no quiz'],
+ [(st.polls||{}).count||0,'votações abertas'],[(st.polls||{}).votes||0,'votos no quem é mais provável'],
+ [`${mis.done||0}/${mis.total||0}`,'missões cumpridas'],
+ [(((st.bugiganga||{}).opened||0)+' de '+((st.bugiganga||{}).gifts||0)),'bugigangas abertas · '+((st.bugiganga||{}).steals||0)+' roubo(s)']])}
  ${mis.waveActive?'<p class="dash-note">Missão secreta rolando agora… quem será?</p>':''}</div>
  <div class="card dash-card" id="dashCard6"><h2>Loja, leilão e ceia</h2>
- ${statTiles([[(st.shop||{}).items??0,'itens na lojinha'],
- [`${(st.dishes||{}).arrived??0}/${(st.dishes||{}).total??0}`,'pratos da ceia que já chegaram']])}
+ ${statTiles([[(st.shop||{}).items||0,'itens na lojinha'],
+ [`${(st.dishes||{}).arrived||0}/${(st.dishes||{}).total||0}`,'pratos da ceia que já chegaram']])}
  ${auction}</div>
  </div>`;
 }
@@ -4655,6 +4695,8 @@ renderPushBox();
  else if(partToken) show('participant');
  else { show('join'); loadRoster(); }
  if(!IS_HOST_ROUTE&&!IS_TELAO_ROUTE) maybeShowInstallPrompt();
+ window.__delfestaBooted=true;
+ const bf=$('bootFallback'); if(bf) bf.classList.add('hidden');
 })();
 </script>
 </body>
