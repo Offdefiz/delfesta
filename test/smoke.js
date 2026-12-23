@@ -527,8 +527,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       telaoApkRes.status === 200 && telaoApkBuf.length > 10000 &&
       (telaoApkRes.headers.get('content-type') || '').includes('android.package-archive') &&
       telaoApkBuf[0] === 0x50 && telaoApkBuf[1] === 0x4b);
-    check('link do APK do telão não aparece na tela da família',
-      !home.includes('delfesta-telao.apk'));
+    // botão do telão: só tela grande na inicial + anfitrião; celular da família não vê
+    const gateSection = home.slice(home.indexOf('id="installGate"'), home.indexOf('id="hostAuth"'));
+    check('botão do telão só em tela grande (>=900px) e no anfitrião, nunca no gate do celular',
+      home.includes('Baixar app do telão (TV)') &&
+      home.includes('.telao-download{display:none!important}') &&
+      home.includes('@media (min-width:900px){ .telao-download{display:flex!important} }') &&
+      home.includes('class="big secondary telao-download" href="/delfesta-telao.apk"') &&
+      (home.match(/href="\/delfesta-telao\.apk"/g) || []).length === 2 &&
+      !gateSection.includes('delfesta-telao.apk'));
     const links = await (await fetch(BASE + '/.well-known/assetlinks.json')).json();
     check('assetlinks do APK íntegro', links[0].target.package_name === 'com.delfesta.app');
     // push nativo Android (FCM): registro de token + boas-vindas no mock
