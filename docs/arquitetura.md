@@ -19,7 +19,7 @@ O Delfesta é um web app de festa com **um único estado compartilhado no servid
 Princípios de desenho:
 
 1. **O anfitrião é a fonte da verdade operacional.** Só ele (autenticado por PIN) edita a lista oficial, lança pontos e abre/fecha o momento coletivo. As casas são os times; não há sorteio.
-2. **Participante vê só o que é dele.** Missão secreta e código pessoal nunca aparecem para outros convidados nem no telão.
+2. **Participante vê só o que é dele.** Missão secreta nunca aparece para outros convidados nem no telão.
 3. **Telão é somente leitura.** Qualquer pessoa pode abrir o modo Telão na TV sem credencial; ele nunca expõe segredo (missões, votos individuais).
 4. **Estado salvo no servidor.** Fechar o navegador, trocar de celular ou reiniciar a TV não perde a festa.
 
@@ -32,7 +32,7 @@ Princípios de desenho:
 
 ### Participante
 - Entra com **código da festa** e toca no próprio nome na lista oficial agrupada por casa (24 convidados, Casas 1–7).
-- Nome que já entrou exige o **código pessoal de 4 dígitos** — isso impede entrar com o nome de outro e espiar a missão alheia. O anfitrião pode liberar o nome.
+- Entrada por um campo de código só: código da festa abre a lista de nomes; código próprio do anfitrião abre o painel direto. Participante não tem código pessoal; o anfitrião pode liberar nome escolhido errado.
 - Vê uma tela só: a própria missão secreta coberta ou o momento aberto (quiz/votação), e o placar das casas. Sem catálogo de jogos.
 
 ### Telão
@@ -48,7 +48,7 @@ A comunicação cliente→servidor se resume a cinco ações:
 | `getstate` | Todos os modos | Lê o estado atual da festa (filtrado por papel: participante não recebe missões alheias; telão não recebe segredos) |
 | `hostlogin` | Anfitrião | Valida o PIN (ou define o PIN no primeiro uso) e abre a sessão de comando |
 | `hostaction` | Anfitrião autenticado | Todas as operações de comando: abrir quiz/votação, controlar a bugiganga, dar ponto às casas, distribuir missões, editar a lista e mandar avisos |
-| `join` | Participante | Entra na festa com código da festa + nome, ou com código pessoal se pré-cadastrado |
+| `join` | Participante | Entra na festa com código da festa + nome da lista (sem código pessoal) |
 | `participantaction` | Participante | Votar, responder o quiz e avisar missão cumprida (aviso só para o anfitrião) |
 
 Notas de desenho:
@@ -111,5 +111,5 @@ anfitrião; dinâmicas usam quem está presente, sem pré-cadastro total.
 - **Cliente:** polling com backoff em falha, banner de conexão, atualização
   imediata ao voltar o foco/reconectar e redesenho só quando o estado muda.
 - **Privacidade na origem:** `publicState` filtra por papel no servidor —
-  missão secreta, aviso de cumprimento, código pessoal, votos individuais e
+  missão secreta, aviso de cumprimento, votos individuais e
   inscrições push nunca saem para telão/participantes.

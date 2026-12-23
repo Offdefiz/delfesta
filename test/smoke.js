@@ -93,12 +93,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/join', { partyCode: '000000', name: 'Ana' });
     check('código da festa errado recusado', r.status === 401);
     r = await req('POST', '/api/join', { partyCode: code, name: 'Ana', type: 'adulto' });
-    check('participante entra e ganha código pessoal', r.status === 200 && /^\d{4}$/.test(r.data.personalCode));
-    const ana = r.data.token, anaCode = r.data.personalCode;
+    check('participante entra sem código pessoal', r.status === 200 && r.data.token && !('personalCode' in r.data));
+    const ana = r.data.token;
     r = await req('POST', '/api/join', { partyCode: code, name: 'Ana' });
-    check('reentrar sem código pessoal é recusado (não espia missão alheia)', r.status === 401 && r.data.needsPersonalCode);
-    r = await req('POST', '/api/join', { partyCode: code, name: 'Ana', personalCode: anaCode });
-    check('reentrar com código pessoal funciona', r.status === 200);
+    check('reentrar só com código da festa funciona', r.status === 200 && r.data.token);
+    // entrada única: um campo só decide convidado x anfitrião
+    r = await req('POST', '/api/entry', { code: 'natal' });
+    check('entrada única: código da festa abre a lista', r.status === 200 && r.data.kind === 'guest' && r.data.guests.length === 24);
+    r = await req('POST', '/api/entry', { code: '1234' });
+    check('entrada única: código do anfitrião cai no painel', r.status === 200 && r.data.kind === 'host' && !!r.data.token);
+    const entryHostState = (await req('GET', '/api/state', null, r.data.token)).data;
+    check('token da entrada única é de anfitrião', entryHostState.party.code === 'natal' && !!entryHostState.roster);
+    r = await req('POST', '/api/entry', { code: 'errado' });
+    check('entrada única: código errado recusado genérico', r.status === 401 && !/anfitrião|festa/i.test(r.data.error || ''));
     r = await req('POST', '/api/join', { partyCode: code, name: 'Beto', type: 'adulto' });
     const beto = r.data.token;
     r = await req('POST', '/api/join', { partyCode: code, name: 'Ceci', type: 'crianca' });
@@ -110,7 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('GET', '/api/state'); // telão, sem token
     check('telão lê placar (grupos existem, ainda não sorteados)',
       r.data.teams && r.data.teams.drawnAt === null);
-    check('telão recebe código só para o QR de entrada, sem códigos pessoais',
+    check('telão recebe código só para o QR de entrada, sem código pessoal',
       r.data.party.joinCode === code && !r.data.people[0].personalCode &&
       !JSON.stringify(r.data.people).includes('personalCode'));
     // o que foi cortado não existe mais como ação
@@ -133,7 +140,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-anfitriao-no-app' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-entrada-unica-ceia-tour' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -332,20 +339,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       guests.filter((g) => g.type === 'crianca').map((g) => g.name).sort().join(',') === 'Dom,Mariana,Matheus,Melissa');
     check('Dom é bebê sem app (participa com Bianca e Max)',
       guests.find((g) => g.id === 'c5-dom').noApp === true);
-    check('lista não expõe código pessoal', !JSON.stringify(r.data).includes('personalCode'));
+    check('lista não expõe código pessoal (não existe mais)', !JSON.stringify(r.data).includes('personalCode'));
 
     // entrar escolhendo o nome na lista
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia' });
-    check('entrar pela lista (Leticia, Casa 1, cohost)', r.status === 200 && /^\d{4}$/.test(r.data.personalCode));
-    const leticia = r.data.token, leticiaCode = r.data.personalCode;
+    check('entrar pela lista (Leticia, Casa 1, cohost)', r.status === 200 && r.data.token && !('personalCode' in r.data));
+    const leticia = r.data.token;
     const leticiaState = (await req('GET', '/api/state', null, leticia)).data;
     check('participante da lista sabe casa/papel',
       leticiaState.me.house === 1 && leticiaState.me.role === 'cohost' && leticiaState.me.rosterId === 'c1-leticia');
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia' });
-    check('nome já entrou: aviso + exige código pessoal (não pega nome alheio)',
-      r.status === 401 && r.data.taken === true && r.data.needsPersonalCode === true);
-    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia', personalCode: leticiaCode });
-    check('voltar com código pessoal funciona', r.status === 200);
+    check('nome já entrou: volta direto, sem código pessoal', r.status === 200 && r.data.token);
+    // ceia primeiro: Leticia tem prato pré-setado do casal (Sobremesa)
+    let obState = (await req('GET', '/api/state', null, leticia)).data;
+    check('onboarding: prato correlacionado pelo casal',
+      obState.me.onboarding.dishDone === false && obState.me.onboarding.myDishIds.length === 1 &&
+      obState.dishes.find((d) => d.id === obState.me.onboarding.myDishIds[0]).dish === 'Sobremesa');
+    const leticiaBalBefore = obState.me.wallet.balance;
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-leticia-1' }, leticia);
+    check('confirmar prato credita +10', r.status === 200 && r.data.earned === 10 && r.data.balance === leticiaBalBefore + 10);
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-leticia-2' }, leticia);
+    check('confirmar de novo não credita outra vez', r.status === 200 && r.data.already === true && r.data.balance === leticiaBalBefore + 10);
+    obState = (await req('GET', '/api/state', null, leticia)).data;
+    check('extrato mostra origem do +10 da ceia',
+      obState.me.wallet.entries.some((e) => e.delta === 10 && /prato da ceia/i.test(e.reason)) &&
+      obState.me.onboarding.dishDone === true);
+    r = await req('POST', '/api/participant/action', { action: 'completeTour', opId: 'tour-leticia-1' }, leticia);
+    check('tour até o fim credita +10', r.status === 200 && r.data.earned === 10 && r.data.balance === leticiaBalBefore + 20);
+    r = await req('POST', '/api/participant/action', { action: 'completeTour', opId: 'tour-leticia-2' }, leticia);
+    check('rever tour não credita outra vez', r.status === 200 && r.data.already === true && r.data.balance === leticiaBalBefore + 20);
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'nao-existe' });
     check('rosterId inválido recusado', r.status === 400);
     // nome digitado que é da lista cai no vínculo da lista (sem duplicar)
@@ -353,6 +375,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('nome digitado da lista vincula à casa', r.status === 200);
     const geovanaState = (await req('GET', '/api/state', null, r.data.token)).data;
     check('vínculo digitado: Geovana Casa 7', geovanaState.me.rosterId === 'c7-geovana' && geovanaState.me.house === 7);
+    check('ceia correlaciona grafia Geovanna x Geovana (2 pratos)',
+      geovanaState.me.onboarding.myDishIds.length === 2);
+    // apelido: Sandra entra e vê Farofa + Pudim da "Tia Sandra"
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c2-sandra' });
+    const sandra = r.data.token;
+    const sandraState = (await req('GET', '/api/state', null, sandra)).data;
+    check('ceia correlaciona apelido Tia Sandra (Farofa e Pudim)',
+      sandraState.me.onboarding.myDishIds.length === 2 &&
+      sandraState.me.onboarding.myDishIds.map((id) => sandraState.dishes.find((d) => d.id === id).dish).sort().join(',') === 'Farofa,Pudim');
+    // sem prato pré-setado: adiciona o seu e ganha +10
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-alexander' });
+    const alexander = r.data.token;
+    let alexState = (await req('GET', '/api/state', null, alexander)).data;
+    check('sem prato pré-setado: lista vazia na janela', alexState.me.onboarding.myDishIds.length === 0);
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-alex-0' }, alexander);
+    check('confirmar sem prato é recusado com caminho', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'add', dish: 'Salpicão', opId: 'ceia-alex-1' }, alexander);
+    check('adicionar prato próprio credita +10', r.status === 200 && r.data.earned === 10);
+    alexState = (await req('GET', '/api/state', null, alexander)).data;
+    check('prato adicionado entra na casa da pessoa',
+      alexState.dishes.some((d) => d.dish === 'Salpicão' && d.house === 1 && d.confirmed === true));
+    // sem prato e sem trazer nada: não trava, confirma e ganha
+    r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c7-natan' });
+    const natan = r.data.token;
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'none', opId: 'ceia-natan-1' }, natan);
+    check('não trazer nada confirma sem travar e credita +10', r.status === 200 && r.data.earned === 10);
 
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c5-dom' });
     check('Dom (bebê) não entra pelo app', r.status === 400 && /Bianca e o Max/.test(r.data.error || ''));
@@ -363,9 +411,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       hostRoster.roster.length === 24 &&
       hostRoster.roster.find((g) => g.id === 'c1-leticia').present === true &&
       hostRoster.roster.find((g) => g.id === 'c1-sonia').present === false);
-    check('contagem por casa (Casa 1: 1/5, Casa 7: 1/2)',
-      hostRoster.houses.find((h) => h.house === 1).present === 1 &&
-      hostRoster.houses.find((h) => h.house === 7).present === 1 &&
+    check('contagem por casa (Casa 1: 2/5, Casa 7: 2/2)',
+      hostRoster.houses.find((h) => h.house === 1).present === 2 &&
+      hostRoster.houses.find((h) => h.house === 7).present === 2 &&
       hostRoster.houses.reduce((a, h) => a + h.total, 0) === 24);
     const telaoHouses = (await req('GET', '/api/state')).data;
     check('telão vê só contagem por casa, sem lista de quem falta',
@@ -395,7 +443,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-leticia' }, host);
     check('anfitrião libera nome já entrou', r.status === 200 && r.data.released === 'Leticia');
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-leticia' });
-    check('após liberar, entra de novo sem código antigo', r.status === 200 && r.data.personalCode !== leticiaCode);
+    check('após liberar, entra de novo tocando no nome', r.status === 200 && r.data.token);
+    // recompensa não farma saindo e voltando: chave é o rosterId
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-leticia-3' }, r.data.token);
+    check('liberar e voltar não credita ceia de novo', r.status === 200 && r.data.already === true && r.data.earned === 0);
     r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-sonia' }, host);
     check('liberar nome que não entrou é recusado', r.status === 400);
 
@@ -651,7 +702,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('<svg viewBox="0 0 24 24"') && !home.includes('balanceChip') &&
       home.includes('Seu saldo na moeda da festa'));
     check('anfitrião tem navegação por seções e telão continua sem menu',
-      home.includes('host-nav') && home.includes('host-conduzir') && home.includes('host-delfins') &&
+      home.includes('host-nav') && home.includes('host-conduzir') && home.includes('host-pessoas') && home.includes('host-panel') &&
       !home.slice(home.indexOf('function renderTelao'), home.indexOf('function detectDevice')).includes('tabbar'));
     check('contraste: pílulas e campos com cor de texto definida (sem branco sobre branco)',
       home.includes('body[data-device="tv"] .status-strip .pill') &&
@@ -692,7 +743,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-anfitriao-no-app'") &&
+      home.includes("const APP_VERSION='2026-12-23-entrada-unica-ceia-tour'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -701,7 +752,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-anfitriao-no-app' &&
+      ver.version === '2026-12-23-entrada-unica-ceia-tour' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -843,7 +894,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !docsText.includes('sorteia times'));
     check('frontend troca código nas Configurações e placeholder não fala 6 dígitos',
       home.includes('changePartyCode') && home.includes('changeHostCode') && home.includes('Seu código de anfitrião') && home.includes('setPartyCode') &&
-      home.includes('placeholder="código da festa"') && !home.includes('placeholder="6 dígitos"'));
+      home.includes('placeholder="código"') && !home.includes('placeholder="6 dígitos"'));
 
     // reset preserva o código combinado (nada de aleatório novo)
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
@@ -1301,7 +1352,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeUx.includes('?code=') && homeUx.includes('joinCode') &&
       homeUx.includes('function installInviteHtml') &&
       homeUx.includes('nunca portão') &&
-      homeUx.includes('if(!selectedGuest.present&&!selectedGuest.noApp){ joinParty(); return; }'));
+      homeUx.includes('if(!selectedGuest.noApp){ joinParty(); return; }') &&
+      homeUx.includes('/api/entry') && !homeUx.includes('joinPersonal'));
     check('ux: momento único com banner e badge sem competição',
       homeUx.includes('function activeMoment') && homeUx.includes('Agora é isso') &&
       homeUx.includes('momentBannerHtml'));
@@ -1320,6 +1372,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ux: cockpit do anfitrião com desfazer',
       homeUx.includes('function hostCockpitHtml') && homeUx.includes('Agora na festa') &&
       homeUx.includes('Desfazer:'));
+    check('reforma: ceia primeiro em janela flutuante + tour guiado',
+      homeUx.includes('welcomeBox') && homeUx.includes('function maybeWelcome') &&
+      homeUx.includes('Antes de tudo: a ceia') && homeUx.includes('TOUR_STEPS') &&
+      homeUx.includes('Pedir música no karaokê') && homeUx.includes('Gastar delfins') &&
+      homeUx.includes("partAction('confirmDish'") && homeUx.includes("partAction('completeTour'") &&
+      homeUx.includes('Ver tour'));
+    check('reforma: anfitrião em seções com grade e pessoas próprias',
+      homeUx.includes('host-grid') && homeUx.includes('host-pessoas') &&
+      homeUx.includes('function confirmSold') && homeUx.includes('function addDishHost') &&
+      homeUx.includes('person-row'));
     check('ux: trocar de pessoa na aba Eu',
       homeUx.includes('Não sou eu / trocar de pessoa') && homeUx.includes('function switchPerson'));
     check('ux: acessibilidade mínima (fonte, alvos, contraste)',

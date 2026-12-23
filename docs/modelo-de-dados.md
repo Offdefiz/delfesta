@@ -22,7 +22,7 @@ O estado da festa é um documento único no servidor, lido por `getstate` (com f
 | `tipo` | enum | `adulto` · `crianca` (crianças têm pool separado na Bugiganga e missões adequadas) |
 | `casa` | número | Casa 1–7 da lista oficial — as casas são os times |
 | `codigo_pessoal` | string? | 4 dígitos, gerado para pré-cadastrados; exigido no `join` |
-| `pre_cadastrado` | boolean | Se true, `join` só com código pessoal |
+| `pre_cadastrado` | boolean | Pré-cadastrado pelo anfitrião; entra tocando no nome, sem código pessoal |
 | `presente` | boolean | Entrou na festa / está ativo (jogos fecham com presentes, não com o cadastro) |
 | `missao_id` | string? | Missão secreta atribuída — **nunca** exposta a outros nem ao telão |
 

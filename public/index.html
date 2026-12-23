@@ -903,6 +903,46 @@
   border-radius:var(--radius);padding:6px 18px 14px;box-shadow:var(--shadow-s)}
  details.mais>summary{cursor:pointer;font-weight:900;font-size:18px;padding:16px 2px;min-height:56px}
  .cockpit{border:3px solid var(--pine)}
+ /* Boas-vindas: ceia primeiro + tour guiado (janela flutuante) */
+ .welcome-overlay{position:fixed;inset:0;z-index:190;background:rgba(30,20,12,.58);
+  display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+ .welcome-card{background:var(--card);color:var(--ink);border-radius:26px;padding:26px 24px;
+  width:min(560px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;margin:auto 0;
+  box-shadow:0 30px 80px rgba(15,23,42,.45)}
+ .welcome-card h2{margin:0 0 8px;font-size:28px;line-height:1.15}
+ .welcome-card p{font-size:17px;line-height:1.55}
+ .welcome-dish{background:#e2f2e7;border:2px solid var(--ok);border-radius:18px;
+  padding:16px;margin:14px 0;font-size:20px}
+ .welcome-dish b{font-size:23px}
+ .welcome-card .big{width:100%;justify-content:center;min-height:64px;font-size:19px;margin:8px 0}
+ .welcome-card .secondary{width:100%;min-height:56px;font-size:17px;margin:4px 0}
+ .tour-dots{display:flex;gap:8px;justify-content:center;margin:16px 0 4px}
+ .tour-dots i{width:10px;height:10px;border-radius:50%;background:rgba(29,42,77,.22)}
+ .tour-dots i.on{background:var(--berry,#c92a30);transform:scale(1.25)}
+ .tour-emoji{font-size:54px;line-height:1;text-align:center;margin:6px 0 10px}
+ .reward-line{background:#fdf0d5;border:2px dashed var(--mustard);color:#6b4a08;
+  border-radius:16px;padding:12px 16px;font-weight:800;text-align:center;margin:14px 0}
+ body.welcome-open{overflow:hidden}
+ /* Anfitrião refeito: seções claras, grade no desktop, uma coluna no celular */
+ .host-grid{display:grid;grid-template-columns:1fr;gap:14px}
+ @media (min-width:980px){ .host-grid{grid-template-columns:1fr 1fr;align-items:start}
+  .host-grid>.span2{grid-column:1/-1} }
+ .host-section>h2{margin-top:0}
+ .host-actions button{text-align:left}
+ .host-actions button.on{outline:4px solid var(--mustard);outline-offset:2px}
+ .person-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  padding:12px 2px;border-bottom:1px solid rgba(16,22,19,.08)}
+ .person-row:last-child{border-bottom:0}
+ .person-row .who{flex:1;min-width:170px}
+ .person-row .who b{display:block}
+ .person-row .who small{display:block;color:#3f4a63;font-weight:650}
+ .person-row select{width:auto;min-height:48px}
+ .person-row button{min-height:48px}
+ details.settings>summary{cursor:pointer;font-weight:900;font-size:20px;min-height:56px;
+  display:flex;align-items:center}
+ /* Feedback sempre visível: mensagem fixa no topo, nunca fora da tela */
+ #msg{position:sticky;top:76px;z-index:120}
+ #msg:empty{display:none}
  .cockpit .now{font-size:19px;line-height:1.5}
  .cockpit .row button{min-height:64px;font-size:18px}
  .telao-actions button.discreet{opacity:.55;font-size:15px;min-height:44px;padding:8px 12px}
@@ -1038,23 +1078,18 @@
  <div class="card hero">
  <div class="kicker">Bem-vindo à festa</div>
  <h1 style="font-size:clamp(28px,6vw,40px)">Entrar na festa </h1>
- <label for="joinCode">Código da festa (o anfitrião mostra)</label>
- <input id="joinCode" maxlength="12" placeholder="código da festa" autocomplete="off" autocapitalize="none"
+ <label for="joinCode">Código da festa</label>
+ <input id="joinCode" maxlength="12" placeholder="código" autocomplete="off" autocapitalize="none"
  style="font-size:26px;letter-spacing:6px;text-align:center;font-weight:800"
  onkeydown="if(event.key==='Enter')loadRoster()">
  <div id="pushBox" class="install-box phone-only hidden"></div>
- <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic"></span><span>Ver a lista e escolher meu nome</span></button>
+ <button class="big" id="rosterBtn" onclick="loadRoster()"><span class="ic"></span><span>Entrar</span></button>
  <div id="rosterBox" class="hidden">
  <label for="guestSearch">Quem é você? Toque no seu nome</label>
  <input id="guestSearch" class="guest-search" placeholder="🔎 Buscar meu nome…" autocomplete="off" oninput="renderRoster()"><div class="house-jump" aria-label="Ir para uma casa"><button type="button" class="secondary" onclick="document.getElementById('house-1')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 1</button><button type="button" class="secondary" onclick="document.getElementById('house-2')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 2</button><button type="button" class="secondary" onclick="document.getElementById('house-3')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 3</button><button type="button" class="secondary" onclick="document.getElementById('house-4')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 4</button><button type="button" class="secondary" onclick="document.getElementById('house-5')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 5</button><button type="button" class="secondary" onclick="document.getElementById('house-6')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 6</button><button type="button" class="secondary" onclick="document.getElementById('house-7')?.scrollIntoView({behavior:'smooth',block:'start'})">Casa 7</button></div>
  <div id="rosterList"></div>
  <div id="selectedBox" class="hidden">
  <div id="selectedInfo" class="okmsg"></div>
- <div id="personalBox" class="hidden">
- <label for="joinPersonal">Código pessoal de 4 dígitos</label>
- <input id="joinPersonal" inputmode="numeric" placeholder="Seu código pessoal"
- onkeydown="if(event.key==='Enter')joinParty()">
- </div>
  <button class="big" onclick="joinParty()"><span class="ic"></span><span id="joinBtnLabel">Entrar</span></button>
  </div>
  </div>
@@ -1066,7 +1101,7 @@
  <select id="joinType"><option value="adulto">Adulto</option><option value="crianca">Criança</option></select>
  <button class="big" onclick="joinFreeName()"><span class="ic"></span><span>Entrar com esse nome</span></button>
  </div>
- <p class="muted">A lista oficial já tem todo mundo, casa por casa: é só tocar no seu nome. Sem criar conta, sem baixar nada.</p>
+ <p class="muted">Digite o código da festa e toque no seu nome. Sem criar conta, sem baixar nada, sem código pessoal.</p>
  <a class="big secondary telao-download" href="/delfesta-telao.apk" download="delfesta-telao.apk" style="text-decoration:none"><span class="ic">⬇</span><span>Baixar app do telão (TV)<small>Para Fire Stick ou Android TV: instala e abre direto no telão, em tela cheia</small></span></a>
  </div>
  </section>
@@ -1091,6 +1126,10 @@ de ancestral. Preenchida por renderParticipant, visível só nele. -->
    <button type="button" id="confirmOk">Confirmar</button>
   </div>
  </div>
+</div>
+
+<div id="welcomeBox" class="welcome-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+ <div class="welcome-card" id="welcomeCard"></div>
 </div>
 
 <script>
@@ -1227,10 +1266,21 @@ async function hostLogin(){
 }
 /* ---------- entrada pela lista oficial ---------- */
 let rosterGuests=[], selectedGuest=null;
+/* Entrada única por código: código da festa abre a lista de nomes;
+ código próprio do anfitrião cai direto no painel. Um campo só. */
 async function loadRoster(){
  try{
- const r=await post('/api/roster',{partyCode:$('joinCode').value});
- localStorage.setItem('delfesta_party_code',$('joinCode').value.trim());
+ const code=$('joinCode').value.trim();
+ const r=await post('/api/entry',{code});
+ if(r.kind==='host'){
+  hostToken=r.token; localStorage.setItem('delfesta_host',hostToken);
+  $('joinCode').value='';
+  try{ history.pushState(null,'','/anfitriao'); }catch(e){}
+  msg('Bem-vindo, anfitrião! Painel aberto.');
+  show('host'); window.scrollTo({top:0,behavior:'instant'});
+  return;
+ }
+ localStorage.setItem('delfesta_party_code',code);
  rosterGuests=r.guests; selectedGuest=null;
  $('rosterBox').classList.remove('hidden');
  $('selectedBox').classList.add('hidden');
@@ -1266,30 +1316,20 @@ function selectGuest(id){
  selectedGuest=rosterGuests.find(g=>g.id===id)||null;
  renderRoster();
  if(!selectedGuest) return;
- /* Entrada em 2 toques: QR (código embutido) → tocar no nome → entrou.
- Nome que já entrou pede o código pessoal; toque errado tem conserto
- no "Não sou eu" da aba Eu, sem anfitrião. */
- if(!selectedGuest.present&&!selectedGuest.noApp){ joinParty(); return; }
- $('selectedBox').classList.remove('hidden');
- $('personalBox').classList.toggle('hidden',!selectedGuest.present);
- $('selectedInfo').className=selectedGuest.present?'warn':'okmsg';
- $('selectedInfo').innerHTML=selectedGuest.present
- ?` <b>${esc(selectedGuest.name)}</b> (Casa ${selectedGuest.house}) já entrou na festa. Se é você voltando, informe seu código pessoal. Se não é você, toque no seu nome de verdade.`
- :`Você é <b>${esc(selectedGuest.name)}</b>${selectedGuest.note?' ('+esc(selectedGuest.note)+')':''}, da Casa ${selectedGuest.house}. Toque em Entrar!`;
- $('joinBtnLabel').textContent='Entrar como '+selectedGuest.name;
- $('selectedBox').scrollIntoView({behavior:'smooth',block:'center'});
+ /* Entrada em 2 toques: código → tocar no nome → entrou. Nome que já
+ entrou entra de novo direto, sem código pessoal (decisão do Daniel);
+ toque errado tem conserto no "Não sou eu" da aba Eu. */
+ if(!selectedGuest.noApp){ joinParty(); return; }
 }
 async function joinParty(){
  if(!selectedGuest){ msg('Toque no seu nome na lista primeiro.','warn'); return; }
  try{
- const r=await post('/api/join',{partyCode:$('joinCode').value,rosterId:selectedGuest.id,personalCode:$('joinPersonal').value});
- partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
- msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
+ const r=await post('/api/join',{partyCode:$('joinCode').value,rosterId:selectedGuest.id});
+ partToken=r.token; localStorage.setItem('delfesta_part',partToken);
+ localStorage.removeItem('delfesta_personal');
+ msg('Você entrou, '+selectedGuest.name+'!');
  show('participant');
- }catch(e){
- if(/código pessoal/i.test(e.message)) $('personalBox').classList.remove('hidden');
- msg(e.message,'err'); loadRosterQuiet();
- }
+ }catch(e){ msg(e.message,'err'); loadRosterQuiet(); }
 }
 async function loadRosterQuiet(){
  try{ const r=await post('/api/roster',{partyCode:$('joinCode').value});
@@ -1300,9 +1340,10 @@ async function loadRosterQuiet(){
 }
 async function joinFreeName(){
  try{
- const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value,personalCode:($('joinPersonal')||{}).value||''});
- partToken=r.token; localStorage.setItem('delfesta_part',partToken); localStorage.setItem('delfesta_personal',r.personalCode||'');
- msg('Você entrou! Seu código pessoal é '+r.personalCode+' — guarde para voltar se trocar de celular.');
+ const r=await post('/api/join',{partyCode:$('joinCode').value,name:$('joinName').value,type:$('joinType').value});
+ partToken=r.token; localStorage.setItem('delfesta_part',partToken);
+ localStorage.removeItem('delfesta_personal');
+ msg('Você entrou!');
  show('participant');
  }catch(e){ msg(e.message,'err'); }
 }
@@ -1358,6 +1399,13 @@ const HOST_FEEDBACK={
  bugigangaStart:' Bugiganga começou — ordem sorteada!', bugigangaAddGift:' Presente cadastrado.',
  bugigangaPick:' Presente aberto!', bugigangaSteal:' Roubo registrado!',
  clearMoment:'Momento encerrado — celular volta pra missão secreta.',
+ drawTeams:'🎲 Grupos sorteados e anunciados!', startMissionWave:'🕶️ Onda de missão enviada — todo mundo notificado igual.',
+ revealMissionWave:'🕶️ Missões reveladas e pontuadas!', addDish:'Prato adicionado à ceia.',
+ removeDish:'Prato removido da ceia.', toggleDishArrived:'Ceia atualizada.',
+ toggleCeiaTelao:'Ceia no telão atualizada.', setPhase:'Fase da festa atualizada.',
+ removePerson:'Pessoa removida da festa.', setGuestHouse:'Casa salva.',
+ includeGuestInGames:'Brincadeiras atualizadas.', hostUndo:'↩ Desfeito!',
+ bugigangaNextTurn:'Próxima vez da bugiganga.', discardPendingPoints:'Ponto pendente descartado.',
  releaseGuest:'Nome liberado: a pessoa certa já pode entrar de novo.',
  addGuest:' Convidado adicionado à lista oficial.', removeGuest:'Convidado removido da lista.',
  setGuestName:' Nome corrigido.', setGuestType:'Marcação adulto/criança salva.',
@@ -1394,7 +1442,7 @@ async function hostAction(action,payload={}){
 const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.',
  transfer:'', buyShopItem:'', karaokeVote:'',
  auctionBid:'',
- karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
+ confirmDish:'', completeTour:'', karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
 async function partAction(action,payload={}){
  return guardedAction(async()=>{
  try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); clearInputsOnce=true;
@@ -1421,7 +1469,7 @@ async function switchPerson(){
  const name=S&&S.me?S.me.name:'';
  const ok=await askConfirm({
   title:'Não é você ('+name+')?',
-  body:'Isso apaga a entrada de '+name+' neste aparelho (saldo, pedidos e lances dessa entrada saem) e libera o nome para a pessoa certa tocar nele.\n\nSe é você e só quer trocar de celular, volte e use seu código pessoal no outro aparelho.',
+  body:'Isso apaga a entrada de '+name+' neste aparelho (saldo, pedidos e lances dessa entrada saem) e libera o nome para a pessoa certa tocar nele.',
   okLabel:'Não sou eu, trocar',danger:true});
  if(!ok){ msg('Nada foi feito — você continua como '+name+'.','warn'); return; }
  try{
@@ -1429,6 +1477,105 @@ async function switchPerson(){
   sessionDropped();
  }catch(e){ msg('Não consegui trocar agora: '+e.message,'err'); }
 }
+
+/* ---------- boas-vindas: ceia primeiro, depois tour guiado ----------
+ Primeira coisa ao entrar (e na próxima abertura de quem já tinha
+ entrado antes desta versão): janela flutuante da ceia com o prato
+ pré-setado da pessoa. Confirmar = +10 delfins uma vez. Depois, tour
+ curto; ver até o fim = +10 uma vez. Pular o tour não ganha e não
+ reabre nesta sessão; dá para rever na aba Eu. A janela mora fora do
+ redesenho do polling: texto digitado nunca some. */
+let welcomeStep=null, tourIdx=0, tourSkippedFor='';
+const TOUR_STEPS=[
+ {emoji:'🎉',title:'Bem-vindo ao Delfesta!',
+  body:'Aqui embaixo ficam as partes da festa: Agora, Festa, Delfins, Leilão, Karaokê e Eu. Quando algo começar, o app te leva direto pra tela certa.'},
+ {emoji:'🎤',title:'Pedir música no karaokê',
+  body:'Na aba Karaokê, toca em “Adicionar música” e escreve o nome — pode escrever com erro que ele entende. Só aparecem versões de karaokê com letra. Sua música entra na fila e toca no telão.'},
+ {emoji:'🪙',title:'Delfins: a moeda da festa',
+  body:'Você já ganhou 100 delfins ao entrar. Ganha mais votando, acertando o quiz, cumprindo missão e confirmando o prato da ceia. Seu saldo fica na aba Delfins.'},
+ {emoji:'🔨',title:'Gastar delfins',
+  body:'No Leilão, você oferta nos presentes misteriosos — quem oferta mais fica no topo, e só quem vence paga. Também dá pra furar a fila do karaokê, comprar na lojinha e mandar delfins pra alguém pelo Pix da festa.'},
+ {emoji:'👀',title:'Fica de olho no celular',
+  body:'Votação, quiz e missão secreta aparecem aqui na hora. Se tocar no nome errado, conserta na aba Eu, em “Não sou eu”. Agora é só aproveitar a festa!'},
+];
+function myOnboarding(){ return (S&&S.me&&S.me.onboarding)||{dishDone:true,tourDone:true,myDishIds:[]}; }
+function maybeWelcome(){
+ if(view!=='participant'||!S||!S.me) return;
+ const ob=myOnboarding();
+ if(welcomeStep) return;
+ if(!ob.dishDone){ welcomeStep='ceia'; renderWelcome(); return; }
+ if(!ob.tourDone&&tourSkippedFor!==S.me.id){ welcomeStep='tour'; tourIdx=0; renderWelcome(); }
+}
+function closeWelcome(){
+ welcomeStep=null;
+ $('welcomeBox').classList.add('hidden');
+ document.body.classList.remove('welcome-open');
+}
+function renderWelcome(){
+ const box=$('welcomeBox'), card=$('welcomeCard');
+ if(!welcomeStep||!S||!S.me){ closeWelcome(); return; }
+ const ob=myOnboarding();
+ if(welcomeStep==='ceia'){
+  const mine=(ob.myDishIds||[]).map(id=>(S.dishes||[]).find(d=>d.id===id)).filter(Boolean);
+  const first=S.me.name.split(' ')[0];
+  card.innerHTML=`
+   <div class="tour-emoji" aria-hidden="true">🍽️</div>
+   <h2 id="welcomeTitle">Oi, ${esc(first)}! Antes de tudo: a ceia</h2>
+   ${mine.length?`<p>Na lista da família, você ficou de trazer:</p>
+    <div class="welcome-dish">${mine.map(d=>`<div><b>${esc(d.dish)}</b>${d.arrived?' <span class="muted">(já chegou)</span>':''}</div>`).join('')}</div>
+    <button class="big" onclick="confirmMyDish('confirm')"><span>Isso mesmo, eu levo</span></button>
+    <label for="welcomeDish">Vai levar outra coisa também?</label>
+    <input id="welcomeDish" placeholder="Ex.: salpicão" autocomplete="off">
+    <button class="secondary" onclick="confirmMyDish('add')">Adicionar esse prato</button>`
+   :`<p>Você não tem prato pré-setado na lista da ceia. Vai levar alguma coisa?</p>
+    <label for="welcomeDish">O que você vai levar</label>
+    <input id="welcomeDish" placeholder="Ex.: salpicão" autocomplete="off">
+    <button class="big" onclick="confirmMyDish('add')"><span>Vou levar isso</span></button>
+    <button class="secondary" onclick="confirmMyDish('none')">Não vou trazer nada</button>`}
+   <div class="reward-line">Confirmar aqui vale +10 delfins 🪙</div>`;
+ } else {
+  const step=TOUR_STEPS[tourIdx], last=tourIdx===TOUR_STEPS.length-1;
+  card.innerHTML=`
+   <div class="tour-emoji" aria-hidden="true">${step.emoji}</div>
+   <h2 id="welcomeTitle">${esc(step.title)}</h2>
+   <p>${esc(step.body)}</p>
+   ${last&&!ob.tourDone?'<div class="reward-line">Terminar o tour vale +10 delfins 🪙</div>':''}
+   <button class="big" onclick="${last?'finishTour()':'nextTourStep()'}"><span>${last?(ob.tourDone?'Fechar':'Concluir e ganhar 10 delfins'):'Entendi, próximo'}</span></button>
+   ${tourIdx>0?'<button class="secondary" onclick="prevTourStep()">Voltar</button>':''}
+   ${!ob.tourDone?'<button class="secondary" onclick="skipTour()">Pular o tour</button>':''}
+   <div class="tour-dots" aria-hidden="true">${TOUR_STEPS.map((_,i)=>`<i class="${i===tourIdx?'on':''}"></i>`).join('')}</div>
+   <p class="muted" style="text-align:center">Passo ${tourIdx+1} de ${TOUR_STEPS.length}</p>`;
+ }
+ box.classList.remove('hidden');
+ document.body.classList.add('welcome-open');
+}
+async function confirmMyDish(mode){
+ const dish=(($('welcomeDish')||{}).value||'').trim();
+ if(mode==='add'&&!dish){ msg('Escreve o prato que você vai levar.','warn'); return; }
+ const r=await partAction('confirmDish',{mode,dish});
+ if(!r) return; /* erro já apareceu; janela continua aberta */
+ const ob=myOnboarding();
+ if(!ob.tourDone&&tourSkippedFor!==(S.me&&S.me.id)){
+  welcomeStep='tour'; tourIdx=0; renderWelcome();
+ } else closeWelcome();
+}
+function startTour(){
+ welcomeStep='tour'; tourIdx=0; renderWelcome();
+}
+function nextTourStep(){ tourIdx=Math.min(TOUR_STEPS.length-1,tourIdx+1); renderWelcome(); }
+function prevTourStep(){ tourIdx=Math.max(0,tourIdx-1); renderWelcome(); }
+function skipTour(){
+ if(S&&S.me) tourSkippedFor=S.me.id;
+ closeWelcome();
+ msg('Tour pulado. Dá pra ver depois na aba Eu — vendo até o fim ganha 10 delfins.','warn');
+}
+async function finishTour(){
+ const ob=myOnboarding();
+ if(ob.tourDone){ closeWelcome(); return; }
+ const r=await partAction('completeTour',{});
+ if(r) closeWelcome();
+}
+
 /* ---------- peças comuns ---------- */
 function housesScoreHtml(big=false){
  const houses=[...(S.houses||[])].sort((a,b)=>b.points-a.points||a.house-b.house);
@@ -1472,9 +1619,9 @@ function dishesHtml(mode){
     const byWho={};
     for(const d of items){ (byWho[d.who]=byWho[d.who]||[]).push(d); }
     return `<h3>${h==0?'Sem casa (de longe)':'Casa '+h}</h3>`+Object.entries(byWho).map(([who,items])=>`<div class="team"><div><b>${esc(who)}</b>
-    <div class="muted">${items.map(d=>esc(d.dish)+(d.arrived?' (chegou)':'')).join(' · ')}</div></div>
+    <div class="muted">${items.map(d=>esc(d.dish)+(d.arrived?' (chegou)':d.confirmed?' (confirmado)':'')).join(' · ')}</div></div>
     ${mode==='host'?`<div>${items.map(d=>`<button class="secondary" onclick="hostAction('toggleDishArrived',{dishId:'${d.id}'})">${d.arrived?'Desmarcar':'Chegou'}: ${esc(d.dish)}</button>
-      <button class="danger" onclick="hostAction('removeDish',{dishId:'${d.id}'})">Remover</button>`).join('')}</div>`:''}
+      <button class="danger" onclick="confirmHostAction('Remover este prato da ceia?','removeDish',{dishId:'${d.id}'})">Remover</button>`).join('')}</div>`:''}
   </div>`).join('');
   }).join('');
 }
@@ -2110,7 +2257,7 @@ function hostAuctionHtml(){
   ${a.currentBid?'· maior lance <b>'+a.currentBid+' delfins</b> de <b>'+esc(a.leaderName||'')+'</b> ('+a.bidCount+' lance(s))':'· nenhum lance ainda'}
   <div class="row" style="margin-top:10px">
   <button class="auction-sold-btn" style="font-size:22px;min-height:60px" ${a.currentBid?'':'disabled'}
-   onclick="confirmHostAction('VENDIDO para ${esc(a.leaderName||'')} por ${a.currentBid||0} delfins? Debita só dele.','auctionSold',{},'🔨 Sim, VENDIDO')">🔨 VENDIDO</button>
+   onclick="confirmSold()">🔨 VENDIDO</button>
   <button class="danger" onclick="confirmHostAction('Cancelar este leilão? Ninguém paga nada e o item volta pra lista.','auctionCancel')">Cancelar leilão</button>
   </div>${a.currentBid?'':'<p class="muted">Sem lance, o VENDIDO não fecha — espera a família ofertar ou cancela.</p>'}</div>`
   :a&&a.status==='sold'?`<p class="okmsg">Último item: <b>${esc(a.result?a.result.winnerName:'?')}</b> levou
@@ -2344,7 +2491,30 @@ function watchAuctionToasts(){
 
 /* ---------- anfitrião ---------- */
 let hostPanel='';
-function toggleHostPanel(panel){ hostPanel=hostPanel===panel?'':panel; refresh(); }
+function toggleHostPanel(panel){
+ hostPanel=hostPanel===panel?'':panel;
+ preserveRender(renderHost);
+ if(hostPanel) setTimeout(()=>{ const el=$('host-panel'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60);
+}
+function hostScrollTo(id){ const el=$(id); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+function confirmSold(){
+ const a=S.auction; if(!a||!a.currentBid) return;
+ confirmHostAction('VENDIDO para '+(a.leaderName||'')+' por '+a.currentBid+' delfins? Debita só dele.','auctionSold',{},'🔨 Sim, VENDIDO');
+}
+function confirmUndo(){
+ if(S.hostUndo) confirmHostAction('Desfazer: '+S.hostUndo.label+'?','hostUndo',{},'↩ Desfazer');
+}
+function confirmRemoveGuest(rosterId){
+ const g=(S.roster||[]).find(x=>x.id===rosterId);
+ confirmHostAction('Remover '+(g?g.name:'esta pessoa')+' da lista oficial?','removeGuest',{rosterId});
+}
+function confirmReleaseGuest(rosterId){
+ const g=(S.roster||[]).find(x=>x.id===rosterId);
+ confirmHostAction('Liberar o nome '+(g?g.name:'')+'? A entrada atual é apagada, a sessão daquele aparelho cai e a pessoa entra de novo tocando no nome.','releaseGuest',{rosterId});
+}
+function hostPanelButton(panel,label,sub){
+ return `<button type="button" class="${hostPanel===panel?'on':''}" aria-expanded="${hostPanel===panel}" onclick="toggleHostPanel('${panel}')">${label}<small>${sub}</small></button>`;
+}
 /* Cockpit do anfitrião (auditoria UX): uma tela só com o que está
  rolando agora + botões prováveis do próximo passo + desfazer última
  ação quando é seguro. Sem caçar seção no meio da festa. */
@@ -2357,7 +2527,7 @@ function hostCockpitHtml(){
   lines.push('🔨 <b>Leilão ao vivo:</b> "'+esc(a.item)+'" — '+(a.currentBid
    ?'maior lance <b>'+a.currentBid+' delfins</b> de <b>'+esc(a.leaderName||'')+'</b>'
    :'sem lance ainda (a partir de '+a.minPrice+')'));
-  btns.push(`<button ${a.currentBid?'':'disabled'} onclick="confirmHostAction('VENDIDO para ${esc(a.leaderName||'')} por ${a.currentBid||0} delfins? Debita só dele.','auctionSold',{},'🔨 Sim, VENDIDO')">🔨 VENDIDO</button>`);
+  btns.push(`<button ${a.currentBid?'':'disabled'} onclick="confirmSold()">🔨 VENDIDO</button>`);
   btns.push(`<button class="danger" onclick="confirmHostAction('Cancelar este leilão? Ninguém paga nada e o item volta pra lista.','auctionCancel')">Cancelar leilão</button>`);
  }
  if(cur&&cur.status==='playing'){
@@ -2384,11 +2554,11 @@ function hostCockpitHtml(){
  if(S.moment&&S.moment.kind==='bugiganga') lines.push('🎁 <b>Amigo da Bugiganga</b> em andamento.');
  if(!lines.length) lines.push('Nada rolando agora. Família no placar, no karaokê e no leilão quando você abrir.');
  if(!btns.length){
-  btns.push(`<button onclick="hostPanel='delfins';refresh(true);setTimeout(()=>document.getElementById('host-delfins').scrollIntoView({behavior:'smooth'}),350)">🔨 Abrir leilão / karaokê</button>`);
-  btns.push(`<button class="secondary" onclick="toggleHostPanel('poll');document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">👉 Abrir votação</button>`);
-  btns.push(`<button class="secondary" onclick="toggleHostPanel('quiz');document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">🧠 Abrir quiz</button>`);
+  btns.push(`<button onclick="toggleHostPanel('delfins')">🔨 Abrir leilão / karaokê</button>`);
+  btns.push(`<button class="secondary" onclick="toggleHostPanel('poll')">👉 Abrir votação</button>`);
+  btns.push(`<button class="secondary" onclick="toggleHostPanel('quiz')">🧠 Abrir quiz</button>`);
  }
- const undo=S.hostUndo?`<button class="secondary" onclick="confirmHostAction('Desfazer: ${esc(S.hostUndo.label)}?','hostUndo',{},'↩ Desfazer')">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
+ const undo=S.hostUndo?`<button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
  return `<div class="card cockpit" id="host-cockpit"><h2>🎛 Agora na festa</h2>
  <div class="now">${lines.map(l=>'<div>'+l+'</div>').join('')}</div>
  <div class="row" style="margin-top:12px;flex-wrap:wrap">${btns.join('')}${undo}</div>
@@ -2397,164 +2567,238 @@ function hostCockpitHtml(){
 function renderHost(){
  if(!S.party){ $('host').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'hostAuth\')">Entrar de novo</button></div>'; return; }
  const peopleOptions=S.people.map(p=>`<option value="${p.id}">${esc(p.name)}${p.house?' (Casa '+p.house+')':''}</option>`).join('');
- const houseOptions=`<option value="vermelho">🔴 Grupo Vermelho — ${(S.teams&&S.teams.points.vermelho)||0} ponto(s)</option><option value="verde">🟢 Grupo Verde — ${(S.teams&&S.teams.points.verde)||0} ponto(s)</option>`;
+ const teamOptions=`<option value="vermelho">🔴 Grupo Vermelho — ${(S.teams&&S.teams.points.vermelho)||0} ponto(s)</option><option value="verde">🟢 Grupo Verde — ${(S.teams&&S.teams.points.verde)||0} ponto(s)</option>`;
  const openPoll=(S.polls||[]).find(x=>x.status==='open');
  const openQuiz=(S.rounds||[]).find(x=>x.status==='open');
  const momentOpen=S.moment&&(openPoll||openQuiz||S.moment.kind==='bugiganga');
- $('host').innerHTML='<div style="margin:0 0 10px"><button type="button" class="secondary" onclick="backToParty()">← Voltar à festa</button></div>'+hostCockpitHtml()+`
- <nav class="host-nav" aria-label="Seções do anfitrião"><button type="button" onclick="document.getElementById('host-inicio').scrollIntoView({behavior:'smooth'})">Início</button><button type="button" onclick="document.getElementById('host-conduzir').scrollIntoView({behavior:'smooth'})">Conduzir</button><button type="button" onclick="hostPanel='delfins';refresh(true);setTimeout(()=>document.getElementById('host-delfins').scrollIntoView({behavior:'smooth'}),350)">Delfins e karaokê</button><button type="button" onclick="document.getElementById('host-config').scrollIntoView({behavior:'smooth'})">Configurações</button><button type="button" onclick="document.getElementById('host-feed').scrollIntoView({behavior:'smooth'})">Acontecendo</button></nav>
- <div class="card" id="host-inicio"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
- <div class="status-strip">
- <span class="pill"> ${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram</span>
- <span class="pill">${S.moment?'▶ momento aberto':' sem momento aberto'}</span>
- <span class="pill"> ${S.pushSubscribers||0} com notificação</span>
- ${(S.pendingPoints||[]).length?`<span class="pill"> ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
- <span class="pill">Delfins ${S.economy&&S.economy.enabled?'ligados':'desligados'}</span>
- <span class="pill">Karaokê: ${(S.karaoke&&S.karaoke.queue||[]).length} na fila</span>
- </div>
- <p class="muted">Mostre esse código para os convidados entrarem pelo celular e tocarem no próprio nome.</p>
- <a class="big secondary" href="/delfesta-telao.apk" download="delfesta-telao.apk" style="text-decoration:none"><span class="ic">⬇</span><span>Baixar app do telão (TV)<small>Para Fire Stick ou Android TV: instala e abre direto no telão, em tela cheia</small></span></a>
- <h3> Placar dos grupos</h3>${teamsScoreHtml()}
- </div>
- ${S.pendingPoints&&S.pendingPoints.length?`<div class="warn"><b> Pontos pendentes (pessoa sem casa — nada foi descartado):</b>
- ${S.pendingPoints.map(pp=>`<div>${esc(pp.personName)}: ${pp.points} pt — ${esc(pp.reason)}
- <button onclick="hostAction('applyPendingPoints',{pendingId:'${pp.id}'})">Aplicar à casa</button>
- <button class="danger" onclick="hostAction('discardPendingPoints',{pendingId:'${pp.id}'})">Descartar</button></div>`).join('')}
- <p class="muted">Atribua uma casa à pessoa em Configurações e depois aplique.</p></div>`:''}
- <div class="card" id="host-conduzir"><h2> Conduzir a festa</h2>
- <div class="host-actions">
- <button onclick="hostAction('drawTeams')"> Sortear grupos<small>2 grupos equilibrados, anúncio no telão</small></button>
- <button onclick="hostAction('startMissionWave')"> Missão secreta<small>notifica todo mundo, só alguns têm missão</small></button>
- <button onclick="hostAction('revealMissionWave')"> Revelar missões<small>pontua quem cumpriu, mostra no telão</small></button>
- <button onclick="toggleHostPanel('quiz')"> Abrir quiz<small>pergunta com opções, ponto pro grupo</small></button>
- <button onclick="toggleHostPanel('poll')"> Abrir votação<small>quem é mais provável?</small></button>
- <button onclick="toggleHostPanel('bugiganga')"> Bugiganga<small>ordem e roubos (máx. 2)</small></button>
- <button onclick="toggleHostPanel('points')">⭐ Dar ponto<small>pro grupo ou pessoa</small></button>
- <button onclick="toggleHostPanel('delfins')">Delfins, leilão e karaokê<small>moeda, lojinha, leilão ao vivo e fila</small></button>
- <button onclick="toggleHostPanel('ceia')">Ceia: quem leva o quê<small>marcar o que já chegou</small></button>
- </div>
- ${momentOpen?`<p class="okmsg">▶ Momento aberto agora: <b>${S.moment.kind==='quiz'?'Quiz da Família':S.moment.kind==='poll'?'Quem é mais provável?':'Amigo da Bugiganga'}</b>
- ${openQuiz?`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`:''}
- ${openPoll?`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`:''}
- <button class="secondary" onclick="hostAction('clearMoment')">Encerrar momento</button></p>`:''}
- ${hostPanel==='ceia'?`<div><p class="muted">A ceia fica fora das telas de brincadeira. No telão ela só aparece se você mandar.</p>
- <button class="secondary" onclick="hostAction('toggleCeiaTelao',{show:${S.showCeiaTelao?'false':'true'}})">${S.showCeiaTelao?'Esconder ceia do telão':'Mostrar ceia no telão'}</button>
- ${dishesHtml('host')}
- <div class="row"><input id="dishWho" placeholder="Quem leva"><input id="dishWhat" placeholder="Prato"></div>
- <button class="secondary" onclick="hostAction('addDish',{who:document.getElementById('dishWho').value,dish:document.getElementById('dishWhat').value})">Adicionar prato</button></div>`:''}
- ${hostPanel==='quiz'?`<div>
- <label>Pergunta do quiz</label><input id="quizQ" placeholder="Ex.: Em que ano a família se mudou para BH?">
- <label>Opções, uma por linha</label><textarea id="quizOpts" rows="4" placeholder="1998&#10;2005&#10;2012"></textarea>
- <div class="row"><input id="quizCorrect" type="number" placeholder="Nº da opção certa (1, 2, 3...)">
- <input id="quizPoints" type="number" value="10" placeholder="Pontos por acerto"></div>
- <button class="big" style="justify-content:center" onclick="openQuiz()"> Abrir quiz no celular de todo mundo</button></div>`:''}
- ${hostPanel==='poll'?`<div>
- <label>Quem é mais provável de…?</label><input id="pollQ" placeholder="Ex.: dormir no sofá depois da ceia?">
- <p class="muted">As opções são os nomes de quem já entrou na festa. Resultado aparece no telão ao revelar.</p>
- <button class="big" style="justify-content:center" onclick="hostAction('createPoll',{question:document.getElementById('pollQ').value})"> Abrir votação</button></div>`:''}
- ${hostPanel==='points'?`<div>
- <label>Para quem?</label>
- <div class="row"><select id="ptsHouse">${houseOptions}</select>
- <input id="ptsValue" type="number" placeholder="Pontos (pode ser negativo)"></div>
- <input id="ptsReason" placeholder="Motivo (ex.: mímica, karaokê, prenda)">
- <button onclick="hostAction('addPoints',{team:document.getElementById('ptsHouse').value,value:document.getElementById('ptsValue').value,reason:document.getElementById('ptsReason').value})">⭐ Dar ponto ao grupo</button>
- <label>Ou ponto para uma pessoa (soma pro grupo dela)</label>
- <div class="row"><select id="ptsPerson">${peopleOptions}</select>
- <input id="ptsPersonValue" type="number" placeholder="Pontos"></div>
- <button class="secondary" onclick="hostAction('addPoints',{personId:document.getElementById('ptsPerson').value,value:document.getElementById('ptsPersonValue').value,reason:document.getElementById('ptsReason').value})">Dar ponto à pessoa</button></div>`:''}
- ${hostPanel==='bugiganga'?`<div>
- <div class="row"><select id="giftBy">${peopleOptions}</select>
- <input id="giftDesc" placeholder="Descrição (só aparece ao abrir)"></div>
- <button onclick="hostAction('bugigangaAddGift',{broughtBy:document.getElementById('giftBy').value,description:document.getElementById('giftDesc').value})">Cadastrar presente</button>
- <button onclick="hostAction('bugigangaStart')"> Sortear ordem e começar</button>
- ${bugigangaHtml()}
- <h3>Ação da vez</h3>
- <div class="row"><select id="giftPerson">${peopleOptions}</select>
- <select id="giftPick">${S.bugiganga.gifts.map(g=>`<option value="${g.id}">${g.opened?esc(g.description):'Presente fechado'} (${g.pool}, roubos ${g.steals}/2)</option>`).join('')}</select></div>
- <button onclick="hostAction('bugigangaPick',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Abrir escolhido</button>
- <button class="secondary" onclick="hostAction('bugigangaSteal',{personId:document.getElementById('giftPerson').value,giftId:document.getElementById('giftPick').value})">Roubar</button>
- <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'adultos'})">Próximo (adultos)</button>
- <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button></div>`:''}
- <div id="host-delfins">${hostPanel==='delfins'?hostDelfinsHtml():''}</div>
- </div>
- ${momentHtml(false)}
- <details class="card settings" id="host-config"><summary> Configurações — pessoas, missões, avisos</summary>
- <h3> Código da festa</h3>
- <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
- <div class="row"><input id="newPartyCode" inputmode="numeric" maxlength="8" placeholder="Novo código (4 a 8 dígitos)" aria-label="Novo código da festa">
- <button onclick="changePartyCode()">Trocar código</button></div>
- <h3>🔐 Seu código de anfitrião</h3>
- <p class="muted">Código próprio seu, separado do código da festa e do código pessoal de cada convidado. Ele nunca aparece no telão, no QR nem no celular da família. <b>Não tem recuperação por e-mail ou SMS</b> — guarde o código fora do celular. Ao trocar, esta sessão continua logada e as outras sessões de anfitrião precisam entrar com o código novo.</p>
- <label for="hostCodeCurrent">Código atual</label>
- <input id="hostCodeCurrent" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8">
- <label for="hostCodeNew">Código novo (4 a 8 dígitos)</label>
- <input id="hostCodeNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">
- <label for="hostCodeNew2">Repita o código novo</label>
- <input id="hostCodeNew2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">
- <button onclick="changeHostCode()">Trocar meu código de anfitrião</button>
- <h3> Missões secretas</h3>
- <p class="muted">Distribui em silêncio para quem já entrou e ainda não tem missão. Nada aparece no telão.</p>
- ${(S.missions||[]).map(m=>`<div class="team"><div><b>${esc(m.personName||'?')}</b><div class="muted">${esc(m.text)}</div></div>
- ${m.done?'<span> cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10 pra casa)</button>`}</div>`).join('')}
- <h3>Pessoas — lista oficial (${(S.roster||[]).filter(g=>g.present).length}/${(S.roster||[]).length} já entraram)</h3>
- <p class="muted">Quem já entrou 🟢 e quem falta , casa por casa. As casas são os times. Se alguém pegou o nome errado, <b>libere o nome</b>.</p>
- ${[...new Set((S.roster||[]).map(g=>g.house))].sort((a,b)=>a-b).map(h=>{
- const guests=(S.roster||[]).filter(g=>g.house===h);
- if(!guests.length) return '';
- return `<div class="house-title"> Casa ${h} <span class="count">${guests.filter(g=>g.present).length}/${guests.length}</span></div>`+
- guests.map(g=>{
- const p=S.people.find(x=>x.id===g.personId);
- return `<div class="team"><div><b>${esc(g.name)}</b>${g.note?` <span class="muted">(${esc(g.note)})</span>`:''} ${g.type==='crianca'?'':''} ${g.noApp?(g.inGames?' nas brincadeiras (com os pais)':' com a família, sem app'):g.present?'🟢 entrou':' falta entrar'}
- <div class="muted">${p?'código pessoal: '+esc(p.personalCode||''):'ainda não entrou no app'}</div></div>
- <div>
- <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
- <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
- <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança </option></select>
- ${p?`<button class="secondary" onclick="confirmHostAction('Liberar o nome ${esc(g.name)}? A entrada atual é apagada, a sessão daquele aparelho cai e a pessoa entra de novo tocando no nome.','releaseGuest',{rosterId:'${g.id}'})">Liberar nome</button>`:''}
- <button class="secondary" onclick="renameGuest('${g.id}','${esc(g.name)}')"> Nome</button>
- ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':' Incluir nas brincadeiras'}</button>`:''}
- <button class="danger" onclick="confirmHostAction('Remover ${esc(g.name)} da lista oficial?','removeGuest',{rosterId:'${g.id}'})">Remover da lista</button>
- </div></div>`;
+ const entered=(S.roster||[]).filter(g=>g.present).length, rosterTotal=(S.roster||[]).length;
+
+ const panelHtml = hostPanel==='ceia' ? `<div class="card host-section span2" id="host-panel"><h2>🍽️ Ceia: quem leva o quê</h2>
+  <p class="muted">A ceia fica fora das telas de brincadeira. No telão ela só aparece se você mandar. Quem confirma o prato no app ganha 10 delfins.</p>
+  <button class="secondary" onclick="hostAction('toggleCeiaTelao',{show:${S.showCeiaTelao?'false':'true'}})">${S.showCeiaTelao?'Esconder ceia do telão':'Mostrar ceia no telão'}</button>
+  ${dishesHtml('host')}
+  <h3>Adicionar prato</h3>
+  <div class="row"><input id="dishWho" placeholder="Quem leva"><input id="dishWhat" placeholder="Prato">
+  <input id="dishHouse" type="number" min="1" max="99" placeholder="Casa" aria-label="Casa"></div>
+  <button onclick="addDishHost()">Adicionar prato</button></div>`
+ : hostPanel==='quiz' ? `<div class="card host-section span2" id="host-panel"><h2>🧠 Abrir quiz</h2>
+  <label for="quizQ">Pergunta do quiz</label><input id="quizQ" placeholder="Ex.: Em que ano a família se mudou para BH?">
+  <label for="quizOpts">Opções, uma por linha</label><textarea id="quizOpts" rows="4" placeholder="1998&#10;2005&#10;2012"></textarea>
+  <div class="row"><input id="quizCorrect" type="number" min="1" placeholder="Nº da opção certa (1, 2, 3...)" aria-label="Número da opção certa">
+  <input id="quizPoints" type="number" value="10" placeholder="Pontos por acerto" aria-label="Pontos por acerto"></div>
+  <button class="big" style="justify-content:center" onclick="openQuiz()"><span>Abrir quiz no celular de todo mundo</span></button></div>`
+ : hostPanel==='poll' ? `<div class="card host-section span2" id="host-panel"><h2>👉 Abrir votação</h2>
+  <label for="pollQ">Quem é mais provável de…?</label><input id="pollQ" placeholder="Ex.: dormir no sofá depois da ceia?">
+  <p class="muted">As opções são os nomes de quem já entrou na festa. Resultado aparece no telão ao revelar.</p>
+  <button class="big" style="justify-content:center" onclick="openPollHost()"><span>Abrir votação</span></button></div>`
+ : hostPanel==='points' ? `<div class="card host-section span2" id="host-panel"><h2>⭐ Dar ponto</h2>
+  <label for="ptsHouse">Para qual grupo?</label>
+  <div class="row"><select id="ptsHouse">${teamOptions}</select>
+  <input id="ptsValue" type="number" placeholder="Pontos (pode ser negativo)"></div>
+  <label for="ptsReason">Motivo</label><input id="ptsReason" placeholder="Ex.: mímica, karaokê, prenda">
+  <button onclick="addTeamPointsHost()">⭐ Dar ponto ao grupo</button>
+  <h3>Ou ponto para uma pessoa (soma pro grupo dela)</h3>
+  <div class="row"><select id="ptsPerson" aria-label="Pessoa">${peopleOptions}</select>
+  <input id="ptsPersonValue" type="number" placeholder="Pontos"></div>
+  <button class="secondary" onclick="addPersonPointsHost()">Dar ponto à pessoa</button></div>`
+ : hostPanel==='bugiganga' ? `<div class="card host-section span2" id="host-panel"><h2>🎁 Amigo da Bugiganga</h2>
+  <h3>Cadastrar presente</h3>
+  <div class="row"><select id="giftBy" aria-label="Quem trouxe">${peopleOptions}</select>
+  <input id="giftDesc" placeholder="Descrição (só aparece ao abrir)"></div>
+  <button onclick="addGiftHost()">Cadastrar presente</button>
+  <button class="secondary" onclick="confirmHostAction('Sortear a ordem e começar a bugiganga? A ordem atual é refeita.','bugigangaStart',{},'Começar')">🎁 Sortear ordem e começar</button>
+  ${bugigangaHtml()}
+  <h3>Ação da vez</h3>
+  <div class="row"><select id="giftPerson" aria-label="Pessoa da vez">${peopleOptions}</select>
+  <select id="giftPick" aria-label="Presente">${S.bugiganga.gifts.map(g=>`<option value="${g.id}">${g.opened?esc(g.description):'Presente fechado'} (${g.pool}, roubos ${g.steals}/2)</option>`).join('')}</select></div>
+  <div class="row" style="flex-wrap:wrap">
+  <button onclick="giftActionHost('bugigangaPick')">Abrir escolhido</button>
+  <button class="secondary" onclick="giftActionHost('bugigangaSteal')">Roubar</button>
+  <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'adultos'})">Próximo (adultos)</button>
+  <button class="secondary" onclick="hostAction('bugigangaNextTurn',{pool:'criancas'})">Próximo (crianças)</button></div></div>`
+ : hostPanel==='delfins' ? `<div class="card host-section span2" id="host-panel"><h2>🪙 Delfins, leilão e karaokê</h2>${hostDelfinsHtml()}</div>`
+ : '';
+
+ const peopleHtml = [...new Set((S.roster||[]).map(g=>g.house))].sort((a,b)=>a-b).map(h=>{
+  const guests=(S.roster||[]).filter(g=>g.house===h);
+  if(!guests.length) return '';
+  return `<div class="house-title">🏠 Casa ${h} <span class="count">${guests.filter(g=>g.present).length}/${guests.length}</span></div>`+
+  guests.map(g=>{
+   const p=S.people.find(x=>x.id===g.personId);
+   return `<div class="person-row"><span class="who"><b>${esc(g.name)}${g.type==='crianca'?' 🧒':''}</b>
+   <small>${g.note?esc(g.note)+' · ':''}${g.noApp?(g.inGames?'nas brincadeiras (com os pais)':'com a família, sem app'):g.present?'🟢 entrou':'⏳ falta entrar'}</small></span>
+   <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
+   <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
+   <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança 🧒</option></select>
+   ${p?`<button class="secondary" onclick="confirmReleaseGuest('${g.id}')">Liberar nome</button>`:''}
+   <button class="secondary" onclick="renameGuestById('${g.id}')">✏️ Nome</button>
+   ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':'🎁 Incluir nas brincadeiras'}</button>`:''}
+   <button class="danger" onclick="confirmRemoveGuest('${g.id}')">Remover da lista</button>
+   </div>`;
+  }).join('');
  }).join('');
- }).join('')}
- ${S.people.filter(p=>!p.rosterId).length?`<div class="house-title"> Fora da lista</div>`+
- S.people.filter(p=>!p.rosterId).map(p=>`<div class="team"><div><b>${esc(p.name)}</b> ${p.type==='crianca'?'':''} ${p.present?'🟢':''}
- <div class="muted">código pessoal: ${esc(p.personalCode||'')} · ${p.house?'Casa '+p.house:'sem casa'}</div></div>
- <div><select aria-label="Casa de ${esc(p.name)}" onchange="hostAction('setGuestHouse',{personId:'${p.id}',house:this.value})">
- <option value="">sem casa</option>${(S.houses||[]).map(h=>`<option value="${h.house}" ${p.house===h.house?'selected':''}>Casa ${h.house}</option>`).join('')}</select>
- <select onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
- <option value="adulto" ${p.type!=='crianca'?'selected':''}>Adulto</option>
- <option value="crianca" ${p.type==='crianca'?'selected':''}>Criança </option></select>
- <button class="danger" onclick="confirmHostAction('Remover esta pessoa da festa?','removePerson',{personId:'${p.id}'})">Remover</button></div></div>`).join(''):''}
- <h3>Adicionar convidado à lista oficial</h3>
- <div class="row"><input id="newGuestName" placeholder="Nome do convidado">
- <input id="newGuestHouse" type="number" min="1" max="99" value="1" aria-label="Casa"></div>
- <div class="row"><select id="newGuestType"><option value="adulto">Adulto</option><option value="crianca">Criança </option></select>
- <input id="newGuestNote" placeholder="Identificador (ex.: marido da... / tia...)"></div>
- <button onclick="hostAction('addGuest',{name:document.getElementById('newGuestName').value,house:document.getElementById('newGuestHouse').value,type:document.getElementById('newGuestType').value,note:document.getElementById('newGuestNote').value})"> Adicionar à lista</button>
- <h3> Avisos no celular</h3>
- <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada.</p>
- <input id="pushTitle" placeholder="Título (ex.: Delfesta )" maxlength="80">
- <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! )" maxlength="240"></textarea>
- <button onclick="sendBroadcast()"> Enviar aviso para todos</button>
- ${pushCardInner()}
- <h3> Histórico de pontos</h3>
- ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span> Casa ${e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
- <h3>Festa</h3>
- <div class="row">
- <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
- <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})"> Premiação</button>
- <button class="secondary" onclick="hostAction('setPhase',{phase:'encerrada'})">Encerrar</button>
+
+ const freePeople = S.people.filter(p=>!p.rosterId);
+ const freeHtml = freePeople.length ? `<div class="house-title">👤 Fora da lista</div>`+
+  freePeople.map(p=>`<div class="person-row"><span class="who"><b>${esc(p.name)}${p.type==='crianca'?' 🧒':''}</b>
+  <small>${p.present?'🟢 entrou · ':''}${p.house?'Casa '+p.house:'sem casa'}</small></span>
+  <select aria-label="Casa de ${esc(p.name)}" onchange="hostAction('setGuestHouse',{personId:'${p.id}',house:this.value})">
+  <option value="">sem casa</option>${(S.houses||[]).map(h=>`<option value="${h.house}" ${p.house===h.house?'selected':''}>Casa ${h.house}</option>`).join('')}</select>
+  <select aria-label="Adulto ou criança: ${esc(p.name)}" onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
+  <option value="adulto" ${p.type!=='crianca'?'selected':''}>Adulto</option>
+  <option value="crianca" ${p.type==='crianca'?'selected':''}>Criança 🧒</option></select>
+  <button class="danger" onclick="confirmHostAction('Remover esta pessoa da festa?','removePerson',{personId:'${p.id}'})">Remover</button></div>`).join('')
+  : '';
+
+ $('host').innerHTML=`
+ <div style="margin:0 0 10px"><button type="button" class="secondary" onclick="backToParty()">← Voltar à festa</button></div>
+ <div class="host-grid">
+ <div class="span2">${hostCockpitHtml()}</div>
+ <nav class="host-nav span2" aria-label="Seções do anfitrião">
+  <button type="button" onclick="hostScrollTo('host-inicio')">Início</button>
+  <button type="button" onclick="hostScrollTo('host-conduzir')">Conduzir</button>
+  <button type="button" onclick="toggleHostPanel('delfins')">Delfins e karaokê</button>
+  <button type="button" onclick="hostScrollTo('host-pessoas')">Pessoas</button>
+  <button type="button" onclick="hostScrollTo('host-config')">Configurações</button>
+  <button type="button" onclick="hostScrollTo('host-feed')">Acontecendo</button>
+ </nav>
+ <div class="card host-section" id="host-inicio"><h2>Código da festa</h2><div class="code">${esc(S.party.code||'')}</div>
+  <div class="status-strip">
+  <span class="pill">👥 ${entered}/${rosterTotal} já entraram</span>
+  <span class="pill">${S.moment?'▶ momento aberto':'⏸ sem momento aberto'}</span>
+  <span class="pill">🔔 ${S.pushSubscribers||0} com notificação</span>
+  ${(S.pendingPoints||[]).length?`<span class="pill">⭐ ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
+  <span class="pill">Delfins ${S.economy&&S.economy.enabled?'ligados':'desligados'}</span>
+  <span class="pill">🎤 Karaokê: ${(S.karaoke&&S.karaoke.queue||[]).length} na fila</span>
+  </div>
+  <p class="muted">A família digita esse código e toca no próprio nome. O seu código de anfitrião, digitado no mesmo campo, abre este painel direto.</p>
+  <a class="big secondary" href="/delfesta-telao.apk" download="delfesta-telao.apk" style="text-decoration:none"><span class="ic">⬇</span><span>Baixar app do telão (TV)<small>Para Fire Stick ou Android TV: instala e abre direto no telão, em tela cheia</small></span></a>
  </div>
- <button class="danger" onclick="confirmHostAction('Apagar a festa atual e começar outra? Seu código de anfitrião continua o mesmo.','resetParty')">Nova festa (apaga estado atual)</button>
+ <div class="card host-section"><h2>🏆 Placar dos grupos</h2>${teamsScoreHtml()}
+  ${S.pendingPoints&&S.pendingPoints.length?`<div class="warn"><b>⭐ Pontos pendentes (pessoa sem casa — nada foi descartado):</b>
+  ${S.pendingPoints.map(pp=>`<div>${esc(pp.personName)}: ${pp.points} pt — ${esc(pp.reason)}
+  <button onclick="hostAction('applyPendingPoints',{pendingId:'${pp.id}'})">Aplicar à casa</button>
+  <button class="danger" onclick="confirmHostAction('Descartar este ponto pendente?','discardPendingPoints',{pendingId:'${pp.id}'})">Descartar</button></div>`).join('')}
+  <p class="muted">Atribua uma casa à pessoa em Pessoas e depois aplique.</p></div>`:''}
+ </div>
+ <div class="card host-section span2" id="host-conduzir"><h2>🎉 Conduzir a festa</h2>
+  <div class="host-actions">
+  <button type="button" onclick="confirmHostAction('Sortear os grupos de novo? O placar dos grupos zera.','drawTeams',{},'Sortear grupos')">🎲 Sortear grupos<small>2 grupos equilibrados, anúncio no telão</small></button>
+  <button type="button" onclick="confirmHostAction('Enviar a onda de missão secreta? Todo mundo é notificado igual; só alguns têm missão.','startMissionWave',{},'Enviar missão')">🕶️ Missão secreta<small>notifica todo mundo, só alguns têm missão</small></button>
+  <button type="button" onclick="confirmHostAction('Revelar as missões secretas e pontuar quem cumpriu?','revealMissionWave',{},'Revelar')">👀 Revelar missões<small>pontua quem cumpriu, mostra no telão</small></button>
+  ${hostPanelButton('quiz','🧠 Abrir quiz','pergunta com opções, ponto pro grupo')}
+  ${hostPanelButton('poll','👉 Abrir votação','quem é mais provável?')}
+  ${hostPanelButton('bugiganga','🎁 Bugiganga','ordem e roubos (máx. 2)')}
+  ${hostPanelButton('points','⭐ Dar ponto','pro grupo ou pessoa')}
+  ${hostPanelButton('delfins','🪙 Delfins, leilão e karaokê','moeda, lojinha, leilão ao vivo e fila')}
+  ${hostPanelButton('ceia','🍽️ Ceia: quem leva o quê','marcar o que já chegou')}
+  </div>
+  ${momentOpen?`<p class="okmsg">▶ Momento aberto agora: <b>${S.moment.kind==='quiz'?'Quiz da Família':S.moment.kind==='poll'?'Quem é mais provável?':'Amigo da Bugiganga'}</b>
+  ${openQuiz?`<button onclick="hostAction('closeRound',{roundId:'${openQuiz.id}'})">Fechar quiz e pontuar</button>`:''}
+  ${openPoll?`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`:''}
+  <button class="secondary" onclick="confirmHostAction('Encerrar o momento aberto?','clearMoment',{},'Encerrar momento')">Encerrar momento</button></p>`:''}
+ </div>
+ ${panelHtml}
+ ${momentHtml(false)?`<div class="span2">${momentHtml(false)}</div>`:''}
+ <div class="card host-section span2" id="host-pessoas"><h2>👥 Pessoas — lista oficial (${entered}/${rosterTotal} já entraram)</h2>
+  <p class="muted">Quem já entrou 🟢 e quem falta ⏳, casa por casa. Se alguém pegou o nome errado, <b>libere o nome</b>.</p>
+  ${peopleHtml}
+  ${freeHtml}
+  <h3>Adicionar convidado à lista oficial</h3>
+  <div class="row"><input id="newGuestName" placeholder="Nome do convidado">
+  <input id="newGuestHouse" type="number" min="1" max="99" value="1" aria-label="Casa"></div>
+  <div class="row"><select id="newGuestType" aria-label="Adulto ou criança"><option value="adulto">Adulto</option><option value="crianca">Criança 🧒</option></select>
+  <input id="newGuestNote" placeholder="Identificador (ex.: marido da... / tia...)"></div>
+  <button onclick="addGuestHost()">➕ Adicionar à lista</button>
+ </div>
+ <details class="card settings host-section" id="host-config"><summary>⚙️ Configurações — códigos, missões, avisos</summary>
+  <h3>🔑 Código da festa</h3>
+  <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
+  <div class="row"><input id="newPartyCode" maxlength="12" placeholder="Novo código (4 a 12 letras ou números)" aria-label="Novo código da festa">
+  <button onclick="changePartyCode()">Trocar código</button></div>
+  <h3>🔐 Seu código de anfitrião</h3>
+  <p class="muted">Código próprio seu, separado do código da festa. Digitado no campo de entrada, abre este painel direto. Ele nunca aparece no telão nem no QR. <b>Não tem recuperação por e-mail ou SMS</b> — guarde o código fora do celular. Ao trocar, esta sessão continua logada e as outras sessões de anfitrião precisam entrar com o código novo.</p>
+  <label for="hostCodeCurrent">Código atual</label>
+  <input id="hostCodeCurrent" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8">
+  <label for="hostCodeNew">Código novo (4 a 8 dígitos)</label>
+  <input id="hostCodeNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">
+  <label for="hostCodeNew2">Repita o código novo</label>
+  <input id="hostCodeNew2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">
+  <button onclick="changeHostCode()">Trocar meu código de anfitrião</button>
+  <h3>🕶️ Missões secretas</h3>
+  <p class="muted">A onda de missão sai pelo botão em Conduzir a festa. Aqui você confirma quem cumpriu.</p>
+  ${(S.missions||[]).map(m=>`<div class="person-row"><span class="who"><b>${esc(m.personName||'?')}</b><small>${esc(m.text)}</small></span>
+  ${m.done?'<span>✅ cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10 pra casa)</button>`}</div>`).join('')||'<p class="muted">Nenhuma missão individual distribuída.</p>'}
+  <button class="secondary" onclick="hostAction('distributeMissions')">Distribuir missões individuais em silêncio</button>
+  <h3>🔔 Avisos no celular</h3>
+  <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada.</p>
+  <input id="pushTitle" placeholder="Título (ex.: Delfesta 🎉)" maxlength="80">
+  <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! 👉)" maxlength="240"></textarea>
+  <button onclick="sendBroadcast()">📣 Enviar aviso para todos</button>
+  ${pushCardInner()}
+  <h3>⭐ Histórico de pontos</h3>
+  ${(S.scoreEntries||[]).slice(0,15).map(e=>`<div class="history-row"><span>🏠 Casa ${e.house} — ${esc(e.reason||'')}</span><b>${e.value>0?'+':''}${e.value}</b></div>`).join('')||'<p class="muted">Nenhum ponto lançado ainda.</p>'}
+  <h3>Festa</h3>
+  <div class="row" style="flex-wrap:wrap">
+  <button class="secondary" onclick="hostAction('setPhase',{phase:'em_andamento'})">▶ Começar festa</button>
+  <button class="secondary" onclick="hostAction('setPhase',{phase:'premiacao'})">🏆 Premiação</button>
+  <button class="secondary" onclick="confirmHostAction('Encerrar a festa?','setPhase',{phase:'encerrada'},'Encerrar')">Encerrar</button>
+  </div>
+  <button class="danger" onclick="confirmHostAction('Apagar a festa atual e começar outra? Pessoas, saldos, fila e pratos confirmados zeram. Seu código de anfitrião e o código da festa continuam os mesmos.','resetParty',{},'Nova festa')">Nova festa (apaga estado atual)</button>
  </details>
- <div class="card" id="host-feed"><h2> Acontecendo</h2>${feedHtml()}</div>`;
+ <div class="card host-section" id="host-feed"><h2>📣 Acontecendo</h2>${feedHtml()}</div>
+ </div>`;
+}
+function addDishHost(){
+ const who=(($('dishWho')||{}).value||'').trim(), dish=(($('dishWhat')||{}).value||'').trim();
+ const house=parseInt(($('dishHouse')||{}).value,10);
+ if(!who||!dish){ msg('Informe quem leva e o prato.','warn'); return; }
+ hostAction('addDish',{who,dish,house:isNaN(house)?undefined:house});
+}
+function openPollHost(){
+ const question=(($('pollQ')||{}).value||'').trim();
+ if(!question){ msg('Escreva a pergunta: quem é mais provável de...?','warn'); return; }
+ hostAction('createPoll',{question});
+}
+function addTeamPointsHost(){
+ const value=parseInt(($('ptsValue')||{}).value,10);
+ if(!value){ msg('Informe os pontos (pode ser negativo).','warn'); return; }
+ hostAction('addPoints',{team:$('ptsHouse').value,value,reason:($('ptsReason')||{}).value});
+}
+function addPersonPointsHost(){
+ const value=parseInt(($('ptsPersonValue')||{}).value,10);
+ if(!$('ptsPerson').value){ msg('Ninguém entrou ainda para receber ponto.','warn'); return; }
+ if(!value){ msg('Informe os pontos (pode ser negativo).','warn'); return; }
+ hostAction('addPoints',{personId:$('ptsPerson').value,value,reason:($('ptsReason')||{}).value});
+}
+function addGiftHost(){
+ if(!$('giftBy').value){ msg('Ninguém entrou ainda — o presente precisa de quem trouxe.','warn'); return; }
+ hostAction('bugigangaAddGift',{broughtBy:$('giftBy').value,description:($('giftDesc')||{}).value});
+}
+function giftActionHost(action){
+ if(!$('giftPerson').value||!$('giftPick').value){ msg('Escolha a pessoa e o presente primeiro.','warn'); return; }
+ hostAction(action,{personId:$('giftPerson').value,giftId:$('giftPick').value});
+}
+function addGuestHost(){
+ const name=(($('newGuestName')||{}).value||'').trim();
+ if(!name){ msg('Informe o nome do convidado.','warn'); return; }
+ hostAction('addGuest',{name,house:$('newGuestHouse').value,type:$('newGuestType').value,note:($('newGuestNote')||{}).value});
+}
+async function renameGuestById(rosterId){
+ const g=(S.roster||[]).find(x=>x.id===rosterId);
+ const name=await askConfirm({title:'Nome de exibição deste convidado',input:g?g.name:'',okLabel:'Salvar nome'});
+ if(name&&name.trim()&&(!g||name.trim()!==g.name)) hostAction('setGuestName',{rosterId,name:name.trim()});
+ else if(name!==null) msg('Nome não alterado.','warn');
 }
 function openQuiz(){
+ const question=document.getElementById('quizQ').value.trim();
+ const options=document.getElementById('quizOpts').value.split('\n').map(x=>x.trim()).filter(Boolean);
  const correct=parseInt(document.getElementById('quizCorrect').value,10);
+ if(!question){ msg('Escreva a pergunta do quiz.','warn'); return; }
+ if(options.length<2){ msg('Quiz precisa de pelo menos 2 opções, uma por linha.','warn'); return; }
+ if(!isNaN(correct)&&(correct<1||correct>options.length)){ msg('O número da opção certa tem que ser de 1 a '+options.length+'.','warn'); return; }
  hostAction('createRound',{
- question:document.getElementById('quizQ').value,
- options:document.getElementById('quizOpts').value.split('\n').filter(Boolean),
+ question, options,
  correctIndex:isNaN(correct)?null:correct-1,
  points:document.getElementById('quizPoints').value,
  });
@@ -2581,10 +2825,6 @@ async function changeHostCode(){
   msg('🔐 Seu código de anfitrião foi trocado. Guarde ele fora do celular.');
   refresh(true);
  }catch(e){ msg(e.message,'err'); }
-}
-async function renameGuest(rosterId,current){
- const name=await askConfirm({title:'Nome de exibição deste convidado',input:current,okLabel:'Salvar nome'});
- if(name&&name.trim()&&name.trim()!==current) hostAction('setGuestName',{rosterId,name:name.trim()});
 }
 function housesHtml(){
  if(!S.houses||!S.houses.length) return '';
@@ -2745,8 +2985,8 @@ function renderParticipant(){
   <div class="list-row"><span class="who"><b>${esc(S.me.name)}</b><small>${S.me.house?'Casa '+S.me.house+' · ':''}${S.me.type==='crianca'?'Criança':'Adulto'}</small></span>${teamPill}</div>
   ${ecoOn()?`<div class="list-row"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span>
   <button class="secondary" onclick="goTab('delfins')">Abrir carteira</button></div>`:''}
-  ${localStorage.getItem('delfesta_personal')?`<div class="list-row"><span class="who"><b>Código pessoal: ${esc(localStorage.getItem('delfesta_personal'))}</b>
-  <small>Para voltar se trocar de celular. Não compartilhe.</small></span></div>`:''}
+  <div class="list-row"><span class="who"><b>Tour do Delfesta</b><small>${S.me.onboarding&&S.me.onboarding.tourDone?'Já visto — rever não dá delfins de novo.':'Veja até o fim e ganhe 10 delfins.'}</small></span>
+  <button class="secondary" onclick="startTour(true)">Ver tour</button></div>
  </div>
  <details class="mais"><summary>Mais: ceia e outras coisas</summary>
  <div class="list-row"><span class="who"><b>Ceia: quem leva o quê</b><small>A lista de pratos, numa página só dela.</small></span>
@@ -2768,6 +3008,7 @@ function renderParticipant(){
  </div>`);
 
  $('tabbar').innerHTML=tabbarHtml();
+ maybeWelcome();
 }
 
 /* ---------- telão ---------- */
@@ -2986,7 +3227,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-anfitriao-no-app';
+const APP_VERSION='2026-12-23-entrada-unica-ceia-tour';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->

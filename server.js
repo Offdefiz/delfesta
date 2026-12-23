@@ -14,7 +14,7 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.j
 function emptyState() {
   return {
     party: null, // { name, code, codeCustomized, phase, pinSalt, pinHash, createdAt }
-    people: [], // { id, name, type, personalCode, present, missionId, rosterId, house, note, role }
+    people: [], // { id, name, type, present, missionId, rosterId, house, note, role }
     // Lista oficial de convidados: a definição (nomes/casas) vive no código
     // (ROSTER); aqui ficam só os ajustes do anfitrião, persistidos, para
     // ele editar sem código: names/types/houses/notes por convidado,
@@ -52,6 +52,7 @@ function emptyState() {
     stateVersion: 0, // sobe a cada mutação persistida (cliente evita redesenhar à toa)
     processedOps: {}, // opId -> resultado (idempotência de reenvio/duplo toque)
     hostUndo: null, // última ação do anfitrião que dá para desfazer com segurança
+    onboardingRewards: {}, // chave pessoa/roster -> { dishAt, tourAt } (+10 ceia, +10 tour, uma vez)
   };
 }
 let state = emptyState();
@@ -196,9 +197,13 @@ function normalizeState() {
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
   const DISH_HOUSE = { 'Tia Sandra': 2, 'Tia Bia': 6, 'Tia Sônia': 1, 'Bianca': 5,
     'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7 };
+  if (!state.onboardingRewards || typeof state.onboardingRewards !== 'object') state.onboardingRewards = {};
   if (Array.isArray(state.dishes)) {
     for (const d of state.dishes) if (d.house === undefined) d.house = DISH_HOUSE[d.who] || null;
     for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
+    for (const d of state.dishes) {
+      if (!Array.isArray(d.rosterIds)) d.rosterIds = DISH_ROSTER_IDS[d.who] ? [...DISH_ROSTER_IDS[d.who]] : [];
+    }
   }
   if (!Array.isArray(state.dishes)) {
     state.dishes = [
@@ -210,7 +215,7 @@ function normalizeState() {
       ['Daniel e Letícia', 'Sobremesa'],
       ['Tia Simone', 'Bebidas'],
       ['Geovanna', 'Batata gratinada'], ['Geovanna', 'Mousse de maracujá'],
-    ].map(([who, dish]) => ({ id: id(), who, dish, arrived: false, house: DISH_HOUSE[who] || null }));
+    ].map(([who, dish]) => ({ id: id(), who, dish, arrived: false, house: DISH_HOUSE[who] || null, rosterIds: DISH_ROSTER_IDS[who] ? [...DISH_ROSTER_IDS[who]] : [] }));
   }
   state.rounds = state.rounds.filter((r) => r.type === 'quiz');
   // Um momento por vez: se o estado antigo tinha vários abertos, fica o mais recente.
@@ -323,6 +328,17 @@ const ROSTER = [
   { id: 'c7-geovana', name: 'Geovana', house: 7 },
   { id: 'c7-natan', name: 'Natan', house: 7, note: 'marido da Geovana' },
 ];
+// Ceia pré-setada x lista oficial: o "who" da lista da família usa
+// apelido/casal; aqui mora a correlação com quem entra pelo app.
+const DISH_ROSTER_IDS = {
+  'Tia Sandra': ['c2-sandra'],
+  'Tia Bia': ['c6-beatriz'],
+  'Tia Sônia': ['c1-sonia'],
+  'Bianca': ['c5-bianca'],
+  'Sabrina e Lucas': ['c3-sabrina', 'c3-lucas'],
+  'Daniel e Letícia': ['c1-daniel', 'c1-leticia'],
+  'Geovanna': ['c7-geovana'],
+};
 function ensureRoster() {
   if (!state.roster || typeof state.roster !== 'object') state.roster = {};
   const r = state.roster;
@@ -733,6 +749,25 @@ function credit(personId, amount, reason, other) {
   return wallet;
 }
 // Nunca saldo negativo: sem saldo, retorna false e nada muda.
+// Boas-vindas: confirmar o prato da ceia (+10) e ver o tour até o fim
+// (+10), uma vez só por pessoa. A chave é o rosterId (ou nome, fora da
+// lista) e sobrevive a liberar/trocar de pessoa: sair e voltar não
+// farmar delfins. Nova festa zera junto com o resto.
+function onboardingKey(person) {
+  return person.rosterId || ('nome:' + String(person.name || '').trim().toLowerCase());
+}
+function onboardingRecord(person) {
+  if (!state.onboardingRewards || typeof state.onboardingRewards !== 'object') state.onboardingRewards = {};
+  const key = onboardingKey(person);
+  if (!state.onboardingRewards[key]) state.onboardingRewards[key] = {};
+  return state.onboardingRewards[key];
+}
+function myPresetDishes(person) {
+  return (state.dishes || []).filter((d) =>
+    (person.rosterId && Array.isArray(d.rosterIds) && d.rosterIds.includes(person.rosterId)) ||
+    d.confirmedBy === person.id ||
+    String(d.who || '').trim().toLowerCase() === String(person.name || '').trim().toLowerCase());
+}
 function debit(personId, amount, reason, other) {
   amount = Math.trunc(Number(amount) || 0);
   const wallet = ensureWallet(personId);
@@ -1017,7 +1052,7 @@ function publicState(role, personId) {
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, present: p.present,
       rosterId: p.rosterId || null, house: p.house || null, note: p.note || null, role: p.role || null,
-      ...(role === 'host' ? { personalCode: p.personalCode, preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
+      ...(role === 'host' ? { preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
     })),
     // Telão/participante: só a contagem de presentes por casa (sem lista
     // de quem falta, sem nada privado). Anfitrião recebe a lista inteira.
@@ -1030,7 +1065,7 @@ function publicState(role, personId) {
         verde: s.people.filter((x) => s.teams?.assignments?.[x.id] === 'verde').map((x) => x.name),
       },
     },
-    dishes: s.dishes || [],
+    dishes: (s.dishes || []).map((d) => ({ id: d.id, who: d.who, dish: d.dish, arrived: !!d.arrived, house: d.house || null, confirmed: !!d.confirmedAt })),
     showCeiaTelao: !!s.showCeiaTelao,
     stats: partyStats(),
     missionWave: s.missionWave ? {
@@ -1134,6 +1169,13 @@ function publicState(role, personId) {
       karaokeSkipUsed: !!(s.karaoke.skipUsed && s.karaoke.skipUsed[me.id]),
       mission: wave ? { role: wave.role, text: wave.text || null, done: !!wave.done, claimed: !!wave.claimed, points: wave.points || 10 }
         : mission ? { role: 'missao', text: mission.text, done: mission.done } : null,
+      onboarding: (() => {
+        const rec = (s.onboardingRewards || {})[onboardingKey(me)] || {};
+        return {
+          dishDone: !!rec.dishAt, tourDone: !!rec.tourAt,
+          myDishIds: myPresetDishes(me).map((d) => d.id),
+        };
+      })(),
       // Minha carteira: saldo + extrato (20 recentes). Só a minha.
       wallet: (() => {
         const w = ensureWallet(me);
@@ -1217,7 +1259,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-anfitriao-no-app';
+const APP_VERSION = '2026-12-23-entrada-unica-ceia-tour';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1614,6 +1656,41 @@ function noteJoinFailure(req) {
   list.push(Date.now());
   joinAttempts.set(ip, list);
 }
+function hostCodeMatches(code) {
+  if (!state.party || !state.party.pinSalt || !state.party.pinHash) return false;
+  const given = Buffer.from(hashPin(String(code || ''), state.party.pinSalt));
+  const stored = Buffer.from(state.party.pinHash);
+  return given.length === stored.length && crypto.timingSafeEqual(given, stored);
+}
+// Entrada única por código (23/12/2026, pedido do Daniel): um campo só.
+// Código da festa -> lista de nomes. Código próprio do anfitrião ->
+// direto no painel, sem passar pela lista. Participante não tem código
+// pessoal: só o código da festa. Erro é genérico, sem dizer qual errou.
+app.post('/api/entry', (req, res) => {
+  if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
+  if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
+  const code = String((req.body || {}).code ?? (req.body || {}).partyCode ?? '').trim();
+  if (code.toLowerCase() === String(state.party.code).toLowerCase()) {
+    return res.json({ kind: 'guest', guests: rosterView(), houses: housesView() });
+  }
+  const now = Date.now();
+  const ip = req.ip || 'local';
+  const attempts = (loginAttempts.get(ip) || []).filter((ts) => now - ts < 60_000);
+  if (attempts.length >= 10 || now < hostLockUntil) {
+    return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto e tente de novo.' });
+  }
+  if (hostCodeMatches(code)) {
+    hostFailures = 0;
+    loginAttempts.delete(ip);
+    return res.json({ kind: 'host', token: makeToken({ role: 'host', cv: hostCodeVersion() }), partyCode: state.party.code });
+  }
+  attempts.push(now);
+  loginAttempts.set(ip, attempts);
+  noteJoinFailure(req);
+  hostFailures += 1;
+  if (hostFailures >= 5) { hostLockUntil = now + 60_000; hostFailures = 0; }
+  return res.status(401).json({ error: 'Código incorreto. Tente de novo.' });
+});
 // Lista oficial para a tela de entrada: exige o código da festa (a lista
 // de nomes da família não fica pública para a internet inteira). Devolve
 // nome/casa/apelido e quem já entrou — nunca código pessoal de ninguém.
@@ -1631,7 +1708,7 @@ app.post('/api/roster', (req, res) => {
 app.post('/api/join', async (req, res) => {
   if (!state.party) return res.status(404).json({ error: 'A festa ainda não foi criada pelo anfitrião.' });
   if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
-  const { partyCode, name, type, personalCode, rosterId } = req.body || {};
+  const { partyCode, name, type, rosterId } = req.body || {};
   if (String(partyCode || '').trim().toLowerCase() !== String(state.party.code).toLowerCase()) {
     noteJoinFailure(req);
     return res.status(401).json({ error: 'Código da festa incorreto.' });
@@ -1654,20 +1731,14 @@ app.post('/api/join', async (req, res) => {
     ? personByRoster(guest.id)
     : state.people.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
   if (person) {
-    // Nome já entrou: aviso + código pessoal. Ninguém pega o nome de
-    // outro sem o código (missão secreta é privada); se a pessoa errou
-    // de nome, volta e escolhe o dela; se travou, o anfitrião libera.
-    if (person.personalCode && String(personalCode || '') !== person.personalCode) {
-      noteJoinFailure(req);
-      return res.status(401).json({
-        error: `"${person.name}" já entrou na festa. Se é você voltando, informe seu código pessoal de 4 dígitos. Se não é você, volte e escolha o seu nome. Travou? O anfitrião libera o nome no painel.`,
-        needsPersonalCode: true, taken: true,
-      });
-    }
+    // Nome já entrou: entra de novo só com o código da festa (decisão do
+    // Daniel em 23/12/2026 — participante não tem código pessoal). Se
+    // tocou no nome errado, "Não sou eu" na aba Eu conserta; o anfitrião
+    // também pode liberar o nome no painel.
   } else if (guest) {
     person = {
       id: id(), name: guestName(guest), type: guestType(guest),
-      personalCode: digits(4), preRegistered: true, present: true,
+      preRegistered: true, present: true,
       missionId: null, missionDone: false,
       rosterId: guest.id, house: guest.house, note: guest.note || null, role: guest.role || null, rosterClaimed: true,
     };
@@ -1676,7 +1747,7 @@ app.post('/api/join', async (req, res) => {
   } else {
     person = {
       id: id(), name: cleanName, type: type === 'crianca' ? 'crianca' : 'adulto',
-      personalCode: digits(4), preRegistered: false, present: true,
+      preRegistered: false, present: true,
       missionId: null, missionDone: false,
       rosterId: null, house: null, note: null, role: null,
     };
@@ -1686,7 +1757,7 @@ app.post('/api/join', async (req, res) => {
   person.present = true;
   ensureWallet(person); // 100 delfins ao entrar (uma vez; criança igual)
   try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar sua entrada agora. Tente de novo em instantes.' }); }
-  res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id, personalCode: person.personalCode });
+  res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id });
 });
 
 app.get('/api/state', (req, res) => {
@@ -1764,13 +1835,13 @@ app.post('/api/host/action', async (req, res) => {
       const person = {
         id: id(), name: guest ? guestName(guest) : name,
         type: guest ? guestType(guest) : (p.type === 'crianca' ? 'crianca' : 'adulto'),
-        personalCode: digits(4), preRegistered: true, present: false,
+        preRegistered: true, present: false,
         missionId: null, missionDone: false,
         rosterId: guest ? guest.id : null, house: guest ? guest.house : null,
         note: guest ? (guest.note || null) : null, role: guest ? (guest.role || null) : null, rosterClaimed: false,
       };
       state.people.push(person);
-      return done({ person: { id: person.id, personalCode: person.personalCode } });
+      return done({ person: { id: person.id } });
     }
     case 'setGuestType': {
       // Adulto/criança editável pelo anfitrião (Daniel ainda vai dizer
@@ -1841,7 +1912,7 @@ app.post('/api/host/action', async (req, res) => {
       if (!person) {
         person = {
           id: id(), name: guest.name, type: guest.type,
-          personalCode: digits(4), preRegistered: true, present: false,
+          preRegistered: true, present: false,
           missionId: null, missionDone: false,
           rosterId: guest.id, house: guest.house, note: guest.note || null,
           role: guest.role || null, rosterClaimed: false, inGames: true,
@@ -1854,7 +1925,7 @@ app.post('/api/host/action', async (req, res) => {
     }
     case 'releaseGuest': {
       // Libera um nome da lista: apaga a entrada atual (pessoa + missão)
-      // para o convidado certo entrar de novo com código pessoal novo.
+      // para o convidado certo entrar de novo tocando no nome.
       const guest = rosterEntry(String(p.rosterId || ''));
       const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
       if (!person) return fail('Esse nome ainda não entrou — nada para liberar.');
@@ -1909,7 +1980,7 @@ app.post('/api/host/action', async (req, res) => {
       const who = String(p.who || '').trim().slice(0, 60);
       const dish = String(p.dish || '').trim().slice(0, 80);
       if (!who || !dish) return fail('Informe quem leva e o prato.');
-      state.dishes.push({ id: id(), who, dish, arrived: false, house: Math.trunc(Number(p.house)) || null });
+      state.dishes.push({ id: id(), who, dish, arrived: false, house: Math.trunc(Number(p.house)) || null, rosterIds: DISH_ROSTER_IDS[who] ? [...DISH_ROSTER_IDS[who]] : [] });
       return done({ dishes: state.dishes.length });
     }
     case 'removeDish': {
@@ -2162,6 +2233,7 @@ app.post('/api/host/action', async (req, res) => {
     case 'setPartyCode': {
       const code = String(p.code || '').trim().toLowerCase();
       if (!/^[a-z0-9]{4,12}$/.test(code)) return fail('Código da festa deve ter de 4 a 12 letras ou números.');
+      if (hostCodeMatches(code)) return fail('O código da festa não pode ser o seu código de anfitrião.');
       state.party.code = code;
       state.party.codeCustomized = true;
       return done({ partyCode: state.party.code });
@@ -2618,8 +2690,51 @@ app.post('/api/participant/action', async (req, res) => {
     case 'addDish': {
       const dish = String(p.dish || '').trim().slice(0, 80);
       if (!dish) return fail('Escreva o prato que você vai levar.');
-      state.dishes.push({ id: id(), who: me.name, dish, arrived: false });
+      state.dishes.push({ id: id(), who: me.name, dish, arrived: false,
+        house: me.house || null, rosterIds: me.rosterId ? [me.rosterId] : [] });
       return done({ message: 'Prato na lista. Obrigado!' });
+    }
+    case 'confirmDish': {
+      // Primeira coisa ao entrar: confirmar o prato pré-setado, adicionar
+      // o seu ou dizer que não traz nada. +10 delfins uma vez só.
+      const rec = onboardingRecord(me);
+      if (rec.dishAt) {
+        return done({ already: true, earned: 0, balance: effectiveBalance(me.id),
+          message: 'Prato já confirmado antes — os 10 delfins já caíram uma vez.' });
+      }
+      const mode = ['confirm', 'add', 'none'].includes(p.mode) ? p.mode : 'confirm';
+      const mine = myPresetDishes(me);
+      if (mode === 'confirm') {
+        if (!mine.length) return fail('Você não tem prato pré-setado: adiciona o seu ou diz que não vai trazer nada.');
+        for (const d of mine) { d.confirmedBy = me.id; d.confirmedAt = Date.now(); }
+      } else if (mode === 'add') {
+        const dish = String(p.dish || '').trim().slice(0, 80);
+        if (!dish) return fail('Escreva o prato que você vai levar.');
+        state.dishes.push({ id: id(), who: me.name, dish, arrived: false,
+          house: me.house || null, rosterIds: me.rosterId ? [me.rosterId] : [],
+          confirmedBy: me.id, confirmedAt: Date.now() });
+        for (const d of mine) { d.confirmedBy = me.id; d.confirmedAt = Date.now(); }
+      }
+      rec.dishAt = Date.now();
+      rec.dishMode = mode;
+      credit(me.id, 10, mode === 'none' ? 'Confirmou a ceia (sem prato)' : 'Confirmou o prato da ceia');
+      return done({ earned: 10, balance: effectiveBalance(me.id),
+        message: mode === 'none'
+          ? 'Tudo bem! +10 delfins por confirmar. A gente se vê na festa!'
+          : 'Prato confirmado! +10 delfins na sua carteira.' });
+    }
+    case 'completeTour': {
+      // Tour guiado até o fim: +10 uma vez só. Pular não chama isto;
+      // rever pela aba Eu chama de novo e não credita outra vez.
+      const rec = onboardingRecord(me);
+      if (rec.tourAt) {
+        return done({ already: true, earned: 0, balance: effectiveBalance(me.id),
+          message: 'Tour já visto — os 10 delfins já caíram uma vez.' });
+      }
+      rec.tourAt = Date.now();
+      credit(me.id, 10, 'Viu o tour do Delfesta até o fim');
+      return done({ earned: 10, balance: effectiveBalance(me.id),
+        message: 'Tour completo! +10 delfins na sua carteira.' });
     }
     case 'missionDone': {
       const wave = state.missionWave && !state.missionWave.revealedAt ? state.missionWave.assignments[me.id] : null;
