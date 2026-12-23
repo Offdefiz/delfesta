@@ -140,7 +140,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-lojinha-catalogo' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-telao-botoes' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -725,7 +725,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('function scoreDuelHtml') && home.includes('duel-bar') &&
       home.includes('function telaoStripHtml') &&
       home.includes("navBtn('telaoDashBtn','dashboard','Números')") &&
-      home.includes('discreet') && home.includes('Voltar ao telão'));
+      home.includes('discreet') && home.includes('Voltar ao karaokê'));
     check('dashboard do telão: estatísticas reais e prioridade do momento ao vivo',
       home.includes('function telaoDashboardHtml') && home.includes('A festa em números') &&
       home.includes('function telaoPriority') &&
@@ -737,11 +737,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !home.includes("'Dashboard','autofocus'") &&
       home.includes(":'telaoMainBtn'") &&
       home.includes('.telao-actions button:focus') &&
-      home.includes('window.delfestaCloseDashboard') && home.includes('voltar retorna à página anterior'));
+      home.includes('window.delfestaCloseDashboard') && home.includes('function telaoHandleBack()'));
     check('voltar do telão: interna volta à Principal sem armar saída, duplo sair só na Principal',
       home.includes('Hierarquia do voltar (Daniel, 23/12/2026)') &&
       home.includes("const target=telaoView==='catalog'?'karaoke':'main'") &&
       home.includes("if(telaoView!=='main'){ telaoBack(); return true; }") &&
+      home.includes('function telaoHandleBack()') &&
+      home.includes('if(pendingAuctionSold)') && home.includes('if(pendingAuctionCancel)') &&
+      !home.includes('tabindex="0"><h2>Quem chegou') &&
+      home.includes('Voltar ao karaokê') && !home.includes('Voltar ao telão') &&
+      home.includes('Escolher música do catálogo') &&
+      home.includes('Voltar pra fila do karaokê') &&
+      home.includes("window.DelfestaNative||isStandalone()?'':") &&
       !home.includes("if(directSong&&telaoView==='karaoke'){ stopDirectSong(); return true; }") &&
       !home.includes("else if(directSong&&telaoView==='karaoke') stopDirectSong();"));
     check('karaokê no telão: catálogo focável, clique toca embed dentro do app, voltar para',
@@ -751,7 +758,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-lojinha-catalogo'") &&
+      home.includes("const APP_VERSION='2026-12-23-telao-botoes'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -760,7 +767,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-lojinha-catalogo' &&
+      ver.version === '2026-12-23-telao-botoes' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -772,8 +779,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes("origin='+encodeURIComponent(location.origin)") &&
       home.includes('function watchYtErrors') && home.includes("d.event!=='onError'") &&
       home.includes('Voltando pra lista pra escolher outra música'));
-    check('dashboard rola com setas do controle: cartões focáveis, rolagem de página e indicadores',
-      home.includes('class="card dash-card" id="dashCard1" tabindex="0"') &&
+    check('dashboard rola com setas do controle: cartão é leitura (sem foco morto), rolagem e indicadores',
+      home.includes('class="card dash-card" id="dashCard1">') &&
+      !home.includes('dash-card" id="dashCard1" tabindex') &&
       home.includes('#telao [tabindex="0"]') && home.includes('clampTelaoScroll') &&
       home.includes('scroll-hint') && home.includes('tem mais — seta pra baixo') &&
       home.includes('fb.focus({preventScroll:true})') &&
@@ -855,15 +863,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           telaoSpatialPick(bar[2], 'ArrowRight', items).id === 'ytFwdBtn' &&
           telaoSpatialPick(bar[2], 'ArrowLeft', items).id === 'ytBackBtn' &&
           telaoSpatialPick(bar[4], 'ArrowRight', items) === null);
-        // dashboard 3 colunas (1920) / 2 colunas (1280): cima/baixo por coluna
-        const cols = W > 1400 ? 3 : 2, cw = (W - 120) / cols;
-        const cards = Array.from({ length: 6 }, (_, i) =>
-          el('dashCard' + (i + 1), 40 + (i % cols) * cw, 260 + Math.floor(i / cols) * 420, cw - 20, 400));
-        const back = el('telaoBackBtn', W - 420, 30, 380, 52);
-        check(`controle ${W}x${H}: dashboard navega por coluna e volta pro botão Voltar`,
-          telaoSpatialPick(cards[0], 'ArrowDown', [back, ...cards]).id === 'dashCard' + (1 + cols) &&
-          telaoSpatialPick(cards[cols - 1], 'ArrowUp', [back, ...cards]).id === 'telaoBackBtn' &&
-          telaoSpatialPick(cards[0], 'ArrowRight', [back, ...cards]).id === 'dashCard2');
+        // navegação do topo: Principal/Karaokê/Leilão/Números em linha,
+        // sem botão Voltar duplicado; abaixo, fila do karaokê em lista
+        const nav = ['telaoMainBtn', 'telaoKaraokeBtn', 'telaoAuctionBtn', 'telaoDashBtn']
+          .map((id, i) => el(id, W - 980 * u + i * 240 * u, 30, 220 * u, 52));
+        const queue = Array.from({ length: 4 }, (_, i) =>
+          el('queueSong-' + i, 200 * u, 420 + i * 76, (W - 400 * u), 58));
+        check(`controle ${W}x${H}: navegação em linha e fila desce/sobe sem beco`,
+          telaoSpatialPick(nav[0], 'ArrowRight', [...nav, ...queue]).id === 'telaoKaraokeBtn' &&
+          telaoSpatialPick(nav[3], 'ArrowLeft', [...nav, ...queue]).id === 'telaoAuctionBtn' &&
+          telaoSpatialPick(nav[1], 'ArrowDown', [...nav, ...queue]).id === 'queueSong-0' &&
+          telaoSpatialPick(queue[0], 'ArrowDown', [...nav, ...queue]).id === 'queueSong-1' &&
+          telaoSpatialPick(queue[3], 'ArrowDown', [...nav, ...queue]) === null &&
+          telaoSpatialPick(queue[0], 'ArrowUp', [...nav, ...queue]).id === 'telaoMainBtn');
         // catálogo karaokê em grade: direita anda, baixo desce de linha
         const kcols = W > 1400 ? 4 : 3, kw = (W - 120) / kcols;
         const songs = Array.from({ length: 20 }, (_, i) =>

@@ -2385,7 +2385,7 @@ function telaoKaraokeHtml(){
  if(!cur&&!k.queue.length&&!recentResult)
   return `<div class="card"><h2>Karaokê</h2>
   <p class="dash-note" style="font-size:21px">Nenhuma música na fila agora. A família pede pelo celular, ou você escolhe uma do catálogo aqui no telão.</p>
-  <p style="text-align:center"><button type="button" id="telaoCatalogBtn" class="secondary catalog-discreet" onclick="setTelaoView('catalog')">catálogo de músicas (anfitrião)</button></p></div>`;
+  <p style="text-align:center"><button type="button" id="telaoCatalogBtn" class="big" style="justify-content:center;max-width:560px;margin:12px auto" onclick="setTelaoView('catalog')"><span>🎤 Escolher música do catálogo</span></button></p></div>`;
  let main='';
  if(cur&&cur.status==='playing'&&cur.videoId&&cur.embeddable===false){
  main=`<div class="karaoke-now"><div class="song">${esc(cur.title)}</div>
@@ -2476,13 +2476,13 @@ function telaoAuctionPageHtml(){
      <p style="font-size:30px;margin:0 0 8px">VENDIDO para <b>${esc(a.leaderName||'')}</b> por <b>${a.currentBid} delfins</b>?</p>
      <p class="muted">Debita só do vencedor, na hora.</p>
      <div class="row"><button type="button" id="auctionSoldConfirmBtn" class="auction-sold-btn" onclick="telaoAuctionAction('sold')">🔨 Sim, VENDIDO!</button>
-     <button type="button" id="auctionSoldCancelBtn" class="secondary" onclick="pendingAuctionSold=false;renderTelao()">Ainda não</button></div></div>`
+     <button type="button" id="auctionSoldCancelBtn" class="secondary" onclick="pendingAuctionSold=false;renderTelao();setTimeout(()=>{const b=$('auctionSoldBtn');if(b)b.focus({preventScroll:true})},50)">Ainda não</button></div></div>`
   :pendingAuctionCancel
   ?`<div class="queue-confirm" role="alertdialog" aria-label="Confirmar cancelamento">
      <p style="font-size:30px;margin:0 0 8px">Cancelar o leilão de "<b>${esc(a.item)}</b>"?</p>
      <p class="muted">Ninguém paga nada e o item volta pra lista.</p>
      <div class="row"><button type="button" id="auctionCancelConfirmBtn" class="danger" onclick="telaoAuctionAction('cancel')">Sim, cancelar</button>
-     <button type="button" id="auctionCancelBackBtn" class="secondary" onclick="pendingAuctionCancel=false;renderTelao()">Voltar ao leilão</button></div></div>`
+     <button type="button" id="auctionCancelBackBtn" class="secondary" onclick="pendingAuctionCancel=false;renderTelao();setTimeout(()=>{const b=$('auctionCancelBtn');if(b)b.focus({preventScroll:true})},50)">Voltar ao leilão</button></div></div>`
   :`<div class="row" style="margin-top:16px">
      <button type="button" id="auctionSoldBtn" class="auction-sold-btn" ${a.currentBid?'':'disabled'}
       onclick="pendingAuctionSold=true;renderTelao()">🔨 VENDIDO</button>
@@ -3260,19 +3260,30 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-lojinha-catalogo';
+const APP_VERSION='2026-12-23-telao-botoes';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
  karaokê) e NUNCA arma a saída; só na Principal o voltar retorna false e
  o APK arma o "aperte de novo para sair". */
-window.delfestaCloseDashboard=()=>{
+function telaoHandleBack(){
+ /* Camadas de cima pra baixo: confirmação aberta fecha primeiro
+    (voltar nunca vende/cancela leilão nem sai da página com caixa
+    aberta), depois erro, depois tela cheia diminui, depois página. */
  if(confirmResolve){ closeConfirm(false); return true; }
  if(pendingQueueStart){ cancelQueueStart(); return true; }
- if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){ setYtFull(false); return true; }
+ if(pendingAuctionSold){ pendingAuctionSold=false; renderTelao();
+  setTimeout(()=>{ const b=$('auctionSoldBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
+ if(pendingAuctionCancel){ pendingAuctionCancel=false; renderTelao();
+  setTimeout(()=>{ const b=$('auctionCancelBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
+ if(ytErrorMsg){ ytErrorMsg=''; renderTelao(); return true; }
+ if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
+  setYtFull(false);
+  setTimeout(()=>{ const b=$('ytSizeBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
  if(telaoView!=='main'){ telaoBack(); return true; }
  return false;
-};
+}
+window.delfestaCloseDashboard=()=>telaoHandleBack();
 let telaoFocusInit=false;
 let telaoReturnFocusId=null; /* botão que abriu a camada atual: voltar devolve o foco pra ele */
 let telaoLastStateKey=null;
@@ -3351,10 +3362,10 @@ function setTelaoView(v){
  telaoHistory.push({view:telaoView,focusId:cur&&cur.id?cur.id:null});
  if(telaoHistory.length>12) telaoHistory.shift();
  telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); syncYtStage();
- const b=v==='catalog'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn')
+ const b=v==='catalog'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn')||$('telaoKaraokeBtn')
   :v==='karaoke'?$('ytPauseBtn')&&ytKey?$('ytPauseBtn'):document.querySelector('.queue-pick')||$('telaoCatalogBtn')||$('telaoKaraokeBtn')
-  :v==='leilao'?$('auctionSoldBtn')||$('telaoBackBtn')
-  :v==='dashboard'?$('dashCard1')||$('telaoBackBtn')
+  :v==='leilao'?$('auctionSoldBtn')||$('telaoAuctionBtn')
+  :v==='dashboard'?$('telaoDashBtn')
   :$('telaoMainBtn');
  if(b) b.focus({preventScroll:true});
 }
@@ -3424,33 +3435,33 @@ function telaoDashboardHtml(){
  :st.auction.currentBid?st.auction.bidCount+' lance(s) · maior '+st.auction.currentBid+' delfins de '+esc(st.auction.leaderName||'')
  :'aberto, esperando o primeiro lance'}.</p>`:'<p class="dash-note">Nenhum leilão aberto agora.</p>';
  return `<div class="dash-grid">
- <div class="card dash-card" id="dashCard1" tabindex="0"><h2>Quem chegou</h2>
+ <div class="card dash-card" id="dashCard1"><h2>Quem chegou</h2>
  ${statTiles([[`${st.present??0}/${st.expected??0}`,'presentes na festa'],
  [houses.filter(h=>h.present>=h.total&&h.total).length+' de '+houses.length,'casas completas']])}
  ${houses.map(h=>`<div class="house-bar"><span class="hn">Casa ${h.house}</span>
  <span class="bar"><i style="width:${h.total?Math.round(h.present/h.total*100):0}%"></i></span>
  <span class="hc">${h.present}/${h.total}</span></div>`).join('')}</div>
- <div class="card dash-card" id="dashCard2" tabindex="0"><h2>Grupos</h2>
+ <div class="card dash-card" id="dashCard2"><h2>Grupos</h2>
  ${statTiles([[tp.vermelho||0,'pontos do Vermelho'],[tp.verde||0,'pontos do Verde'],
  [((S.teams||{}).members||{}).vermelho?.length??0,'pessoas no Vermelho'],
  [((S.teams||{}).members||{}).verde?.length??0,'pessoas no Verde']])}
  <p class="dash-note">${S.teams&&S.teams.drawnAt?'Grupos sorteados e jogando a noite toda.':'Grupos ainda não sorteados.'}</p></div>
- <div class="card dash-card" id="dashCard3" tabindex="0"><h2>Delfins</h2>
+ <div class="card dash-card" id="dashCard3"><h2>Delfins</h2>
  ${ecoOn()?statTiles([[d.circulation??0,'em circulação'],[d.earned??0,'ganhos nos jogos'],
  [d.spent??0,'gastos (loja, leilão, fila)'],[d.transfers??0,'Pix da festa · '+(d.transferVolume??0)+' delfins']])
  :'<p class="dash-note">Economia desligada pelo anfitrião agora.</p>'}
  <p class="dash-note">Saldo é de cada um: sem ranking público, nem aqui.</p></div>
- <div class="card dash-card" id="dashCard4" tabindex="0"><h2>Karaokê</h2>
+ <div class="card dash-card" id="dashCard4"><h2>Karaokê</h2>
  ${statTiles([[kar.queued??0,'na fila'],[kar.sung??0,'já cantadas'],
  [kar.sung?fmtAvg(kar.avg)+'★':'—','nota média'],[kar.votes??0,'votos nas performances']])}
  ${best}</div>
- <div class="card dash-card" id="dashCard5" tabindex="0"><h2>Jogos</h2>
+ <div class="card dash-card" id="dashCard5"><h2>Jogos</h2>
  ${statTiles([[(st.quiz||{}).rounds??0,'rodadas de quiz'],[(st.quiz||{}).answers??0,'respostas no quiz'],
  [(st.polls||{}).count??0,'votações abertas'],[(st.polls||{}).votes??0,'votos no quem é mais provável'],
  [`${mis.done??0}/${mis.total??0}`,'missões cumpridas'],
  [(st.bugiganga||{}).opened??0+' de '+((st.bugiganga||{}).gifts??0),'bugigangas abertas · '+((st.bugiganga||{}).steals??0)+' roubo(s)']])}
  ${mis.waveActive?'<p class="dash-note">Missão secreta rolando agora… quem será?</p>':''}</div>
- <div class="card dash-card" id="dashCard6" tabindex="0"><h2>Loja, leilão e ceia</h2>
+ <div class="card dash-card" id="dashCard6"><h2>Loja, leilão e ceia</h2>
  ${statTiles([[(st.shop||{}).items??0,'itens na lojinha'],
  [`${(st.dishes||{}).arrived??0}/${(st.dishes||{}).total??0}`,'pratos da ceia que já chegaram']])}
  ${auction}</div>
@@ -3566,14 +3577,14 @@ function renderTelao(){
  const topBar=`<div class="telao-top">
  <div><span class="tv-state">${tvState}</span><h1>${esc(S.party?S.party.name:'Delfesta')}</h1></div>
  <div class="telao-actions">
- ${effectiveView!=='main'?'<button type="button" id="telaoBackBtn" class="secondary" onclick="telaoBack()">← Voltar ao telão</button>':''}
+ ${effectiveView==='catalog'?'<button type="button" id="telaoBackBtn" class="secondary" onclick="telaoBack()">← Voltar ao karaokê</button>':''}
  ${navBtn('telaoMainBtn','main','Principal')}
  ${navBtn('telaoKaraokeBtn','karaoke','🎤 Karaokê')}
  ${navBtn('telaoAuctionBtn','leilao','🔨 Leilão'+(S.auction&&S.auction.status==='open'?' · ao vivo':''))}
  ${navBtn('telaoDashBtn','dashboard','Números')}
  ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="update-pulse" onclick="updateTelaoApp()">⬆ Atualizar app</button>':''}
  ${pendingWebUpdate?'<span class="tv-state" role="status">Atualização pronta — entra assim que a música/votação acabar</span>':''}
- <button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
+ ${window.DelfestaNative||isStandalone()?'':`<button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">${document.fullscreenElement?'Sair da tela cheia':'Tela cheia (F)'}</button>`}
  </div></div>
  ${karaokeStoppedNotice&&effectiveView!=='karaoke'?`<div class="card" role="status" style="text-align:center;padding:14px 20px"><p style="font-size:21px;font-weight:750;margin:0">${esc(karaokeStoppedNotice)}</p></div>`:''}`;
  if(!$('telaoPages')) $('telao').innerHTML='<div id="telaoPages"></div>';
@@ -3585,7 +3596,7 @@ function renderTelao(){
  :effectiveView==='catalog'
  ?telaoKaraokeCatalogHtml()
  :effectiveView==='dashboard'
- ?`<h2 style="font-size:clamp(26px,3.4vw,40px);margin:4px 0 8px">A festa em números</h2><p class="dash-note">Setas do controle andam pelos cartões. Voltar retorna à página anterior.</p>${telaoDashboardHtml()}`
+ ?`<h2 style="font-size:clamp(26px,3.4vw,40px);margin:4px 0 8px">A festa em números</h2><p class="dash-note">Setas do controle rolam a página. Voltar retorna à Principal.</p>${telaoDashboardHtml()}`
  :`
  ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy"></div>
  <div class="name">${winner.label}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
@@ -3613,10 +3624,11 @@ function renderTelao(){
  </div>`)
  +(ytErrorMsg?'<div class="card" role="alert" style="text-align:center"><h2>'+esc(ytErrorMsg)+'</h2>'
    +(directSong?'<button type="button" id="ytErrorBackBtn" onclick="ytErrorMsg=\'\';stopDirectSong()">Voltar pra lista de músicas</button>'
-     :(karaokeState().current&&karaokeState().current.videoId
-       ?'<button type="button" id="ytErrorOfficialBtn" onclick="openOfficialYouTube(\''+karaokeState().current.videoId+'\')">▶ Abrir no YouTube da TV</button>':''))
+     :(karaokeState().current&&karaokeState().current.videoId&&karaokeState().current.embeddable===false
+       ?'<button type="button" id="ytErrorOfficialBtn" onclick="openOfficialYouTube(\''+karaokeState().current.videoId+'\')">▶ Abrir no YouTube da TV</button>'
+       :'<button type="button" id="ytErrorBackBtn" onclick="ytErrorMsg=\'\';renderTelao()">Voltar pra fila do karaokê</button>'))
    +'</div>':'')
- +'</div><p class="muted" style="text-align:center">Delfesta · controle remoto: setas escolhem, OK confirma, voltar retorna à página anterior</p>';
+ +'</div><p class="muted" style="text-align:center">Delfesta · controle remoto: setas escolhem, OK confirma, voltar fecha a camada ou volta à Principal</p>';
  /* Iframe do YouTube no palco persistente: só nasce/troca quando o
  vídeo muda e nunca é movido de lugar — polling, redesenho de página
  e diminuir/tela cheia não reiniciam a música nem somem com o vídeo. */
@@ -3641,16 +3653,16 @@ function renderTelao(){
   +'|'+(pendingAuctionSold?'soldConfirm':pendingAuctionCancel?'cancelConfirm':'');
  const stateChanged=telaoLastStateKey!==null&&stateKey!==telaoLastStateKey;
  const primaryId=pendingAuctionSold?'auctionSoldConfirmBtn':pendingAuctionCancel?'auctionCancelConfirmBtn'
-  :pendingQueueStart?'queueConfirmBtn':ytErrorMsg?(directSong?'ytErrorBackBtn':'ytErrorOfficialBtn')
+  :pendingQueueStart?'queueConfirmBtn':ytErrorMsg?($('ytErrorBackBtn')?'ytErrorBackBtn':'ytErrorOfficialBtn')
   :directSong?'ytPauseBtn'
   :kcur&&kcur.status==='playing'&&effectiveView==='karaoke'?(kcur.embeddable===false?'openYtBtn':karaokeUnlocked?'ytPauseBtn':'unlockKaraokeBtn')
   :effectiveView==='catalog'?null
   :effectiveView==='karaoke'?'telaoCatalogBtn'
   :effectiveView==='leilao'?(S.auction&&S.auction.status==='open'&&S.auction.currentBid?'auctionSoldBtn':'telaoMainBtn')
-  :effectiveView==='dashboard'?'dashCard1':'telaoMainBtn';
+  :effectiveView==='dashboard'?'telaoDashBtn':'telaoMainBtn';
  let fb=null;
  if(stateChanged) fb=$(primaryId)||document.querySelector('.karaoke-song:not(:disabled)');
- else if(focusId) fb=$(focusId);
+ else if(focusId&&$(focusId)&&!$(focusId).disabled) fb=$(focusId);
  if(!fb&&focusRect&&telaoFocusInit){
   const cx=focusRect.left+focusRect.width/2, cy=focusRect.top+focusRect.height/2;
   let bd=1e18;
@@ -3776,7 +3788,7 @@ function telaoFocusEl(el){
  if(!el) return;
  el.focus({preventScroll:true});
  const inStage=!!el.closest('.yt-stage.full');
- if(!inStage) el.scrollIntoView({block:el.classList.contains('dash-card')?'center':'nearest',behavior:'smooth'});
+ if(!inStage) el.scrollIntoView({block:'nearest',behavior:'smooth'});
  setTimeout(updateScrollHints,350);
 }
 document.addEventListener('keydown',e=>{
@@ -3788,12 +3800,7 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
  else if(e.key==='k'||e.key==='K') setTelaoView('karaoke');
  else if(e.key==='l'||e.key==='L') setTelaoView('leilao');
- else if(e.key==='Escape'||e.key==='Backspace'){
-  if(pendingQueueStart) cancelQueueStart();
-  else if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
-   setYtFull(false);
-   const b=$('ytSizeBtn'); if(b) b.focus({preventScroll:true}); }
-  else if(telaoView!=='main') telaoBack(); }
+ else if(e.key==='Escape'||e.key==='Backspace'){ telaoHandleBack(); }
  else if(e.key.startsWith('Arrow')){
   e.preventDefault();
   /* Barra focada: esquerda/direita ajustam o tempo; cima/baixo SAEM
@@ -3821,6 +3828,7 @@ function toggleFullscreen(){
  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
  else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
 }
+document.addEventListener('fullscreenchange',()=>{ if(view==='telao') renderTelao(); });
 
 /* ---------- preservar o que a pessoa está fazendo entre atualizações ----------
  O polling busca o estado a cada 1s e só redesenha se mudou; sem isto, texto digitado e o
