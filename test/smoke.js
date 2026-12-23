@@ -101,7 +101,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-update-rapido' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
+      telao.appVersion === '2026-12-23-leilao-ao-vivo' && telao.apkTelao && telao.apkTelao.versionName === '1.3');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -651,7 +651,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-update-rapido'") &&
+      home.includes("const APP_VERSION='2026-12-23-leilao-ao-vivo'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -660,7 +660,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-update-rapido' &&
+      ver.version === '2026-12-23-leilao-ao-vivo' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.3' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -938,54 +938,113 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/participant/action', { action: 'buyShopItem', itemId: shopItemId }, rafa);
     check('lojinha: item esgotado recusado', r.status === 400 && (await balOf(rafa)) === 100);
 
-    // leilão cego segundo preço: maior vence, paga o segundo maior
-    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Bugiganga dourada', minPrice: 10 }, host);
-    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 60 }, duda);
-    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 40 }, rafa);
-    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 50 }, gabi);
-    const telaoAuction = (await req('GET', '/api/state')).data.auction;
-    check('leilão: telão só vê contagem, participante só o próprio lance',
-      telaoAuction.bidCount === 3 && telaoAuction.myBid === null && telaoAuction.result === null &&
-      !JSON.stringify(telaoAuction).includes('amount') &&
-      (await stateOf(rafa)).auction.myBid === 40);
-    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
-    check('leilão segundo preço: Duda vence e paga 50 (segundo maior)',
-      r.data.result.winnerName === 'Duda' && r.data.result.paid === 50 && r.data.result.secondBid === 50 &&
-      (await balOf(duda)) === 25 && (await balOf(rafa)) === 100 && (await balOf(gabi)) === 100,
+    // leilão aberto ao vivo: item com foto, lances públicos em ordem,
+    // VENDIDO debita o valor inteiro só do vencedor.
+    const tinyPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==';
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'Caixa misteriosa nº 1', joke: 'Pode ser um tijolo. Pode ser dois milhões de reais.', minPrice: 10, photo: tinyPhoto }, host);
+    const auctionItem1 = r.data.item && r.data.item.id;
+    check('leilão: anfitrião cadastra item com foto e piada',
+      r.status === 200 && auctionItem1 && r.data.item.photoUrl.includes('/api/auction-photo/'),
       JSON.stringify(r.data));
+    check('leilão: lista de itens só aparece para o anfitrião (surpresa não vaza)',
+      (await stateOf(host)).auctionItems.length === 1 &&
+      (await stateOf(duda)).auctionItems === undefined &&
+      (await req('GET', '/api/state')).data.auctionItems === undefined);
+    const photoRes = await fetch(BASE + r.data.item.photoUrl);
+    check('leilão: foto servida por rota própria com cache, fora do polling',
+      photoRes.status === 200 && (photoRes.headers.get('content-type') || '').includes('image/jpeg') &&
+      !JSON.stringify((await req('GET', '/api/state')).data).includes('data:image'));
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'Foto inválida', minPrice: 10, photo: 'data:text/html;base64,PHNjcmlwdD4=' }, host);
+    check('leilão: foto inválida recusada', r.status === 400);
 
-    // empate: quem lançou primeiro vence e paga o valor empatado
-    await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
-    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Vale foto', minPrice: 10 }, host);
+    r = await req('POST', '/api/host/action', { action: 'auctionStart', itemId: auctionItem1 }, host);
+    check('leilão: anfitrião abre o item (telão e celular veem foto e piada)',
+      r.status === 200 && r.data.auction.status === 'open' && r.data.auction.photoUrl &&
+      /tijolo/.test(r.data.auction.joke));
     r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 5 }, gabi);
-    check('leilão: lance abaixo do mínimo recusado', r.status === 400);
+    check('leilão: lance abaixo do inicial recusado', r.status === 400);
     r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 500 }, gabi);
     check('leilão: lance acima do saldo recusado', r.status === 400);
-    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 30 }, rafa);
-    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 30 }, gabi);
-    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
-    check('leilão empate: primeiro lance vence e paga o empatado',
-      r.data.result.winnerName === 'Rafa' && r.data.result.paid === 30 && (await balOf(rafa)) === 70);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 20 }, duda);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 20 }, rafa);
+    check('leilão: lance igual ao atual não cobre (precisa superar)', r.status === 400);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 35 }, rafa);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 50 }, gabi);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 55 }, gabi);
+    check('leilão: quem está ganhando não cobre a si mesmo', r.status === 400);
+    const telaoAuction = (await req('GET', '/api/state')).data.auction;
+    check('leilão: lances públicos ao vivo, maior no topo (Gabi, 50)',
+      telaoAuction.bidCount === 3 && telaoAuction.currentBid === 50 &&
+      telaoAuction.leaderName === 'Gabi' && telaoAuction.nextBid === 51 &&
+      telaoAuction.bids.map((b) => b.amount).join(',') === '20,35,50' &&
+      (await stateOf(rafa)).auction.myBid === 35 &&
+      (await stateOf(gabi)).auction.iAmLeader === true);
+    r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
+    check('leilão VENDIDO: Gabi paga 50 inteiros, quem perdeu não paga nada',
+      r.data.result.winnerName === 'Gabi' && r.data.result.paid === 50 &&
+      (await balOf(gabi)) === 50 && (await balOf(duda)) === 75 && (await balOf(rafa)) === 100,
+      JSON.stringify(r.data));
+    check('leilão: item vendido sai da lista de aguardando',
+      (await stateOf(host)).auctionItems.find((i) => i.id === auctionItem1).status === 'sold');
+    r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
+    check('leilão: vendido de novo não debita duas vezes', r.status === 400 && (await balOf(gabi)) === 50);
 
-    // um lance só: paga o preço mínimo
-    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Vale música', minPrice: 15 }, host);
-    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 80 }, duda);
-    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
-    check('leilão 1 lance: paga o mínimo', r.data.result.paid === 15 && (await balOf(duda)) === 85);
+    // sem lance não fecha; cancelar não debita e o item volta pra lista
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'Caixa misteriosa nº 2', joke: 'O conteúdo é segredo de família.', minPrice: 10 }, host);
+    const auctionItem2 = r.data.item.id;
+    await req('POST', '/api/host/action', { action: 'auctionStart', itemId: auctionItem2 }, host);
+    r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
+    check('leilão: VENDIDO sem lance não fecha', r.status === 400);
+    r = await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
+    check('leilão: cancelar não debita ninguém e item volta pra lista',
+      r.status === 200 && (await balOf(duda)) === 75 &&
+      (await stateOf(host)).auctionItems.find((i) => i.id === auctionItem2).status === 'waiting');
 
-    // saldo do vencedor caiu: lance anulado e recalcula sem ele
-    await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
-    await req('POST', '/api/host/action', { action: 'auctionOpen', item: 'Prêmio surpresa', minPrice: 10 }, host);
-    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 90 }, duda);
+    // líder ficou sem saldo até o VENDIDO: lance anulado, próximo vence
+    await req('POST', '/api/host/action', { action: 'auctionStart', itemId: auctionItem2 }, host);
     await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 80 }, rafa);
-    await req('POST', '/api/host/action', { action: 'adjustCoins', personId: dudaId, amount: -50, reason: 'prenda' }, host);
-    r = await req('POST', '/api/host/action', { action: 'auctionClose' }, host);
-    check('leilão: vencedor sem saldo tem lance anulado e recalcula',
-      r.data.result.winnerName === 'Rafa' && r.data.result.paid === 10 &&
-      (await balOf(duda)) === 50 && (await balOf(rafa)) === 90, JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 90 }, duda);
+    check('leilão: lance acima do saldo atual recusado na oferta (Duda tem 75)', r.status === 400);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 90 }, gabi);
+    check('leilão: Gabi com 50 não oferta 90', (await balOf(gabi)) === 50);
+    await req('POST', '/api/host/action', { action: 'adjustCoins', personId: rafaId, amount: -50, reason: 'prenda' }, host);
+    r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
+    check('leilão: líder sem saldo no VENDIDO tem lance anulado e leilão segue aberto',
+      r.status === 200 && r.data.annulled === 1 && r.data.auction.status === 'open' &&
+      r.data.auction.currentBid === null && (await balOf(rafa)) === 50,
+      JSON.stringify(r.data));
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 30 }, duda);
+    r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
+    check('leilão: depois da anulação, próximo lance vence e paga o seu valor',
+      r.data.result.winnerName === 'Duda' && r.data.result.paid === 30 && (await balOf(duda)) === 45);
+
+    // VENDIDO pelo telão (controle remoto), só do leilão aberto
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'Caixa misteriosa nº 3', joke: 'Quem levar, leva o mistério.', minPrice: 5 }, host);
+    const auctionItem3 = r.data.item.id;
+    await req('POST', '/api/host/action', { action: 'auctionStart', itemId: auctionItem3 }, host);
+    await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 10 }, gabi);
+    const openAuctionId = (await req('GET', '/api/state')).data.auction.id;
+    r = await req('POST', '/api/telao/auction-sold', { auctionId: 'errado' });
+    check('leilão: VENDIDO do telão com id errado recusado', r.status === 409 && (await balOf(gabi)) === 50);
+    r = await req('POST', '/api/telao/auction-sold', { auctionId: openAuctionId });
+    check('leilão: VENDIDO pelo telão debita só o vencedor',
+      r.status === 200 && r.data.result.winnerName === 'Gabi' && (await balOf(gabi)) === 40);
     r = await req('POST', '/api/host/action', { action: 'adjustCoins', personId: dudaId, amount: -999 }, host);
     check('delfins: ajuste do anfitrião não deixa saldo negativo', r.status === 400);
     await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+    const auctionHome = await (await fetch(BASE + '/')).text();
+    check('leilão no front: aba no menu, página no telão, foto do anfitrião e banco de piadas',
+      auctionHome.includes("{id:'leilao',label:'Leilão'") &&
+      auctionHome.includes('telaoAuctionPageHtml') &&
+      auctionHome.includes('auctionSoldBtn') &&
+      auctionHome.includes('onAuctionPhoto') &&
+      auctionHome.includes('AUCTION_JOKES') &&
+      auctionHome.includes('dois milhões de reais') &&
+      !auctionHome.includes('Leilão cego'));
 
     // busca inteligente: erro de ortografia encontra a música certa e
     // só apresenta karaokê com letra incorporável, nunca a original.
@@ -1198,6 +1257,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       afterReset.karaoke.queue.length === 0 && afterReset.karaoke.current === null &&
       afterReset.shop.items.length === 0 && afterReset.auction === null &&
       afterReset.economy.enabled === true && afterReset.dishes.length === 13);
+    const hostAfterReset = (await stateOf(host));
+    check('resetParty: itens do leilão com foto sobrevivem, todos aguardando',
+      hostAfterReset.auctionItems.length === 3 &&
+      hostAfterReset.auctionItems.every((i) => i.status === 'waiting') &&
+      hostAfterReset.auctionItems.some((i) => i.photoUrl));
     r = await req('POST', '/api/roster', { partyCode: '4321' });
     check('resetParty: roster preservado (24 convidados)', r.status === 200 && r.data.guests.length === 24);
     const duda2 = await joinEco('Duda', 'adulto');

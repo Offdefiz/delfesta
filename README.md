@@ -47,6 +47,7 @@ Na festa de 25/12/2026, o workflow `.github/workflows/keep-alive-natal.yml` ping
 - **Missões secretas** — cada convidado recebe uma missão sutil e concreta no celular, sem saber que todo mundo tem uma. Aviso de cumprimento só o anfitrião vê; no telão o motivo é mascarado.
 - **Quiz da Família** — o anfitrião lança a pergunta, todo mundo responde no celular e o acerto soma ponto pra casa da pessoa.
 - **Quem é mais provável?** — votação rápida nos nomes de quem entrou, resultado no telão.
+- **Leilão ao vivo** — o anfitrião cadastra itens com foto e piada no painel, abre um por vez no telão e no celular de todo mundo; lances públicos em delfins sobem ao vivo, quem oferta mais fica no topo e o VENDIDO (painel ou controle do telão) debita só o vencedor.
 - **Amigo da Bugiganga** — o app controla ordem e roubos (máx. 2 por presente, crianças em pool separado); o resto é microfone e bagunça ao vivo.
 
 As **casas são os times**: ponto de pessoa soma pra casa dela, e o anfitrião também dá ponto direto a uma casa (mímica, karaokê e prendas acontecem ao vivo, sem função no app). Um momento por vez: abrir quiz fecha a votação e vice-versa.

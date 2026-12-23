@@ -612,6 +612,57 @@
  .host-sub{border-top:2px dashed rgba(16,22,19,.14);padding-top:14px;margin-top:18px}
  body[data-device="tv"] .host-sub{border-top-color:rgba(255,255,255,.2)}
 
+ /* ---------- leilão aberto ao vivo (23/12/2026) ---------- */
+ .auction-photo{width:100%;max-height:340px;object-fit:cover;border-radius:18px;display:block;
+  border:1px solid var(--line);background:var(--paper2)}
+ .auction-joke{font-size:18px;font-weight:700;line-height:1.35;margin:10px 0}
+ .auction-current{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:8px 0}
+ .auction-current .amt{font-size:46px;font-weight:900;letter-spacing:-.03em;line-height:1;color:var(--terra2)}
+ .auction-leader{font-size:17px;font-weight:800}
+ .bid-history{margin:10px 0}
+ .bid-row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:14px;
+  border:1px solid rgba(16,22,19,.08);margin:6px 0;background:rgba(255,255,255,.55);font-weight:650}
+ .bid-row.top{border:2px solid var(--mustard);background:#fdf3d7;font-weight:850}
+ .bid-row.mine{outline:2px dashed rgba(201,42,48,.45)}
+ .bid-row .when{color:var(--muted);font-weight:600;font-size:13px}
+ .auction-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+ .auction-item{border:1px solid var(--line);border-radius:18px;padding:10px;background:rgba(255,255,255,.6)}
+ .auction-item img{width:100%;height:110px;object-fit:cover;border-radius:12px;display:block;background:var(--paper2)}
+ .auction-item .no-photo{height:110px;border-radius:12px;background:var(--paper2);display:flex;
+  align-items:center;justify-content:center;font-size:40px}
+ .auction-item b{display:block;margin:8px 0 2px}
+ .auction-item small{display:block;color:var(--muted);font-weight:650;line-height:1.3}
+ .auction-item button{width:100%;margin:6px 0 0;min-height:46px}
+ .auction-preview{width:100%;max-height:260px;object-fit:cover;border-radius:16px;display:block;margin:8px 0}
+ /* telão: página própria do leilão, Full HD */
+ .telao-auction{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+ .telao-auction .photo{width:100%;height:min(62vh,640px);object-fit:cover;border-radius:26px;display:block;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
+ .telao-auction .no-photo{height:min(62vh,640px);border-radius:26px;background:rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:center;font-size:150px}
+ .telao-auction .joke{font-size:clamp(24px,2.6vw,40px);font-weight:800;line-height:1.25;margin:6px 0 14px}
+ .telao-auction .current-amt{font-size:clamp(72px,9vw,150px);font-weight:900;letter-spacing:-.04em;line-height:.95;color:#ffd34d}
+ .telao-auction .leader{font-size:clamp(26px,3vw,44px);font-weight:900;margin:8px 0}
+ .telao-auction .bid-row{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);
+  color:#fdf6ec;font-size:clamp(18px,1.9vw,27px);padding:12px 16px}
+ .telao-auction .bid-row.top{background:rgba(217,164,65,.22);border-color:#ffd34d}
+ .telao-auction .bid-row .when{color:#dbe2f2}
+ .telao-auction .bid-row.new{animation:bidIn .55s var(--spring) both}
+ @keyframes bidIn{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+ .auction-sold-btn{background:linear-gradient(180deg,#ef6468,#c92a30);font-size:clamp(26px,3vw,40px);
+  padding:20px 34px;border-radius:20px;min-height:76px}
+ .auction-sold-celebration{text-align:center;padding:28px 20px}
+ .auction-sold-celebration .sold-word{font-size:clamp(64px,10vw,160px);font-weight:900;letter-spacing:-.03em;
+  line-height:1;color:#ffd34d;animation:bidIn .6s var(--spring) both}
+ #auctionToast{position:fixed;right:22px;bottom:96px;z-index:95;max-width:min(440px,86vw);
+  background:rgba(10,14,28,.92);color:#fdf6ec;border:1px solid rgba(255,255,255,.25);
+  border-radius:18px;padding:14px 18px;font-size:20px;font-weight:700;opacity:0;
+  transform:translateY(12px);transition:opacity .3s var(--ease),transform .3s var(--ease);pointer-events:none}
+ #auctionToast.on{opacity:1;transform:none}
+ #auctionToast b{color:#ffd34d}
+ @media (max-width:900px){.telao-auction{grid-template-columns:1fr}}
+ @media (prefers-reduced-motion:reduce){.telao-auction .bid-row.new,.auction-sold-celebration .sold-word{animation:none}}
+
  /* ---------- app com abas (23/12/2026, pedido do Daniel) ---------- */
  .balance-chip{display:none;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.65);
  background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff;border-radius:999px;
@@ -629,9 +680,9 @@
  border-radius:30px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.75);
  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
  box-shadow:0 24px 60px rgba(15,23,42,.32),inset 0 1px 0 rgba(255,255,255,.9)}
- .tabbar button{flex:1;margin:0;padding:8px 2px 7px;min-height:58px;border-radius:22px;background:transparent;
+ .tabbar button{flex:1;margin:0;padding:8px 1px 7px;min-height:58px;border-radius:22px;background:transparent;
  color:rgba(23,26,33,.76);box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;
- font-size:12.5px;font-weight:700;position:relative;transition:background .25s var(--ease),color .2s var(--ease),transform .28s var(--spring)}
+ font-size:11.5px;font-weight:700;position:relative;transition:background .25s var(--ease),color .2s var(--ease),transform .28s var(--spring)}
  .tabbar button:hover{filter:none;transform:none}
  .tabbar button:active{transform:scale(.94)}
  .tabbar button svg{width:25px;height:25px;flex:none}
@@ -1057,7 +1108,7 @@ function maybeConfetti(){
  }
  const kh=S.karaoke&&S.karaoke.history&&S.karaoke.history[0];
  if(kh&&kh.finishedAt&&Date.now()-kh.finishedAt<180000) candidates.push('karaoke:'+kh.finishedAt);
- if(S.auction&&S.auction.status==='closed'&&S.auction.result) candidates.push('auction:'+S.auction.id);
+ if(S.auction&&S.auction.status==='sold'&&S.auction.result) candidates.push('auction:'+S.auction.id);
  const key=candidates.find(k=>!confettiDone.has(k));
  if(!key) return;
  confettiDone.add(key);
@@ -1174,8 +1225,11 @@ const HOST_FEEDBACK={
  economyToggle:'Economia Delfins atualizada.', economyRanking:'Ranking atualizado.',
  adjustCoins:'Saldo ajustado!', resetCoins:'Delfins zerados: todo mundo com 100 de novo.',
  shopAddItem:'Item na lojinha!', shopToggleItem:'Lojinha atualizada.', shopRemoveItem:'Item removido da lojinha.',
- auctionOpen:'Leilão cego aberto! Lances secretos no celular.', auctionClose:'Leilão fechado e revelado!',
- auctionCancel:'Leilão cancelado — ninguém pagou nada.',
+ auctionItemAdd:'Item do leilão cadastrado!', auctionItemUpdate:'Item atualizado!',
+ auctionItemRemove:'Item removido da lista.', auctionStart:'Leilão aberto no telão e no celular de todo mundo!',
+ auctionOpen:'Leilão aberto no telão e no celular de todo mundo!', auctionSold:'VENDIDO! Debitado só do vencedor.',
+ auctionClose:'VENDIDO! Debitado só do vencedor.',
+ auctionCancel:'Leilão cancelado — ninguém pagou nada. O item voltou pra lista.',
  karaokeNext:'Karaokê tocando no telão!', karaokeFinish:'Música encerrada — votação aberta nos celulares!',
  karaokeCloseVoting:'Votação do karaokê fechada!', karaokeRemove:'Pedido removido da fila.',
  karaokeClearQueue:'Fila do karaokê limpa.',
@@ -1197,7 +1251,7 @@ async function hostAction(action,payload={}){
 }
 const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRound:' Resposta registrada! Boa sorte.',
  transfer:'', buyShopItem:'', karaokeVote:'',
- auctionBid:'Lance secreto registrado! Pode trocar até o anfitrião fechar.',
+ auctionBid:'',
  karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!'};
 async function partAction(action,payload={}){
  return guardedAction(async()=>{
@@ -1309,7 +1363,7 @@ function bugigangaHtml(){
 /* ============================================================
  Delfins (moeda da festa) + karaokê — telas do participante,
  anfitrião e telão. Contrato: me.wallet, economy, shop.items,
- auction (sem lance alheio), karaoke{queue,current,history,catalog}.
+ auction aberto (lances públicos), auctionItems só no anfitrião, karaoke{queue,current,history,catalog}.
  Buscas (Pix/catálogo) atualizam só a lista, sem redesenhar a tela:
  o polling de 1s não rouba texto nem foco de ninguém.
  ============================================================ */
@@ -1471,26 +1525,63 @@ async function buyShopItem(itemId){
  const r=await partAction('buyShopItem',{itemId});
  if(r) msg('Você comprou "'+item.name+'"! Novo saldo: '+r.balance+' delfins. Mostre o extrato ao anfitrião.');
 }
+/* Leilão aberto ao vivo: todo mundo vê quem ofertou quanto, na hora.
+ Lance é compromisso: confere saldo antes; só o vencedor paga, no
+ VENDIDO do anfitrião. Quem perdeu não paga nada. */
+function auctionBidsHtml(a,limit){
+ const bids=[...(a.bids||[])].reverse().slice(0,limit||12);
+ if(!bids.length) return '<p class="muted">Nenhum lance ainda. Quem abre os trabalhos?</p>';
+ return '<div class="bid-history">'+bids.map((b,i)=>{
+  const when=b.at?new Date(b.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+  const mine=S.me&&b.personId===S.me.id;
+  return `<div class="bid-row ${i===0?'top':''} ${mine?'mine':''}" data-bid-seq="${b.seq}">
+   <span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b>${mine?' (você)':''}</span>
+   <span class="when">${when}</span></div>`;}).join('')+'</div>';
+}
 function auctionHtml(){
- const a=S.auction; if(!a) return '';
- if(a.status==='closed'){
- return `<div class="card"><h2>Leilão cego: ${esc(a.item)}</h2>${a.result
- ?`<p class="moment-big"><b>${esc(a.result.winnerName)}</b> levou por <b>${a.result.paid} delfins</b>!</p>`
- :'<p class="moment-big">Fechou sem vencedor — ninguém levou.</p>'}</div>`;
- }
- return `<div class="card"><h2>Leilão cego: ${esc(a.item)}</h2>
- <p>Lance mínimo: <b>${a.minPrice} delfins</b> · <b>${a.bidCount}</b> lance(s) já chegaram.</p>
- <p class="muted">Ninguém vê o lance de ninguém. Quem der o maior lance vence e paga o segundo maior (ou o mínimo, se só houver um lance).</p>
- ${a.myBid?`<p class="okmsg">Seu lance atual: <b>${a.myBid} delfins</b>. Pode trocar até fechar.</p>`:''}
- ${ecoOn()?`<label for="auctionBidAmount">Seu lance secreto (delfins)</label>
- <input id="auctionBidAmount" type="number" inputmode="numeric" min="${a.minPrice}" placeholder="Mínimo ${a.minPrice}">
- <button class="big" style="justify-content:center" onclick="submitBid()"><span>${a.myBid?'Trocar meu lance':'Enviar lance secreto'}</span></button>`
- :'<p class="muted">A economia Delfins está desligada agora.</p>'}
+ const a=S.auction;
+ if(!a) return `<div class="card"><h2>🔨 Leilão da festa</h2>
+  <p class="moment-big">Nenhum item em leilão agora.</p>
+  <p class="muted">Quando o anfitrião abrir um item, ele aparece aqui e no telão, com foto e tudo. Fica de olho — e guarda teus delfins.</p></div>`;
+ const photo=a.photoUrl?`<img class="auction-photo" src="${esc(a.photoUrl)}" alt="Foto do item do leilão: ${esc(a.item)}">`:'';
+ if(a.status==='sold') return `<div class="card"><h2>🔨 Leilão</h2>${photo}
+  <p class="moment-big">VENDIDO! <b>${esc(a.result?a.result.winnerName:'?')}</b> levou
+  "<b>${esc(a.item)}</b>" por <b>${a.result?a.result.paid:0} delfins</b>! 🎉</p>
+  ${auctionBidsHtml(a,6)}
+  <p class="muted">O anfitrião já escolhe o próximo item…</p></div>`;
+ if(a.status==='cancelled') return `<div class="card"><h2>🔨 Leilão</h2>${photo}
+  <p class="moment-big">O leilão de "<b>${esc(a.item)}</b>" foi cancelado.</p>
+  <p class="muted">Ninguém pagou nada. O item pode voltar depois.</p></div>`;
+ const balance=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
+ const next=a.nextBid||a.minPrice;
+ const quick=[0,4,9,19].map(d=>next+d).filter(v=>v<=balance);
+ return `<div class="card"><h2>🔨 Leilão ao vivo</h2>${photo}
+ <p class="auction-joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
+ ${a.currentBid
+  ?`<div class="auction-current"><span class="amt">${a.currentBid}</span>
+     <span class="auction-leader">delfins<br>${a.iAmLeader?'👑 Você está ganhando!':'👑 '+esc(a.leaderName||'')+' está ganhando'}</span></div>`
+  :`<p class="moment-big">Lances a partir de <b>${a.minPrice} delfins</b>. Quem abre?</p>`}
+ <p>Seu saldo: <b>${balance} delfins</b>${a.myBid&&!a.iAmLeader?' · seu maior lance: <b>'+a.myBid+'</b> (coberto!)':''}</p>
+ ${!ecoOn()?'<p class="muted">A economia Delfins está desligada agora.</p>'
+  :a.iAmLeader?'<p class="okmsg">Você está no topo. Se ninguém cobrir, o anfitrião bate o martelo e debita '+a.currentBid+' delfins do seu saldo.</p>'
+  :balance<next?`<p class="warn">O próximo lance é ${next} delfins e você tem ${balance}. Ganhe mais delfins nos jogos ou peça um Pix da festa!</p>`
+  :`<label for="auctionBidAmount">Seu lance (mínimo ${next} delfins)</label>
+   <div class="chip-row">${quick.map(v=>`<button type="button" class="secondary" onclick="setAuctionBid(${v})">${v}</button>`).join('')}</div>
+   <input id="auctionBidAmount" type="number" inputmode="numeric" min="${next}" max="${balance}" placeholder="Mínimo ${next}">
+   <button class="big" style="justify-content:center" onclick="submitBid()"><span>🔨 Ofertar</span></button>
+   <p class="muted">Lance é compromisso: se você vencer, o valor sai do seu saldo na hora do VENDIDO. Quem perde não paga nada.</p>`}
+ <h3>Lances</h3>${auctionBidsHtml(a,12)}
  </div>`;
 }
+function setAuctionBid(v){ const el=$('auctionBidAmount'); if(el){ el.value=v; el.focus({preventScroll:true}); } }
 async function submitBid(){
+ const a=S.auction; if(!a) return;
  const amount=parseInt(($('auctionBidAmount')||{}).value,10);
+ const balance=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
  if(!amount||amount<1){ msg('Informe seu lance em delfins.','warn'); return; }
+ if(amount<(a.nextBid||a.minPrice)){ msg('O lance precisa ser pelo menos '+(a.nextBid||a.minPrice)+' delfins para cobrir o atual.','warn'); return; }
+ if(amount>balance){ msg('Você tem '+balance+' delfins — ninguém oferta além do que tem.','warn'); return; }
+ if(!confirm('Ofertar '+amount+' delfins por "'+a.item+'"?\nSe você vencer, debita '+amount+' do seu saldo (hoje: '+balance+'). Quem perde não paga nada.')) return;
  await partAction('auctionBid',{amount});
 }
 /* Busca tolerante também no catálogo local: acento, ordem das palavras
@@ -1695,16 +1786,7 @@ function hostDelfinsHtml(){
  <button class="secondary" onclick="hostAction('shopToggleItem',{itemId:'${i.id}',active:${i.active?'false':'true'}})">${i.active?'Ocultar':'Mostrar'}</button>
  <button class="danger" onclick="if(confirm('Remover ${esc(i.name)} da lojinha?'))hostAction('shopRemoveItem',{itemId:'${i.id}'})">Remover</button></div>`).join('')
  :'<p class="muted">Nenhum item ainda. Cadastre um vale-prêmio abaixo.</p>';
- const auctionHtml=!a||a.status==='closed'?`
- ${a&&a.status==='closed'?`<p>${a.result?`Último leilão: <b>${esc(a.result.winnerName)}</b> levou "${esc(a.item)}" por <b>${a.result.paid} delfins</b>.`:`Último leilão ("${esc(a.item)}") fechou sem vencedor.`}</p>`:''}
- <label for="auctionItem">Item do leilão cego</label>
- <input id="auctionItem" placeholder="Ex.: bugiganga misteriosa, vale sobremesa…">
- <label for="auctionMin">Lance mínimo (delfins)</label>
- <input id="auctionMin" type="number" inputmode="numeric" min="1" value="10">
- <button onclick="openAuctionHost()">Abrir leilão cego</button>`
- :`<p>Leilão aberto: <b>${esc(a.item)}</b> · mínimo ${a.minPrice} delfins · <b>${a.bidCount}</b> lance(s) secreto(s).</p>
- <button onclick="if(confirm('Fechar o leilão e revelar o vencedor no telão?'))hostAction('auctionClose')">Fechar e revelar</button>
- <button class="danger" onclick="if(confirm('Cancelar o leilão? Ninguém paga nada.'))hostAction('auctionCancel')">Cancelar leilão</button>`;
+ const auctionHtml=hostAuctionHtml();
  const karaokeHtml=`
  ${cur?`<p>Agora: <b>${esc(cur.personName)}</b> — ${esc(cur.title)} (${cur.status==='playing'?'tocando':'votação aberta, '+(cur.voteCount||0)+' voto(s)'})</p>`
  :'<p class="muted">Ninguém cantando agora.</p>'}
@@ -1742,7 +1824,7 @@ function hostDelfinsHtml(){
  <div class="row"><input id="shopPrice" type="number" inputmode="numeric" min="1" placeholder="Preço em delfins">
  <input id="shopStock" type="number" inputmode="numeric" min="0" placeholder="Estoque (vazio = ilimitado)"></div>
  <button onclick="addShopItemHost()">Adicionar à lojinha</button>
- <h3 class="host-sub">Leilão cego</h3>${auctionHtml}
+ <h3 class="host-sub">🔨 Leilão ao vivo</h3>${auctionHtml}
  <h3 class="host-sub">Karaokê</h3>${karaokeHtml}
  </div>`;
 }
@@ -1760,11 +1842,131 @@ function addShopItemHost(){
  if(!name||!price||price<1){ msg('Informe nome e preço do item.','warn'); return; }
  hostAction('shopAddItem',{name,price,stock:stockRaw===''?undefined:parseInt(stockRaw,10)});
 }
-function openAuctionHost(){
- const item=(($('auctionItem')||{}).value||'').trim();
+/* Banco de piadas do leilão: embalagem misteriosa, vários estilos.
+ O anfitrião sorteia, edita ou escreve a dele por item. */
+const AUCTION_JOKES=[
+ 'Pode ser um tijolo. Pode ser dois milhões de reais. A embalagem não conta.',
+ 'Dentro tem o que você sempre quis. Ou o que você nunca pediu. Surpresa é surpresa.',
+ 'Garantia total: se não gostar, a culpa é de quem deu lance maior que você.',
+ 'Edição limitadíssima: só existe um, e ele está bem aqui, embrulhado.',
+ 'O conteúdo é segredo de família. Nem a família sabe.',
+ 'Pode mudar sua vida. Pode mudar só de lugar na estante.',
+ 'Testado e aprovado por ninguém. É isso que torna emocionante.',
+ 'Vale cada delfin. Quantos delfins? Aí é com vocês.',
+ 'Quem levar, leva também o mistério. E o papel de presente, de brinde.',
+ 'Não é o presente, é a história que você vai contar sobre ele.',
+ 'Dentro: felicidade em estado sólido. Ou quase isso.',
+ 'O Papai Noel deixou e saiu correndo. Desconfie com carinho.',
+ 'Pode ser útil, pode ser decorativo, pode ser os dois: um enfeite útil.',
+ 'Quem abrir primeiro posta foto no grupo. Regra da casa.',
+ 'Peso de presente bom, barulho de presente misterioso.',
+ 'Se chacoalhar, faz barulho. Se não chacoalhar, faz suspense.',
+ 'A caixa é bonita. O conteúdo, a gente descobre junto, ao vivo.',
+ 'Promoção relâmpago: só hoje, só aqui, só pra quem ofertar mais.',
+ 'Pode conter traços de chocolate, nostalgia e arrependimento.',
+ 'O presente perfeito para quem já tem tudo — inclusive curiosidade.',
+ 'Dizem que dentro tem sorte. Dizem muita coisa nesta família.',
+ 'Não aceitamos devolução. Aceitamos aplausos.',
+ 'É o tipo de presente que vira lenda no Natal que vem.',
+ 'Quem ganhar escolhe: abre agora na frente de todos ou guarda o suspense.',
+];
+let auctionPhotoData='', auctionEditId=null, auctionJokeIdx=-1;
+function sortearPiadaLeilao(){
+ auctionJokeIdx=(auctionJokeIdx+1+Math.floor(Math.random()*5))%AUCTION_JOKES.length;
+ const el=$('auctionJoke'); if(el){ el.value=AUCTION_JOKES[auctionJokeIdx]; el.focus({preventScroll:true}); }
+}
+/* Foto do presente: comprime no aparelho (máx. 900px, JPEG) antes de
+ subir — leve pro Supabase gratuito e pro celular da família. */
+async function onAuctionPhoto(input){
+ const file=input.files&&input.files[0]; if(!file) return;
+ try{
+  const bmp=await createImageBitmap(file).catch(()=>null);
+  let w,h,draw;
+  if(bmp){ w=bmp.width; h=bmp.height; draw=(ctx,dw,dh)=>ctx.drawImage(bmp,0,0,dw,dh); }
+  else{
+   const url=URL.createObjectURL(file);
+   const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+   w=img.naturalWidth; h=img.naturalHeight; draw=(ctx,dw,dh)=>ctx.drawImage(img,0,0,dw,dh);
+  }
+  const scale=Math.min(1,900/Math.max(w,h));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(w*scale)); canvas.height=Math.max(1,Math.round(h*scale));
+  draw(canvas.getContext('2d'),canvas.width,canvas.height);
+  auctionPhotoData=canvas.toDataURL('image/jpeg',0.72);
+  if(auctionPhotoData.length>280000) auctionPhotoData=canvas.toDataURL('image/jpeg',0.55);
+  preserveRender(renderHost);
+  msg('Foto pronta! Agora o nome, a piada e o lance inicial.');
+ }catch(e){ msg('Não consegui ler essa foto. Tenta outra.','err'); }
+}
+function editAuctionItem(itemId){
+ const item=(S.auctionItems||[]).find(i=>i.id===itemId); if(!item) return;
+ auctionEditId=itemId; auctionPhotoData='';
+ preserveRender(renderHost);
+ setTimeout(()=>{
+  if($('auctionName')) $('auctionName').value=item.name;
+  if($('auctionJoke')) $('auctionJoke').value=item.joke||'';
+  if($('auctionMin')) $('auctionMin').value=item.minPrice;
+  const f=$('auctionForm'); if(f) f.scrollIntoView({behavior:'smooth',block:'start'});
+ },60);
+}
+function cancelAuctionEdit(){ auctionEditId=null; auctionPhotoData=''; preserveRender(renderHost); }
+async function saveAuctionItem(){
+ const name=(($('auctionName')||{}).value||'').trim();
+ const joke=(($('auctionJoke')||{}).value||'').trim();
  const minPrice=parseInt(($('auctionMin')||{}).value,10);
- if(!item||!minPrice||minPrice<1){ msg('Informe o item e o lance mínimo.','warn'); return; }
- hostAction('auctionOpen',{item,minPrice});
+ if(!name){ msg('Informe o nome do item (ex.: Caixa misteriosa nº 1).','warn'); return; }
+ if(!minPrice||minPrice<1){ msg('Informe o lance inicial em delfins.','warn'); return; }
+ const payload={name,joke,minPrice,...(auctionPhotoData?{photo:auctionPhotoData}:{})};
+ const r=auctionEditId
+  ?await hostAction('auctionItemUpdate',{itemId:auctionEditId,...payload})
+  :await hostAction('auctionItemAdd',payload);
+ if(r){ auctionEditId=null; auctionPhotoData=''; preserveRender(renderHost); }
+}
+function hostAuctionHtml(){
+ const a=S.auction, items=S.auctionItems||[];
+ const live=a&&a.status==='open'?`<div class="okmsg">🔨 <b>Leilão rolando:</b> "${esc(a.item)}"
+  ${a.currentBid?'· maior lance <b>'+a.currentBid+' delfins</b> de <b>'+esc(a.leaderName||'')+'</b> ('+a.bidCount+' lance(s))':'· nenhum lance ainda'}
+  <div class="row" style="margin-top:10px">
+  <button class="auction-sold-btn" style="font-size:22px;min-height:60px" ${a.currentBid?'':'disabled'}
+   onclick="if(confirm('VENDIDO para ${esc(a.leaderName||'')} por ${a.currentBid||0} delfins? Debita só dele.'))hostAction('auctionSold')">🔨 VENDIDO</button>
+  <button class="danger" onclick="if(confirm('Cancelar este leilão? Ninguém paga nada e o item volta pra lista.'))hostAction('auctionCancel')">Cancelar leilão</button>
+  </div>${a.currentBid?'':'<p class="muted">Sem lance, o VENDIDO não fecha — espera a família ofertar ou cancela.</p>'}</div>`
+  :a&&a.status==='sold'?`<p class="okmsg">Último item: <b>${esc(a.result?a.result.winnerName:'?')}</b> levou
+   "${esc(a.item)}" por <b>${a.result?a.result.paid:0} delfins</b>. Escolhe o próximo abaixo. 👇</p>`:'';
+ const list=items.length?`<div class="auction-items">${items.map(i=>`<div class="auction-item">
+   ${i.photoUrl?`<img src="${esc(i.photoUrl)}" alt="Foto de ${esc(i.name)}">`:'<div class="no-photo" aria-hidden="true">🎁</div>'}
+   <b>${esc(i.name)}</b>
+   <small>${i.joke?esc(i.joke):'Sem piada ainda.'}</small>
+   <small>${i.status==='sold'?'✅ Vendido para '+esc(i.soldTo||'?')+' por '+(i.soldFor||0)+' delfins'
+     :i.status==='live'?'🔨 Em leilão agora':'Lance inicial: '+i.minPrice+' delfins'}</small>
+   ${i.status==='waiting'?`<button onclick="hostAction('auctionStart',{itemId:'${i.id}'})" ${a&&a.status==='open'?'disabled':''}>🔨 Leiloar agora</button>
+   <button class="secondary" onclick="editAuctionItem('${i.id}')">Editar</button>
+   <button class="danger" onclick="if(confirm('Remover &quot;${esc(i.name)}&quot; da lista?'))hostAction('auctionItemRemove',{itemId:'${i.id}'})">Remover</button>`:''}
+  </div>`).join('')}</div>`
+  :'<p class="muted">Nenhum item ainda. Tira foto dos presentes e cadastra aqui — na hora do leilão é só tocar em "Leiloar agora".</p>';
+ const editing=auctionEditId?(items.find(i=>i.id===auctionEditId)||null):null;
+ const preview=auctionPhotoData?`<img class="auction-preview" src="${auctionPhotoData}" alt="Foto escolhida do item">`
+  :editing&&editing.photoUrl?`<img class="auction-preview" src="${esc(editing.photoUrl)}" alt="Foto atual de ${esc(editing.name)}">`:'';
+ return `${live}
+ <p class="muted">Você sobe a foto de cada presente aqui. Na hora, toca em <b>Leiloar agora</b>:
+ o item aparece no telão e no celular de todo mundo, os lances sobem ao vivo,
+ você fala "dou-lhe uma, duas, três" e clica em <b>VENDIDO</b> (aqui ou no telão, pelo controle).</p>
+ ${list}
+ <div id="auctionForm">
+ <h3>${editing?'Editar item':'Adicionar item do leilão'}</h3>
+ ${preview}
+ <label for="auctionPhoto">Foto do presente</label>
+ <input id="auctionPhoto" type="file" accept="image/*" capture="environment" onchange="onAuctionPhoto(this)">
+ <label for="auctionName">Nome do item</label>
+ <input id="auctionName" placeholder="Ex.: Caixa misteriosa nº 1">
+ <label for="auctionJoke">Textinho engraçado</label>
+ <textarea id="auctionJoke" rows="2" placeholder="Ex.: Pode ser um tijolo. Pode ser dois milhões de reais."></textarea>
+ <button type="button" class="secondary" onclick="sortearPiadaLeilao()">🎲 Sortear uma piada</button>
+ <label for="auctionMin">Lance inicial (delfins)</label>
+ <input id="auctionMin" type="number" inputmode="numeric" min="1" value="10">
+ <button class="big" style="justify-content:center" onclick="saveAuctionItem()"><span>${editing?'Salvar item':'Adicionar item'}</span></button>
+ ${editing?'<button type="button" class="secondary" style="width:100%" onclick="cancelAuctionEdit()">Cancelar edição</button>':''}
+ </div>`;
 }
 async function hostKaraokeNext(){
  const url=(($('karaokeNextUrl')||{}).value||'').trim();
@@ -1873,14 +2075,89 @@ function telaoKaraokeHtml(){
  return `<div class="card"><h2>Karaokê</h2>${main}${queue}
  <p style="text-align:center;margin:14px 0 2px"><button type="button" id="telaoCatalogBtn" class="secondary" onclick="setTelaoView('catalog')">🎤 Catálogo de músicas</button></p></div>`;
 }
-function telaoAuctionHtml(){
- const a=S.auction; if(!a) return '';
- if(a.status==='closed') return `<div class="card"><h2>Leilão cego</h2>${a.result
- ?`<p class="moment-big"><b>${esc(a.result.winnerName)}</b> levou "${esc(a.item)}" por <b>${a.result.paid} delfins</b>!</p>`
- :`<p class="moment-big">Leilão de "${esc(a.item)}" fechou sem vencedor.</p>`}</div>`;
- return `<div class="card"><h2>Leilão cego: ${esc(a.item)}</h2>
- <p class="moment-big"><b>${a.bidCount}</b> lance(s) secreto(s) já chegaram.</p>
- <p class="muted">Lance mínimo ${a.minPrice} delfins. Mande o seu pelo celular — ninguém vê o valor.</p></div>`;
+/* Página própria do leilão no telão (uma página por função):
+ foto grande, piada, lance gigante, quem ganha, lances subindo.
+ Anfitrião no controle: VENDIDO com confirmação e cancelar. */
+let pendingAuctionSold=false, pendingAuctionCancel=false;
+async function telaoAuctionAction(kind){
+ const a=S.auction; if(!a) return;
+ try{
+  const r=await fetch('/api/telao/auction-'+kind,{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({auctionId:a.id})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){ msg(d.error||'Não consegui agora. Tenta de novo.','err'); return; }
+  pendingAuctionSold=false; pendingAuctionCancel=false;
+  if(d.warning) msg(d.warning,'warn');
+  await refresh(true);
+ }catch(e){ msg('Não consegui falar com o servidor. Confere a conexão e tenta de novo.','err'); }
+}
+function telaoAuctionPageHtml(){
+ const a=S.auction;
+ if(!a) return `<div class="card" style="text-align:center"><h2>🔨 Leilão da festa</h2>
+  <p class="moment-big">Nenhum item em leilão agora.</p>
+  <p class="muted" style="font-size:22px">Anfitrião: cadastra os itens com foto no painel e toca em "Leiloar agora".</p></div>`;
+ const photo=a.photoUrl?`<img class="photo" src="${esc(a.photoUrl)}" alt="Foto do item: ${esc(a.item)}">`
+  :'<div class="no-photo" aria-hidden="true">🎁</div>';
+ if(a.status==='sold') return `<div class="card auction-sold-celebration">
+  <div class="sold-word">VENDIDO! 🔨</div>
+  <p class="leader" style="font-size:clamp(30px,4vw,56px);font-weight:900">${esc(a.result?a.result.winnerName:'?')} levou
+  "${esc(a.item)}" por ${a.result?a.result.paid:0} delfins! 🎉</p>
+  <div class="telao-auction" style="text-align:left"><div>${photo}</div>
+  <div><p class="joke">${esc(a.joke||'')}</p>${auctionBidsHtml(a,6)}
+  <p class="muted" style="font-size:22px">Anfitrião: escolhe o próximo item no painel. 👇</p></div></div></div>`;
+ if(a.status==='cancelled') return `<div class="card" style="text-align:center"><h2>🔨 Leilão cancelado</h2>
+  <p class="moment-big">"${esc(a.item)}" não foi vendido — ninguém pagou nada.</p>
+  <p class="muted" style="font-size:22px">O item voltou pra lista do anfitrião.</p></div>`;
+ const lastSeq=a.bids&&a.bids.length?a.bids[a.bids.length-1].seq:null;
+ const bids=[...(a.bids||[])].reverse().slice(0,6).map((b,i)=>
+  `<div class="bid-row ${i===0?'top':''} ${b.seq===lastSeq?'new':''}"><span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b></span>
+   <span class="when">${b.at?new Date(b.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</span></div>`).join('');
+ const confirmHtml=pendingAuctionSold
+  ?`<div class="queue-confirm" role="alertdialog" aria-label="Confirmar vendido">
+     <p style="font-size:30px;margin:0 0 8px">VENDIDO para <b>${esc(a.leaderName||'')}</b> por <b>${a.currentBid} delfins</b>?</p>
+     <p class="muted">Debita só do vencedor, na hora.</p>
+     <div class="row"><button type="button" id="auctionSoldConfirmBtn" class="auction-sold-btn" onclick="telaoAuctionAction('sold')">🔨 Sim, VENDIDO!</button>
+     <button type="button" id="auctionSoldCancelBtn" class="secondary" onclick="pendingAuctionSold=false;renderTelao()">Ainda não</button></div></div>`
+  :pendingAuctionCancel
+  ?`<div class="queue-confirm" role="alertdialog" aria-label="Confirmar cancelamento">
+     <p style="font-size:30px;margin:0 0 8px">Cancelar o leilão de "<b>${esc(a.item)}</b>"?</p>
+     <p class="muted">Ninguém paga nada e o item volta pra lista.</p>
+     <div class="row"><button type="button" id="auctionCancelConfirmBtn" class="danger" onclick="telaoAuctionAction('cancel')">Sim, cancelar</button>
+     <button type="button" id="auctionCancelBackBtn" class="secondary" onclick="pendingAuctionCancel=false;renderTelao()">Voltar ao leilão</button></div></div>`
+  :`<div class="row" style="margin-top:16px">
+     <button type="button" id="auctionSoldBtn" class="auction-sold-btn" ${a.currentBid?'':'disabled'}
+      onclick="pendingAuctionSold=true;renderTelao()">🔨 VENDIDO</button>
+     <button type="button" id="auctionCancelBtn" class="secondary" style="font-size:22px"
+      onclick="pendingAuctionCancel=true;renderTelao()">Cancelar leilão</button></div>
+    ${a.currentBid?'':'<p class="muted" style="font-size:21px">Sem lance ainda: o VENDIDO só fecha depois do primeiro lance.</p>'}`;
+ return `<div class="card"><h2>🔨 Leilão ao vivo</h2>
+ <div class="telao-auction"><div>${photo}</div>
+ <div><p class="joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
+ ${a.currentBid
+  ?`<div class="current-amt">${a.currentBid}</div>
+    <p class="leader">delfins · 👑 ${esc(a.leaderName||'')} está ganhando</p>`
+  :`<p class="leader">Lances a partir de ${a.minPrice} delfins</p>
+    <p class="muted" style="font-size:24px">Família: aba <b>Leilão</b> no celular. Quem abre?</p>`}
+ ${bids||''}
+ ${confirmHtml}
+ </div></div></div>`;
+}
+/* Avisinho de lance novo quando o telão está em outra página. */
+let knownBidSeq=null;
+function watchAuctionToasts(){
+ if(view!=='telao') return;
+ const a=S.auction;
+ const bids=a&&a.status==='open'?(a.bids||[]):[];
+ if(knownBidSeq===null){ knownBidSeq=new Set(bids.map(b=>a.id+':'+b.seq)); return; }
+ const fresh=bids.filter(b=>!knownBidSeq.has(a.id+':'+b.seq));
+ knownBidSeq=new Set(bids.map(b=>a.id+':'+b.seq));
+ if(!fresh.length||telaoView==='leilao') return;
+ const b=fresh[fresh.length-1];
+ let el=document.getElementById('auctionToast');
+ if(!el){ el=document.createElement('div'); el.id='auctionToast'; el.setAttribute('role','status'); document.body.appendChild(el); }
+ el.innerHTML='🔨 <b>'+esc(b.personName)+'</b> ofertou <b>'+b.amount+' delfins</b> no leilão';
+ requestAnimationFrame(()=>el.classList.add('on'));
+ clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),4500);
 }
 
 /* ---------- anfitrião ---------- */
@@ -1922,7 +2199,7 @@ function renderHost(){
  <button onclick="toggleHostPanel('poll')"> Abrir votação<small>quem é mais provável?</small></button>
  <button onclick="toggleHostPanel('bugiganga')"> Bugiganga<small>ordem e roubos (máx. 2)</small></button>
  <button onclick="toggleHostPanel('points')">⭐ Dar ponto<small>pro grupo ou pessoa</small></button>
- <button onclick="toggleHostPanel('delfins')">Delfins e karaokê<small>moeda, lojinha, leilão cego e fila</small></button>
+ <button onclick="toggleHostPanel('delfins')">Delfins, leilão e karaokê<small>moeda, lojinha, leilão ao vivo e fila</small></button>
  <button onclick="toggleHostPanel('ceia')">Ceia: quem leva o quê<small>marcar o que já chegou</small></button>
  </div>
  ${momentOpen?`<p class="okmsg">▶ Momento aberto agora: <b>${S.moment.kind==='quiz'?'Quiz da Família':S.moment.kind==='poll'?'Quem é mais provável?':'Amigo da Bugiganga'}</b>
@@ -2063,13 +2340,14 @@ function housesHtml(){
 }
 /* ---------- participante: app com abas ----------
  Barra inferior fixa estilo WhatsApp (pedido do Daniel, 23/12/2026):
- Agora / Festa / Delfins / Karaokê / Eu. Cada aba é uma tela; a aba
+ Agora / Festa / Delfins / Leilão / Karaokê / Eu. Cada aba é uma tela; a aba
  atual fica salva no aparelho e o polling de 1s nunca troca de aba
  sozinho — momento novo só acende o badge. */
 const TABS=[
  {id:'agora',label:'Agora',icon:'<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/>'},
  {id:'festa',label:'Festa',icon:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.3.2 3.9 1.7 4.3 4.4"/>'},
  {id:'delfins',label:'Delfins',icon:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.2 0 3 6 1.7 6 4 0 1.3-1.3 2.2-3 2.2-1.2 0-2.3-.5-3-1.5"/>'},
+ {id:'leilao',label:'Leilão',icon:'<path d="m13 3 8 8-3 3-8-8z"/><path d="m8.5 7.5-4 4L11 18l4-4"/><path d="M3 21h9"/>'},
  {id:'karaoke',label:'Karaokê',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'},
  {id:'eu',label:'Eu',icon:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/>'},
 ];
@@ -2089,14 +2367,14 @@ function goTab(id){
   pane.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 function tabBadges(){
- const b={agora:0,festa:0,delfins:0,karaoke:0,eu:0};
+ const b={agora:0,festa:0,delfins:0,leilao:0,karaoke:0,eu:0};
  if(!S||!S.me) return b;
  const m=S.moment;
  if(m&&m.kind==='poll'){ const p=(S.polls||[]).find(x=>x.id===m.id); if(p&&p.status==='open'&&!p.myVote) b.agora++; }
  if(m&&m.kind==='quiz'){ const r=(S.rounds||[]).find(x=>x.id===m.id); if(r&&r.status==='open'&&!r.myAnswer) b.agora++; }
  if(m&&m.kind==='bugiganga'&&S.bugiganga&&S.bugiganga.started) b.agora++;
  if(S.me.mission&&!missionRevealed) b.agora++;
- if(S.auction&&S.auction.status==='open'&&!S.auction.myBid) b.delfins++;
+ if(S.auction&&S.auction.status==='open') b.leilao++;
  const cur=S.karaoke&&S.karaoke.current;
  if(cur&&cur.status==='voting'&&cur.personId!==S.me.id&&!cur.myVote) b.karaoke++;
  if(cur&&cur.status==='playing') b.karaoke=Math.max(b.karaoke,1);
@@ -2145,6 +2423,9 @@ function renderParticipant(){
  ${instructionHtml()}
  ${ecoOn()?`<div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span><button class="secondary" onclick="goTab('delfins')">Enviar ou gastar</button></div></div>`:''}
  ${moment||''}
+ ${S.auction&&S.auction.status==='open'
+   ?`<div class="card"><h2>🔨 Leilão ao vivo: ${esc(S.auction.item)}</h2><p class="muted">${S.auction.currentBid?'Maior lance: <b>'+S.auction.currentBid+' delfins</b> de <b>'+esc(S.auction.leaderName||'')+'</b>.':'Lances a partir de <b>'+S.auction.minPrice+' delfins</b>.'} Corre pra aba Leilão!</p>
+     <button class="big" style="justify-content:center" onclick="goTab('leilao')"><span>Dar meu lance</span></button></div>`:''}
  ${S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting'
    ?`<div class="card"><h2>Karaokê: hora de votar</h2><p class="muted">A performance acabou e a votação está aberta. Nota de 0 a 5, com contagem regressiva. Votar ganha +5 centavos de delfin.</p>
      <button class="big" style="justify-content:center" onclick="goTab('karaoke')"><span>Ir votar no karaokê</span></button></div>`:''}
@@ -2159,11 +2440,13 @@ function renderParticipant(){
  ${rankingHtml()}
  <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>`)
  +pane('delfins',`
- ${paneHead('Delfins','A moeda da festa: envie, receba, compre e dê lance.')}
+ ${paneHead('Delfins','A moeda da festa: envie, receba e compre na lojinha.')}
  ${walletHtml()}
- ${auctionHtml()}
  ${shopHtml()}
  ${rankingHtml()}`)
+ +pane('leilao',`
+ ${paneHead('Leilão','Presente misterioso, lance ao vivo: quem oferta mais fica no topo.')}
+ ${auctionHtml()}`)
  +pane('karaoke',`
  ${paneHead('Karaokê','Peça sua música, acompanhe a fila e vote nas performances.')}
  ${karaokeHtml()}`)
@@ -2186,7 +2469,8 @@ function renderParticipant(){
  <div class="card"><h2>Como funciona</h2>
   <div class="list-row"><span class="who"><b>Agora</b><small>O que fazer neste momento: votação, quiz e missão secreta.</small></span></div>
   <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou e bugiganga.</small></span></div>
-  <div class="list-row"><span class="who"><b>Delfins</b><small>Enviar e receber a moeda da festa, lojinha e leilão cego.</small></span></div>
+  <div class="list-row"><span class="who"><b>Delfins</b><small>Enviar e receber a moeda da festa e lojinha.</small></span></div>
+  <div class="list-row"><span class="who"><b>Leilão</b><small>Presente misterioso com foto: lance ao vivo, quem oferta mais ganha.</small></span></div>
   <div class="list-row"><span class="who"><b>Karaokê</b><small>Fila de músicas e votação das performances.</small></span></div>
  </div>`);
 
@@ -2409,7 +2693,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo para a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-update-rapido';
+const APP_VERSION='2026-12-23-leilao-ao-vivo';
 window.delfestaTelaoView=()=>telaoView;
 window.delfestaCloseDashboard=()=>{
  if(pendingQueueStart){ cancelQueueStart(); return true; }
@@ -2434,6 +2718,7 @@ function telaoSafeToReload(){
  if(k&&(k.status==='playing'||k.status==='voting')) return false;
  if((S.polls||[]).some(x=>x.status==='open')) return false;
  if((S.rounds||[]).some(x=>x.status==='open')) return false;
+ if(S.auction&&S.auction.status==='open') return false;
  return true;
 }
 /* Prioridade do Daniel: atualização o mais rápido e automática possível.
@@ -2497,6 +2782,7 @@ function setTelaoView(v){
  telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); syncYtStage();
  const b=v==='catalog'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn')
   :v==='karaoke'?$('ytPauseBtn')&&ytKey?$('ytPauseBtn'):document.querySelector('.queue-pick')||$('telaoCatalogBtn')||$('telaoKaraokeBtn')
+  :v==='leilao'?$('auctionSoldBtn')||$('telaoBackBtn')
   :v==='dashboard'?$('dashCard1')||$('telaoBackBtn')
   :$('telaoDashBtn');
  if(b) b.focus({preventScroll:true});
@@ -2555,9 +2841,11 @@ function telaoDashboardHtml(){
  const d=st.delfins||{}, kar=st.karaoke||{}, mis=st.missions||{};
  const best=(kar.best||[]).length?`<h3>Melhores performances</h3>${kar.best.map((h,i)=>
  `<div class="rank-row"><span><b>${i+1}º</b> ${esc(h.personName)} — ${esc(h.title)}</span><b>${fmtAvg(h.avg)}★</b></div>`).join('')}`:'';
- const auction=st.auction?`<p class="dash-note">Leilão cego de "${esc(st.auction.item)}": ${st.auction.status==='closed'
- ?(st.auction.result?esc(st.auction.result.winnerName)+' levou por '+st.auction.result.paid+' delfins':'fechou sem vencedor')
- :st.auction.bidCount+' lance(s) secreto(s) até agora'}.</p>`:'<p class="dash-note">Nenhum leilão aberto agora.</p>';
+ const auction=st.auction?`<p class="dash-note">Leilão de "${esc(st.auction.item)}": ${st.auction.status==='sold'
+ ?(st.auction.result?esc(st.auction.result.winnerName)+' levou por '+st.auction.result.paid+' delfins':'vendido')
+ :st.auction.status==='cancelled'?'cancelado, ninguém pagou'
+ :st.auction.currentBid?st.auction.bidCount+' lance(s) · maior '+st.auction.currentBid+' delfins de '+esc(st.auction.leaderName||'')
+ :'aberto, esperando o primeiro lance'}.</p>`:'<p class="dash-note">Nenhum leilão aberto agora.</p>';
  return `<div class="dash-grid">
  <div class="card dash-card" id="dashCard1" tabindex="0"><h2>Quem chegou</h2>
  ${statTiles([[`${st.present??0}/${st.expected??0}`,'presentes na festa'],
@@ -2654,7 +2942,7 @@ function renderTelao(){
  const playingKey=kcur&&kcur.status==='playing'?String(kcur.id||kcur.videoId||''):'';
  if(playingKey&&playingKey!==lastPlayingKey) ytFull=true; /* música nova da fila nasce em tela cheia */
  lastPlayingKey=playingKey;
- watchQueueToasts();
+ watchQueueToasts(); watchAuctionToasts();
  if(karaokeStoppedFor&&(!kcur||String(kcur.id)!==karaokeStoppedFor)) karaokeStoppedFor='';
  const newYtKey=directSong?directSong.videoId:((kcur&&kcur.status==='playing'&&kcur.videoId&&kcur.embeddable!==false&&karaokeUnlocked&&String(kcur.id)!==karaokeStoppedFor)?kcur.videoId:'');
  const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
@@ -2673,11 +2961,13 @@ function renderTelao(){
  const mOpen=S.moment&&((S.moment.kind==='quiz'&&(S.rounds||[]).some(r=>r.id===S.moment.id&&r.status==='open'))
   ||(S.moment.kind==='poll'&&(S.polls||[]).some(x=>x.id===S.moment.id&&x.status==='open'))
   ||S.moment.kind==='bugiganga');
+ const auctionOpen=S.auction&&S.auction.status==='open';
  const autoKey=directSong?'direct:'+directSong.videoId
   :kcur&&kcur.status==='playing'?'playing:'+(kcur.id||'')
-  :mOpen?'moment:'+S.moment.kind+':'+S.moment.id:'';
+  :mOpen?'moment:'+S.moment.kind+':'+S.moment.id
+  :auctionOpen&&!(kcur&&kcur.status==='voting')?'auction:'+S.auction.id:'';
  if(autoKey&&autoKey!==lastAutoPageKey){
-  const target=autoKey.startsWith('moment:')?'main':'karaoke';
+  const target=autoKey.startsWith('moment:')?'main':autoKey.startsWith('auction:')?'leilao':'karaoke';
   if(target!==telaoView){
    if(telaoView==='karaoke'&&target!=='karaoke') stopKaraokeForPageChange();
    telaoView=target;
@@ -2694,6 +2984,7 @@ function renderTelao(){
  ${navBtn('telaoMainBtn','main','Principal')}
  ${navBtn('telaoDashBtn','dashboard','Dashboard','autofocus')}
  ${navBtn('telaoKaraokeBtn','karaoke','🎤 Karaokê')}
+ ${navBtn('telaoAuctionBtn','leilao','🔨 Leilão'+(S.auction&&S.auction.status==='open'?' · ao vivo':''))}
  ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="update-pulse" onclick="updateTelaoApp()">⬆ Atualizar app</button>':''}
  ${pendingWebUpdate?'<span class="tv-state" role="status">Atualização pronta — entra assim que a música/votação acabar</span>':''}
  <button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">Tela cheia (F)</button>
@@ -2701,7 +2992,9 @@ function renderTelao(){
  ${karaokeStoppedNotice&&effectiveView!=='karaoke'?`<div class="card" role="status" style="text-align:center;padding:14px 20px"><p style="font-size:21px;font-weight:750;margin:0">${esc(karaokeStoppedNotice)}</p></div>`:''}`;
  if(!$('telaoPages')) $('telao').innerHTML='<div id="telaoPages"></div>';
  ensureYtStage();
- $('telaoPages').innerHTML=topBar+'<div class="telao-page">'+(effectiveView==='karaoke'
+ $('telaoPages').innerHTML=topBar+'<div class="telao-page">'+(effectiveView==='leilao'
+ ?telaoAuctionPageHtml()
+ :effectiveView==='karaoke'
  ?(directSong?directSongHtml():telaoKaraokeHtml())
  :effectiveView==='catalog'
  ?telaoKaraokeCatalogHtml()
@@ -2715,7 +3008,6 @@ function renderTelao(){
  <div class="telao-grid">
  <div>
  ${momentHtml(false)}
- ${telaoAuctionHtml()}
  ${missionRevealHtml()}
  ${rankingHtml()}
  ${S.showCeiaTelao?`<div class="card"><h2>Ceia: quem leva o quê</h2>${dishesHtml('telao')}</div>`:''}
@@ -2758,13 +3050,17 @@ function renderTelao(){
     abriu, trocou de camada): foco vai pro botão principal óbvio. */
  const stateKey=effectiveView+'|'+(directSong?'direct:'+directSong.videoId
   :kcur?kcur.status+':'+(kcur.id||'')
-  :'idle')+'|'+(ytErrorMsg?'erro':'')+'|'+(pendingQueueStart?'confirm':'');
+  :'idle')+'|'+(ytErrorMsg?'erro':'')+'|'+(pendingQueueStart?'confirm':'')
+  +'|auction:'+(S.auction?S.auction.id+':'+S.auction.status+':'+(S.auction.currentBid?'com-lance':'sem-lance'):'none')
+  +'|'+(pendingAuctionSold?'soldConfirm':pendingAuctionCancel?'cancelConfirm':'');
  const stateChanged=telaoLastStateKey!==null&&stateKey!==telaoLastStateKey;
- const primaryId=pendingQueueStart?'queueConfirmBtn':ytErrorMsg?(directSong?'ytErrorBackBtn':'ytErrorOfficialBtn')
+ const primaryId=pendingAuctionSold?'auctionSoldConfirmBtn':pendingAuctionCancel?'auctionCancelConfirmBtn'
+  :pendingQueueStart?'queueConfirmBtn':ytErrorMsg?(directSong?'ytErrorBackBtn':'ytErrorOfficialBtn')
   :directSong?'ytPauseBtn'
   :kcur&&kcur.status==='playing'&&effectiveView==='karaoke'?(kcur.embeddable===false?'openYtBtn':karaokeUnlocked?'ytPauseBtn':'unlockKaraokeBtn')
   :effectiveView==='catalog'?null
   :effectiveView==='karaoke'?'telaoCatalogBtn'
+  :effectiveView==='leilao'?(S.auction&&S.auction.status==='open'&&S.auction.currentBid?'auctionSoldBtn':'telaoMainBtn')
   :effectiveView==='dashboard'?'dashCard1':'telaoDashBtn';
  let fb=null;
  if(stateChanged) fb=$(primaryId)||document.querySelector('.karaoke-song:not(:disabled)');
@@ -2904,6 +3200,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='f'||e.key==='F') toggleFullscreen();
  else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
  else if(e.key==='k'||e.key==='K') setTelaoView('karaoke');
+ else if(e.key==='l'||e.key==='L') setTelaoView('leilao');
  else if(e.key==='Escape'||e.key==='Backspace'){
   if(pendingQueueStart) cancelQueueStart();
   else if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){

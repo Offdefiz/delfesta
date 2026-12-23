@@ -38,7 +38,11 @@ function emptyState() {
     economy: { enabled: true, showRanking: false },
     wallets: {}, // personId -> { balance, entries:[{id,at,delta,reason,otherId?,otherName?}] } (recentes primeiro, teto 50)
     shop: { items: [] }, // lojinha: { id, name, price, stock:null|int, active }
-    auction: null, // leilão cego: { id,item,minPrice,status,bids:{personId:{amount,at,seq}},result? }
+    // Leilão aberto ao vivo (23/12/2026, substitui o cego): itens com
+    // foto cadastrados pelo anfitrião; um por vez no telão/celular,
+    // lances públicos em ordem, VENDIDO debita só o vencedor.
+    auctionItems: [], // { id,name,joke,photo(dataURL, só servidor),photoVersion,minPrice,status:waiting|live|sold,soldTo,soldFor }
+    auction: null, // { id,itemId,item,joke,minPrice,status:open|sold|cancelled,bids:[{personId,personName,amount,at,seq}],result }
     karaoke: { queue: [], current: null, history: [], skipUsed: {} },
     feed: [], // eventos públicos para o telão
     // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
@@ -144,8 +148,7 @@ function normalizeState() {
     stock: i.stock === null || i.stock === undefined ? null : Math.max(0, Math.trunc(Number(i.stock) || 0)),
     active: i.active !== false,
   }));
-  if (state.auction && (!state.auction.item || !['open', 'closed'].includes(state.auction.status))) state.auction = null;
-  if (state.auction && (!state.auction.bids || typeof state.auction.bids !== 'object')) state.auction.bids = {};
+  normalizeAuction();
   state.stateVersion = Number(state.stateVersion) || 0;
   // Rodada/missão já encerrada em estado antigo já pontuou: nunca de novo.
   for (const r of state.rounds) if (r.status === 'closed' && r.scored === undefined) r.scored = true;
@@ -637,6 +640,7 @@ function ensureEconomyShapes() {
   if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [] };
   if (!Array.isArray(state.shop.items)) state.shop.items = [];
   if (state.auction !== null && typeof state.auction !== 'object') state.auction = null;
+  if (!Array.isArray(state.auctionItems)) state.auctionItems = [];
   if (!state.karaoke || typeof state.karaoke !== 'object') state.karaoke = { queue: [], current: null, history: [], skipUsed: {} };
   if (!Array.isArray(state.karaoke.queue)) state.karaoke.queue = [];
   if (!Array.isArray(state.karaoke.history)) state.karaoke.history = [];
@@ -760,6 +764,140 @@ function closeKaraokeVoting() {
   return result;
 }
 
+// ---------- leilão aberto ao vivo ----------
+// Foto do item: dataURL comprimida no celular do anfitrião, guardada no
+// estado (Supabase) mas NUNCA no polling de 1s — sai por rota própria
+// com cache, então 24 celulares não baixam a foto a cada segundo.
+const AUCTION_PHOTO_MAX = 280000; // ~210 KB binários, teto por item
+function validAuctionPhoto(photo) {
+  return typeof photo === 'string' && photo.length <= AUCTION_PHOTO_MAX &&
+    /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
+}
+function auctionPhotoUrl(item) {
+  return item && item.photo ? `/api/auction-photo/${item.id}?v=${item.photoVersion || 1}` : null;
+}
+function auctionItemById(itemId) {
+  ensureEconomyShapes();
+  return state.auctionItems.find((i) => i.id === itemId) || null;
+}
+// Migração do leilão cego antigo: bids objeto -> lista; closed -> sold.
+function normalizeAuction() {
+  ensureEconomyShapes();
+  state.auctionItems = state.auctionItems.filter((i) => i && i.id && i.name).map((i) => ({
+    id: i.id, name: String(i.name).slice(0, 80),
+    joke: String(i.joke || '').slice(0, 200),
+    photo: validAuctionPhoto(i.photo) ? i.photo : null,
+    photoVersion: Math.max(1, Math.trunc(Number(i.photoVersion) || 1)),
+    minPrice: Math.max(1, Math.trunc(Number(i.minPrice) || 10)),
+    status: ['waiting', 'live', 'sold'].includes(i.status) ? i.status : 'waiting',
+    soldTo: i.soldTo || null, soldFor: i.soldFor || null,
+    createdAt: i.createdAt || Date.now(),
+  }));
+  const a = state.auction;
+  if (!a || !a.item || !['open', 'closed', 'sold', 'cancelled'].includes(a.status)) {
+    state.auction = null;
+    for (const i of state.auctionItems) if (i.status === 'live') i.status = 'waiting';
+    return;
+  }
+  if (a.bids && !Array.isArray(a.bids)) {
+    a.bids = Object.entries(a.bids).map(([personId, b]) => ({
+      personId, personName: personById(personId)?.name || '?',
+      amount: Math.trunc(Number(b.amount) || 0), at: b.at || 0, seq: b.seq || 0,
+    })).sort((x, y) => x.seq - y.seq || x.at - y.at);
+  }
+  if (!Array.isArray(a.bids)) a.bids = [];
+  if (a.status === 'closed') a.status = a.result ? 'sold' : 'cancelled';
+  a.joke = String(a.joke || '').slice(0, 200);
+  a.minPrice = Math.max(1, Math.trunc(Number(a.minPrice) || 10));
+  a.seq = Math.max(Number(a.seq) || 0, ...a.bids.map((b) => b.seq || 0), 0);
+}
+function auctionLeader(a) {
+  if (!a || !a.bids.length) return null;
+  return a.bids.reduce((top, b) => (b.amount > top.amount ? b : top), a.bids[0]);
+}
+function auctionView(me) {
+  const a = state.auction;
+  if (!a) return null;
+  const item = a.itemId ? auctionItemById(a.itemId) : null;
+  const leader = auctionLeader(a);
+  const myBids = me ? a.bids.filter((b) => b.personId === me.id) : [];
+  return {
+    id: a.id, itemId: a.itemId || null, item: a.item, joke: a.joke || '',
+    photoUrl: auctionPhotoUrl(item), minPrice: a.minPrice, status: a.status,
+    bidCount: a.bids.length,
+    currentBid: leader ? leader.amount : null,
+    leaderId: leader ? leader.personId : null,
+    leaderName: leader ? leader.personName : null,
+    nextBid: leader ? leader.amount + 1 : a.minPrice,
+    myBid: myBids.length ? Math.max(...myBids.map((b) => b.amount)) : null,
+    iAmLeader: !!(me && leader && leader.personId === me.id),
+    bids: a.bids.slice(-30).map((b) => ({
+      personId: b.personId, personName: b.personName, amount: b.amount, at: b.at, seq: b.seq,
+    })),
+    result: a.status === 'sold' ? (a.result || null) : null,
+    openedAt: a.openedAt || null, closedAt: a.closedAt || null,
+  };
+}
+function auctionItemsView() {
+  ensureEconomyShapes();
+  return state.auctionItems.map((i) => ({
+    id: i.id, name: i.name, joke: i.joke, photoUrl: auctionPhotoUrl(i),
+    minPrice: i.minPrice, status: i.status, soldTo: i.soldTo, soldFor: i.soldFor,
+  }));
+}
+function startAuction(item) {
+  if (state.auction && state.auction.status === 'open') {
+    return { error: 'Já tem um leilão rolando. Venda ou cancele antes de abrir outro.' };
+  }
+  item.status = 'live';
+  state.auction = {
+    id: id(), itemId: item.id, item: item.name, joke: item.joke || '',
+    minPrice: item.minPrice, status: 'open', bids: [], seq: 0,
+    result: null, openedAt: Date.now(), closedAt: null,
+  };
+  feed(`🔨 Leilão aberto: "${item.name}" — lances a partir de ${item.minPrice} delfins, no celular!`);
+  return { auction: auctionView(null) };
+}
+// VENDIDO: debita o valor inteiro do maior lance, só do vencedor.
+// Sem lance, não fecha. Se o líder ficou sem saldo desde o lance,
+// aquele lance é anulado e o leilão segue com o próximo maior.
+function sellAuction() {
+  const a = state.auction;
+  if (!a || a.status !== 'open') return { error: 'Nenhum leilão aberto para vender.' };
+  let leader = auctionLeader(a);
+  if (!leader) return { error: 'Nenhum lance ainda — vendido não fecha sem lance. Cancele ou espere a família ofertar.' };
+  const annulled = [];
+  while (leader && effectiveBalance(leader.personId) < leader.amount) {
+    annulled.push(leader);
+    a.bids = a.bids.filter((b) => b.seq !== leader.seq);
+    feed(`🔨 Lance de ${leader.personName} (${leader.amount} delfins) anulado: saldo insuficiente na hora de pagar.`);
+    leader = auctionLeader(a);
+  }
+  if (!leader) return { annulled: annulled.length, auction: auctionView(null),
+    warning: 'Todos os lances foram anulados por saldo insuficiente. Leilão segue aberto, sem lance.' };
+  const person = personById(leader.personId);
+  if (!person || !debit(leader.personId, leader.amount, `Leilão: ${a.item}`)) {
+    return { error: 'Não consegui debitar o vencedor agora. Tente de novo.' };
+  }
+  a.status = 'sold';
+  a.closedAt = Date.now();
+  a.result = { winnerId: person.id, winnerName: person.name, paid: leader.amount };
+  const item = a.itemId ? auctionItemById(a.itemId) : null;
+  if (item) { item.status = 'sold'; item.soldTo = person.name; item.soldFor = leader.amount; }
+  feed(`🔨 VENDIDO! ${person.name} levou "${a.item}" por ${leader.amount} delfins!`);
+  return { result: a.result, annulled: annulled.length, auction: auctionView(null) };
+}
+function cancelAuction() {
+  const a = state.auction;
+  if (!a || a.status !== 'open') return { error: 'Nenhum leilão aberto para cancelar.' };
+  a.status = 'cancelled';
+  a.closedAt = Date.now();
+  const item = a.itemId ? auctionItemById(a.itemId) : null;
+  if (item && item.status === 'live') item.status = 'waiting';
+  feed(`🔨 Leilão de "${a.item}" cancelado — ninguém pagou nada.`);
+  return { auction: auctionView(null) };
+}
+
 // Estatísticas agregadas para a dashboard do telão (23/12/2026).
 // Só números da festa inteira: nenhum saldo individual (ranking segue
 // dependendo do anfitrião ligar), nenhum lance de leilão, nenhuma
@@ -815,11 +953,16 @@ function partyStats() {
         .slice(0, 3).map((h) => ({ personName: h.personName, title: h.title, avg: h.result.avg, votes: h.result.votes })) : [],
     },
     shop: { items: s.shop.items.filter((i) => i.active).length },
-    auction: s.auction ? {
-      item: s.auction.item, status: s.auction.status,
-      bidCount: Object.keys(s.auction.bids || {}).length,
-      result: s.auction.status === 'closed' ? (s.auction.result || null) : null,
-    } : null,
+    auction: s.auction ? (() => {
+      const leader = auctionLeader(s.auction);
+      return {
+        item: s.auction.item, status: s.auction.status,
+        bidCount: (s.auction.bids || []).length,
+        currentBid: leader ? leader.amount : null,
+        leaderName: leader ? leader.personName : null,
+        result: s.auction.status === 'sold' ? (s.auction.result || null) : null,
+      };
+    })() : null,
     dishes: {
       total: (s.dishes || []).length,
       arrived: (s.dishes || []).filter((d) => d.arrived).length,
@@ -913,15 +1056,12 @@ function publicState(role, personId) {
       items: (role === 'host' ? s.shop.items : s.shop.items.filter((i) => i.active))
         .map((i) => ({ id: i.id, name: i.name, price: i.price, stock: i.stock, active: i.active })),
     },
-    // Leilão cego: durante o aberto NUNCA saem lances alheios nem
-    // valores — só a contagem e o meu lance. Resultado só ao fechar.
-    auction: s.auction ? {
-      id: s.auction.id, item: s.auction.item, minPrice: s.auction.minPrice,
-      status: s.auction.status,
-      bidCount: Object.keys(s.auction.bids || {}).length,
-      myBid: me && s.auction.bids?.[me.id] ? s.auction.bids[me.id].amount : null,
-      result: s.auction.status === 'closed' ? (s.auction.result || null) : null,
-    } : null,
+    // Leilão aberto: lances são públicos ao vivo (quem ofertou quanto),
+    // foto vai por rota própria com cache, nunca neste polling.
+    auction: auctionView(me),
+    // Lista de itens (com os próximos presentes) só para o anfitrião:
+    // surpresa não vaza para participante nem telão.
+    ...(role === 'host' ? { auctionItems: auctionItemsView() } : {}),
     karaokeCatalog: KARAOKE_CATALOG,
     karaoke: {
       queue: s.karaoke.queue.map((q) => ({
@@ -985,7 +1125,7 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({ limit: '640kb' })); // foto de item do leilão (comprimida) cabe aqui
 // Ícones PNG embutidos (ver icons.js): servidos antes do estático para a
 // produção funcionar mesmo sem os arquivos .png no repositório.
 const ICONS = require('./icons');
@@ -1030,11 +1170,22 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   }]);
 });
 
+// Foto do item do leilão: fora do polling, com cache longo (a versão
+// na URL muda quando o anfitrião troca a foto).
+app.get('/api/auction-photo/:itemId', (req, res) => {
+  const item = auctionItemById(String(req.params.itemId || ''));
+  if (!item || !item.photo) return res.status(404).json({ error: 'Foto não encontrada.' });
+  const m = item.photo.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) return res.status(404).json({ error: 'Foto inválida.' });
+  res.type(m[1]).set('Cache-Control', 'public, max-age=86400, immutable')
+    .send(Buffer.from(m[2], 'base64'));
+});
+
 app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceBlocked ? 'blocked' : (pgPool ? 'postgres' : 'file'), version: Number(state.stateVersion) || 0 }));
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-update-rapido';
+const APP_VERSION = '2026-12-23-leilao-ao-vivo';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.3', versionCode: 4, url: '/delfesta-telao.apk' };
@@ -1592,7 +1743,7 @@ app.post('/api/host/action', async (req, res) => {
       state.missions = state.missions.filter((m) => m.personId !== person.id);
       ensureEconomyShapes();
       delete state.wallets[person.id];
-      if (state.auction?.bids) delete state.auction.bids[person.id];
+      if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== person.id);
       state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== person.id);
       if (state.push) {
         for (const sub of state.push.subscriptions || []) {
@@ -1607,7 +1758,7 @@ app.post('/api/host/action', async (req, res) => {
       state.missions = state.missions.filter((m) => m.personId !== p.personId);
       ensureEconomyShapes();
       delete state.wallets[p.personId];
-      if (state.auction?.bids) delete state.auction.bids[p.personId];
+      if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== p.personId);
       state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== p.personId);
       return done();
     }
@@ -1905,9 +2056,13 @@ app.post('/api/host/action', async (req, res) => {
       const party = state.party;
       const push = state.push; // inscrições e chaves VAPID sobrevivem à nova festa
       const roster = ensureRoster(); // marcações adulto/criança e nomes corrigidos também
+      // Itens do leilão com foto são preparo do anfitrião: sobrevivem ao
+      // reset de teste, todos de volta para "aguardando".
+      const auctionItems = (state.auctionItems || []).map((i) => ({ ...i, status: 'waiting', soldTo: null, soldFor: null }));
       state = emptyState();
       state.push = push;
       state.roster = roster;
+      state.auctionItems = auctionItems;
       // Reset preserva PIN e código da festa (inclusive troca do
       // anfitrião): nada de código aleatório quebrando o combinado.
       state.party = { ...party, phase: 'preparacao' };
@@ -1989,58 +2144,83 @@ app.post('/api/host/action', async (req, res) => {
       if (state.shop.items.length === before) return fail('Item não encontrado.');
       return done();
     }
+    case 'auctionItemAdd': {
+      ensureEconomyShapes();
+      const name = String(p.name || '').trim().slice(0, 80);
+      if (!name) return fail('Informe o nome do item do leilão.');
+      if (!isIntIn(p.minPrice, 1, 10000)) return fail('Lance inicial deve ser um inteiro de delfins (1 ou mais).');
+      if (p.photo && !validAuctionPhoto(p.photo)) return fail('Foto grande demais ou inválida. Tire de novo, mais de perto do presente.');
+      if (state.auctionItems.length >= 40) return fail('Lista de itens cheia (40). Remova algum item antes.');
+      const item = {
+        id: id(), name, joke: String(p.joke || '').trim().slice(0, 200),
+        photo: p.photo || null, photoVersion: 1,
+        minPrice: Number(p.minPrice), status: 'waiting',
+        soldTo: null, soldFor: null, createdAt: Date.now(),
+      };
+      state.auctionItems.push(item);
+      return done({ item: auctionItemsView().find((i) => i.id === item.id) });
+    }
+    case 'auctionItemUpdate': {
+      ensureEconomyShapes();
+      const item = auctionItemById(p.itemId);
+      if (!item) return fail('Item não encontrado.');
+      if (item.status === 'live') return fail('Esse item está em leilão agora. Venda ou cancele antes de editar.');
+      const name = String(p.name || '').trim().slice(0, 80);
+      if (!name) return fail('Informe o nome do item do leilão.');
+      if (!isIntIn(p.minPrice, 1, 10000)) return fail('Lance inicial deve ser um inteiro de delfins (1 ou mais).');
+      if (p.photo && !validAuctionPhoto(p.photo)) return fail('Foto grande demais ou inválida. Tire de novo, mais de perto do presente.');
+      item.name = name;
+      item.joke = String(p.joke || '').trim().slice(0, 200);
+      item.minPrice = Number(p.minPrice);
+      if (p.photo) { item.photo = p.photo; item.photoVersion = (item.photoVersion || 1) + 1; }
+      if (p.removePhoto) { item.photo = null; item.photoVersion = (item.photoVersion || 1) + 1; }
+      return done({ item: auctionItemsView().find((i) => i.id === item.id) });
+    }
+    case 'auctionItemRemove': {
+      ensureEconomyShapes();
+      const item = auctionItemById(p.itemId);
+      if (!item) return fail('Item não encontrado.');
+      if (item.status === 'live') return fail('Esse item está em leilão agora. Venda ou cancele antes de remover.');
+      state.auctionItems = state.auctionItems.filter((i) => i.id !== item.id);
+      return done();
+    }
+    case 'auctionStart': {
+      ensureEconomyShapes();
+      const item = auctionItemById(p.itemId);
+      if (!item) return fail('Item não encontrado.');
+      if (item.status === 'sold') return fail('Esse item já foi vendido.');
+      const r = startAuction(item);
+      if (r.error) return fail(r.error);
+      return done(r);
+    }
     case 'auctionOpen': {
       ensureEconomyShapes();
-      if (state.auction && state.auction.status === 'open') {
-        return fail('Já tem um leilão aberto. Feche ou cancele antes de abrir outro.');
-      }
-      const item = String(p.item || '').trim().slice(0, 80);
-      if (!item) return fail('Informe o item do leilão.');
-      if (!isIntIn(p.minPrice, 1, 10000)) return fail('Preço mínimo deve ser um inteiro de delfins (1 ou mais).');
-      state.auction = {
-        id: id(), item, minPrice: Number(p.minPrice), status: 'open',
-        bids: {}, seq: 0, result: null, openedAt: Date.now(),
+      const name = String(p.item || '').trim().slice(0, 80);
+      if (!name) return fail('Informe o item do leilão.');
+      if (!isIntIn(p.minPrice, 1, 10000)) return fail('Lance inicial deve ser um inteiro de delfins (1 ou mais).');
+      if (p.photo && !validAuctionPhoto(p.photo)) return fail('Foto grande demais ou inválida.');
+      const item = {
+        id: id(), name, joke: String(p.joke || '').trim().slice(0, 200),
+        photo: p.photo || null, photoVersion: 1, minPrice: Number(p.minPrice),
+        status: 'waiting', soldTo: null, soldFor: null, createdAt: Date.now(),
       };
-      feed(`🔨 Leilão cego aberto: "${item}" (mínimo ${state.auction.minPrice} delfins). Lance secreto no celular!`);
-      return done({ auction: { id: state.auction.id, item, minPrice: state.auction.minPrice } });
+      state.auctionItems.push(item);
+      const r = startAuction(item);
+      if (r.error) { state.auctionItems = state.auctionItems.filter((i) => i.id !== item.id); return fail(r.error); }
+      return done(r);
     }
+    case 'auctionSold':
     case 'auctionClose': {
       ensureEconomyShapes();
-      const auction = state.auction;
-      if (!auction || auction.status !== 'open') return fail('Nenhum leilão aberto para fechar.');
-      // Segundo preço: maior lance vence e paga o segundo maior (ou o
-      // mínimo, se só um lance); empate vence quem lançou primeiro e
-      // paga o valor empatado. Se o saldo do vencedor caiu abaixo do
-      // preço a pagar, o lance dele é anulado e recalcula sem ele.
-      let bids = Object.entries(auction.bids)
-        .map(([personId, b]) => ({ personId, amount: b.amount, at: b.at || 0, seq: b.seq || 0 }))
-        .filter((b) => personById(b.personId))
-        .sort((a, b) => b.amount - a.amount || a.at - b.at || a.seq - b.seq);
-      let result = null;
-      while (bids.length) {
-        const winner = bids[0];
-        const secondBid = bids.length > 1 ? bids[1].amount : null;
-        const paid = Math.max(secondBid ?? auction.minPrice, auction.minPrice);
-        if (effectiveBalance(winner.personId) < paid) { bids = bids.slice(1); continue; }
-        const person = personById(winner.personId);
-        debit(winner.personId, paid, `Leilão: ${auction.item}`);
-        result = { winnerId: person.id, winnerName: person.name, paid, secondBid };
-        break;
-      }
-      auction.status = 'closed';
-      auction.result = result;
-      auction.closedAt = Date.now();
-      feed(result
-        ? `🔨 Leilão fechado: ${result.winnerName} levou "${auction.item}" por ${result.paid} delfins!`
-        : `🔨 Leilão de "${auction.item}" fechado sem vencedor.`);
-      return done({ result });
+      const r = sellAuction();
+      if (r.error) return fail(r.error);
+      return done(r);
     }
     case 'auctionCancel': {
       ensureEconomyShapes();
-      if (!state.auction || state.auction.status !== 'open') return fail('Nenhum leilão aberto para cancelar.');
-      feed(`🔨 Leilão de "${state.auction.item}" cancelado — ninguém pagou nada.`);
-      state.auction = null;
-      return done();
+      const r = cancelAuction();
+      if (r.error) return fail(r.error);
+      return done(r);
     }
     // ---------- karaokê (anfitrião) ----------
     case 'karaokeNext': {
@@ -2178,6 +2358,31 @@ app.post('/api/telao/karaoke-start', async (req, res) => {
   }, queueLength: state.karaoke.queue.length });
 });
 
+// Poder de anfitrião no telão: VENDIDO e cancelar pelo controle remoto,
+// só para o leilão que está aberto agora (pelo id dele).
+app.post('/api/telao/auction-sold', async (req, res) => {
+  ensureEconomyShapes();
+  if (!state.auction || state.auction.status !== 'open' ||
+      String(req.body?.auctionId || '') !== String(state.auction.id)) {
+    return res.status(409).json({ error: 'Esse leilão não está mais aberto.' });
+  }
+  const r = sellAuction();
+  if (r.error) return res.status(400).json({ error: r.error });
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, ...r });
+});
+app.post('/api/telao/auction-cancel', async (req, res) => {
+  ensureEconomyShapes();
+  if (!state.auction || state.auction.status !== 'open' ||
+      String(req.body?.auctionId || '') !== String(state.auction.id)) {
+    return res.status(409).json({ error: 'Esse leilão não está mais aberto.' });
+  }
+  const r = cancelAuction();
+  if (r.error) return res.status(400).json({ error: r.error });
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, ...r });
+});
+
 // Busca inteligente do botão Adicionar música: não grava nada na festa,
 // só apresenta opções de karaokê com letra já conferidas como
 // incorporáveis. A pessoa escolhe uma e aí sim entra na fila.
@@ -2291,15 +2496,24 @@ app.post('/api/participant/action', async (req, res) => {
       if (!auction || auction.status !== 'open') return fail('Nenhum leilão aberto agora.');
       if (!isIntIn(p.amount, 1, 10000)) return fail('Lance deve ser um inteiro de delfins.');
       const amount = Number(p.amount);
-      if (amount < auction.minPrice) return fail(`Lance mínimo é ${auction.minPrice} delfins.`);
-      if (amount > effectiveBalance(me.id)) {
-        return fail(`Lance maior que seu saldo (${effectiveBalance(me.id)} delfins).`);
+      const leader = auctionLeader(auction);
+      if (leader && leader.personId === me.id) {
+        return fail(`Você já está ganhando com ${leader.amount} delfins. Espera alguém cobrir!`);
       }
-      // Substitui o lance anterior; vale o horário/ordem do lance vigente
-      // para o desempate. Nada de lance alheio na resposta.
+      const minimum = leader ? leader.amount + 1 : auction.minPrice;
+      if (amount < minimum) {
+        return fail(leader
+          ? `${leader.personName} está ganhando com ${leader.amount}. Seu lance precisa ser pelo menos ${minimum} delfins.`
+          : `O lance inicial é ${auction.minPrice} delfins.`);
+      }
+      if (amount > effectiveBalance(me.id)) {
+        return fail(`Lance maior que seu saldo (${effectiveBalance(me.id)} delfins). Ninguém oferta além do que tem.`);
+      }
       auction.seq = (auction.seq || 0) + 1;
-      auction.bids[me.id] = { amount, at: Date.now(), seq: auction.seq };
-      return done({ myBid: amount, bidCount: Object.keys(auction.bids).length });
+      auction.bids.push({ personId: me.id, personName: me.name, amount, at: Date.now(), seq: auction.seq });
+      return done({ myBid: amount, currentBid: amount, leaderName: me.name,
+        bidCount: auction.bids.length, balance: effectiveBalance(me.id),
+        message: `Você ofertou ${amount} delfins e está ganhando! Se vencer, debita na hora do VENDIDO.` });
     }
     // ---------- karaokê (participante) ----------
     case 'karaokeRequest': {
