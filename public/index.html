@@ -1007,7 +1007,7 @@
  .queue-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
  .queue-remove{min-height:52px;padding:8px 14px;border-radius:999px;font-weight:850}
  .guest-search{font-size:20px;min-height:64px}
- /* Pré-lançamento: avatar, contribuição e espera até o dia 25 */
+ /* Pré-lançamento: avatar, contribuição e espera até 24/12 às 22h */
  .avatar-img{border-radius:50%;object-fit:cover;flex:none;background:#e8dfca;
   border:2px solid rgba(16,22,19,.14);display:inline-block;vertical-align:middle}
  .avatar-initials{border-radius:50%;flex:none;display:inline-flex;align-items:center;
@@ -1293,7 +1293,7 @@
  <h1 style="font-size:clamp(28px,6vw,40px)">Quem é você?</h1>
  <p class="muted">Toque no seu nome para se preparar para a festa: criar seu
  avatar, confirmar o prato da ceia e, se quiser, ajudar nos presentes.
- O app abre de verdade no dia 25. Sem código, sem criar conta.</p>
+ O app abre de verdade no dia 24, às 22h. Sem código, sem criar conta.</p>
  <div id="pushBox" class="install-box phone-only hidden"></div>
  <div id="rosterBox" class="hidden">
  <label for="guestSearch">Quem é você? Toque no seu nome</label>
@@ -1829,7 +1829,7 @@ function contributionFormHtml(){
   <p>Estamos juntando uma <b>contribuição voluntária</b> de quem quiser —
   a sugestão é de <b>R$ 5 a R$ 20</b>, e quem quiser e puder pode contribuir
   com mais — para comprar os <b>presentes do leilão e da lojinha</b> que a
-  família vai disputar com delfins no dia 25.</p>
+  família vai disputar com delfins no dia 24, às 22h.</p>
   <p class="muted">É só declarar aqui quanto você contribuiu — o recebimento você
   combina com o Daniel no grupo. Quem não contribuir participa igual, sem
   diferença nenhuma.</p>
@@ -1858,10 +1858,10 @@ async function skipContribution(){
  const r=await partAction('skipContribution',{});
  if(r) preserveRender(renderParticipant);
 }
-/* Contagem regressiva ao vivo até 25/12/2026 18:00 (America/Sao_Paulo).
+/* Contagem regressiva ao vivo até 24/12/2026 22:00 (America/Sao_Paulo).
  É referência da festa: zerar NÃO libera o app — quem libera é o
  Daniel, no botão do anfitrião. */
-const COUNTDOWN_TARGET=new Date('2026-12-25T18:00:00-03:00').getTime();
+const COUNTDOWN_TARGET=new Date('2026-12-24T22:00:00-03:00').getTime();
 function countdownParts(){
  const diff=Math.max(0,COUNTDOWN_TARGET-Date.now());
  return {done:diff<=0,
@@ -1873,9 +1873,9 @@ function countdownHtml(){
  if(c.done) return '<p class="countdown-big">É hoje! 🎄</p><p class="muted">Só falta o Daniel liberar o app.</p>';
  const box=(k,v,lab)=>`<div class="box"><span class="num" data-cd="${k}">${String(v).padStart(2,'0')}</span><span class="lab">${lab}</span></div>`;
  return `<p class="muted" style="font-weight:800;margin-bottom:0">Faltam para o Natal da família 🎄</p>
- <div class="countdown-boxes" role="timer" aria-label="Contagem regressiva para 25 de dezembro às 18 horas">
+ <div class="countdown-boxes" role="timer" aria-label="Contagem regressiva para 24 de dezembro às 22 horas">
  ${box('d',c.d,c.d===1?'dia':'dias')}${box('h',c.h,'horas')}${box('m',c.m,'minutos')}${box('sec',c.sec,'segundos')}</div>
- <p class="muted">Dia 25, às 18h. O app abre quando o Daniel liberar. 🎄</p>`;
+ <p class="muted">Dia 24, às 22h. O app abre quando o Daniel liberar. 🎄</p>`;
 }
 setInterval(()=>{
  const els=document.querySelectorAll('[data-cd]');
@@ -3110,7 +3110,7 @@ function hostCockpitHtml(){
  const undo=S.hostUndo?`<button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
  const contrib=S.contributions||{total:0,count:0};
  lines.unshift(S.appLocked
-  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Libera no dia 25.'
+  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Libera no dia 24, às 22h.'
   :'🎉 <b>App liberado</b> para a família.');
  lines.push('🎁 <b>Contribuições declaradas:</b> '+money(contrib.total)+' de '+contrib.count+' pessoa(s) para os presentes.');
  btns.unshift(S.appLocked
@@ -3826,7 +3826,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-janela-instalar';
+const APP_VERSION='2026-12-23-festa-24-ceia-nova';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -4492,7 +4492,7 @@ function maybeShowInstallPrompt(){
   <ol class="steps">
    <li><span>Abra o arquivo que baixou<small>Ele fica nos downloads do celular.</small></span></li>
    <li><span>Toque em Instalar<small>Se o Android perguntar, permita instalar deste navegador. É o aplicativo oficial da festa da família.</small></span></li>
-   <li><span>Abra o Delfesta pelo ícone novo<small>Aí é só tocar no seu nome e se preparar para o dia 25.</small></span></li>
+   <li><span>Abra o Delfesta pelo ícone novo<small>Aí é só tocar no seu nome e se preparar para o dia 24, às 22h.</small></span></li>
   </ol>
   ${deferredInstall?'<button class="big secondary" onclick="installApp()"><span>Instalar sem baixar arquivo</span></button>':''}
   `:`

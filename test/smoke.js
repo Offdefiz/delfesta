@@ -41,7 +41,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     throw new Error('servidor de teste não subiu');
   }
   try {
+    // Estado antigo (pré 23/12/2026): ceia velha com prato já confirmado
+    // pela Tia Sandra (+10 já ganho) — a migração troca a lista sem
+    // apagar confirmação nem recompensa.
+    fs.writeFileSync(dataFile, JSON.stringify({
+      dishes: [
+        { id: 'old1', who: 'Tia Sandra', dish: 'Farofa', arrived: false, rosterIds: ['c2-sandra'], confirmedBy: 'p-sandra', confirmedAt: 123 },
+        { id: 'old2', who: 'Tia Sandra', dish: 'Pudim', arrived: false, rosterIds: ['c2-sandra'], confirmedBy: 'p-sandra', confirmedAt: 123 },
+        { id: 'old3', who: 'Geovanna', dish: 'Batata gratinada', arrived: false, rosterIds: ['c7-geovana'] },
+        { id: 'old4', who: 'Bianca', dish: 'Tutu de feijão', arrived: false, rosterIds: ['c5-bianca'] },
+      ],
+      onboardingRewards: { 'c2-sandra': { dishAt: 123, dishMode: 'confirm' } },
+    }));
     await startServer();
+    const migrated = (await req('GET', '/api/state')).data;
+    check('migração ceia 23/12: lista nova exata (12 itens), antigos fora',
+      migrated.dishes.length === 12 &&
+      migrated.dishes.map((d) => d.who + '|' + d.dish).join(';') ===
+        'Tia Sandra|Salpicão;Tia Bia|Tutu;Tia Bia|Bolo;Tia Sônia|Arroz;Tia Sônia|Chester;' +
+        'Bianca|Farofa;Bianca|Sobremesa;Sabrina e Lucas|Lombo ou Tender;Daniel e Letícia|Sobremesa;' +
+        'Tia Simone|Bebidas;Geovana|Salada;Geovana|Mousse',
+      JSON.stringify(migrated.dishes));
+    check('migração ceia: confirmação antiga transferida pro prato novo',
+      migrated.dishes.find((d) => d.dish === 'Salpicão').confirmed === true);
     console.log('Delfesta — smoke test');
 
     let r = await req('GET', '/healthz');
@@ -91,7 +113,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(r.data).includes('pinHash') && !JSON.stringify(r.data).includes('pinSalt'));
 
     // pré-lançamento: convidado não digita código nenhum; app nasce
-    // bloqueado e só o anfitrião libera (dia 25, sem relógio).
+    // bloqueado e só o anfitrião libera (24/12 às 22h, sem relógio).
     r = await req('POST', '/api/roster', {});
     check('pré-lançamento: lista de nomes abre sem código', r.status === 200 && r.data.guests.length === 24 && r.data.appLocked === true);
     r = await req('POST', '/api/join', { name: 'Ana', type: 'adulto' });
@@ -198,7 +220,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-janela-instalar' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-festa-24-ceia-nova' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -235,8 +257,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // lista de pratos da ceia semeada + anfitrião marca chegada
     const telaoDishes = (await req('GET', '/api/state')).data;
-    check('lista de pratos semeada (13 itens, farofa da Tia Sandra)',
-      telaoDishes.dishes.length === 13 && telaoDishes.dishes.some((d) => d.who === 'Tia Sandra' && d.dish === 'Farofa'));
+    check('lista de pratos semeada (12 itens, salpicão da Tia Sandra)',
+      telaoDishes.dishes.length === 12 && telaoDishes.dishes.some((d) => d.who === 'Tia Sandra' && d.dish === 'Salpicão'));
     r = await req('POST', '/api/host/action', { action: 'toggleDishArrived', dishId: telaoDishes.dishes[0].id }, host);
     check('anfitrião marca prato que chegou', r.status === 200 && r.data.arrived === true);
     r = await req('POST', '/api/participant/action', { action: 'addDish', dish: 'Salpicão' }, ana);
@@ -432,15 +454,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('nome digitado da lista vincula à casa', r.status === 200);
     const geovanaState = (await req('GET', '/api/state', null, r.data.token)).data;
     check('vínculo digitado: Geovana Casa 7', geovanaState.me.rosterId === 'c7-geovana' && geovanaState.me.house === 7);
-    check('ceia correlaciona grafia Geovanna x Geovana (2 pratos)',
-      geovanaState.me.onboarding.myDishIds.length === 2);
-    // apelido: Sandra entra e vê Farofa + Pudim da "Tia Sandra"
+    check('ceia correlaciona Geovana: Salada e Mousse (2 pratos)',
+      geovanaState.me.onboarding.myDishIds.length === 2 &&
+      geovanaState.me.onboarding.myDishIds.map((id) => geovanaState.dishes.find((d) => d.id === id).dish).sort().join(',') === 'Mousse,Salada');
+    // apelido: Sandra entra e vê o Salpicão da "Tia Sandra"
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c2-sandra' });
     const sandra = r.data.token;
     const sandraState = (await req('GET', '/api/state', null, sandra)).data;
-    check('ceia correlaciona apelido Tia Sandra (Farofa e Pudim)',
-      sandraState.me.onboarding.myDishIds.length === 2 &&
-      sandraState.me.onboarding.myDishIds.map((id) => sandraState.dishes.find((d) => d.id === id).dish).sort().join(',') === 'Farofa,Pudim');
+    check('ceia correlaciona apelido Tia Sandra (Salpicão)',
+      sandraState.me.onboarding.myDishIds.length === 1 &&
+      sandraState.dishes.find((d) => d.id === sandraState.me.onboarding.myDishIds[0]).dish === 'Salpicão');
+    r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-sandra-migrada' }, sandra);
+    check('migração ceia: +10 antigo não credita de novo', r.status === 200 && r.data.already === true && r.data.earned === 0);
     // sem prato pré-setado: adiciona o seu e ganha +10
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c1-alexander' });
     const alexander = r.data.token;
@@ -617,13 +642,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('beforeinstallprompt') && home.includes('Instalar sem baixar arquivo') &&
       home.includes('Adicionar à Tela de Início') && home.includes('isStandalone'));
 
-    // keep-alive: só na janela da festa (25/12 16h–03h SP = 19h–06h UTC), só 2026
+    // keep-alive: só na janela da festa (24/12 20h–25/12 04h SP = 23h–07h UTC), só 2026
     const wfPath = path.join(__dirname, '..', '.github', 'workflows', 'keep-alive-natal.yml');
     if (fs.existsSync(wfPath)) {
       const wf = fs.readFileSync(wfPath, 'utf8');
-      check('workflow keep-alive só no dia 25 (cron UTC + trava de ano + manual)',
-        wf.includes("cron: '3,13,23,33,43,53 19-23 25 12 *'") &&
-        wf.includes("cron: '3,13,23,33,43,53 0-5 26 12 *'") &&
+      check('workflow keep-alive só na noite de 24/12 (cron UTC + trava de ano + manual)',
+        wf.includes("cron: '3,13,23,33,43,53 23 24 12 *'") &&
+        wf.includes("cron: '3,13,23,33,43,53 0-6 25 12 *'") &&
+        wf.includes("cron: '3 7 25 12 *'") &&
         wf.includes('workflow_dispatch') && wf.includes('2026') &&
         wf.includes('https://delfesta.onrender.com/healthz') &&
         !/cron: '\*\/10 \* \* \* \*'/.test(wf));
@@ -830,7 +856,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-janela-instalar'") &&
+      home.includes("const APP_VERSION='2026-12-23-festa-24-ceia-nova'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -839,7 +865,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const verRes = await fetch(BASE + '/api/version');
     const ver = await verRes.json();
     check('espera: contagem regressiva ao vivo e carrossel da família',
-      home.includes("box('sec'") && home.includes('data-cd=') && home.includes('2026-12-25T18:00:00-03:00') &&
+      home.includes("box('sec'") && home.includes('data-cd=') && home.includes('2026-12-24T22:00:00-03:00') && home.includes('Dia 24, às 22h') && !home.includes('2026-12-25T18:00:00-03:00') &&
       home.includes('familyCarouselHtml') && home.includes('prefers-reduced-motion') &&
       home.includes('quem libera é o'));
     check('modo escuro na configuração: claro/escuro/aparelho salvo no aparelho, telão fora',
@@ -849,7 +875,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-janela-instalar' &&
+      ver.version === '2026-12-23-festa-24-ceia-nova' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1453,7 +1479,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       statsState.stats.delfins.circulation > 0 &&
       statsState.stats.delfins.transfers >= 1 &&
       statsState.stats.karaoke.sung >= 1 &&
-      statsState.stats.dishes.total === 13 &&
+      statsState.stats.dishes.total === 12 &&
       statsState.wallets === undefined,
       JSON.stringify(statsState.stats));
 
@@ -1695,7 +1721,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.status === 200 && afterReset.people.length === 0 &&
       afterReset.karaoke.queue.length === 0 && afterReset.karaoke.current === null &&
       afterReset.shop.items.length === 17 && afterReset.auction === null &&
-      afterReset.economy.enabled === true && afterReset.dishes.length === 13);
+      afterReset.economy.enabled === true && afterReset.dishes.length === 12);
     const hostAfterReset = (await stateOf(host));
     check('resetParty: itens do leilão com foto sobrevivem, todos aguardando',
       hostAfterReset.auctionItems.length === 3 &&

@@ -40,7 +40,7 @@ O Delfesta é instalável como aplicativo (PWA), sem loja:
 
 Depois de instalar/entrar, a pessoa toca em **“Ativar notificações”** e recebe na hora a de boas-vindas (“Você entrou pro Delfesta 🎉”) — a prova de que funcionou. No painel do anfitrião, o bloco **“Avisos no celular”** envia um aviso para todos os aparelhos inscritos (ex.: “A votação abriu!”), com confirmação antes e limpeza automática de inscrições mortas. No iPhone, push só funciona com o app na tela inicial (iOS 16.4+); no Android, funciona no navegador e no app instalado. Permissão negada = sem push, sem insistência. As chaves VAPID são geradas uma vez e guardadas no estado privado do Supabase (ou via `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` no ambiente); endpoints de inscrição nunca aparecem para telão nem participantes.
 
-Na festa de 25/12/2026, o workflow `.github/workflows/keep-alive-natal.yml` pinga o `/healthz` a cada 10 minutos só das 16h às 03h (São Paulo), para o Render gratuito não dormir no meio da festa — fora dessa janela, nenhum ping.
+Na festa de 24/12/2026 às 22h, o workflow `.github/workflows/keep-alive-natal.yml` pinga o `/healthz` a cada 10 minutos só das 20h de 24/12 às 04h de 25/12 (São Paulo), para o Render gratuito não dormir no meio da festa — fora dessa janela, nenhum ping.
 
 ## O que tem dentro (4 brincadeiras, e só)
 
@@ -139,7 +139,7 @@ PIN com confirmação dupla e trava após tentativas erradas; ponto de quem não
 descartado em silêncio); as dinâmicas fecham com quem está presente, sem
 exigir pré-cadastro de todo mundo.
 
-## Pré-lançamento (divulgação antes do dia 25)
+## Pré-lançamento (divulgação antes do dia 24)
 
 O app pode ser divulgado no grupo antes da festa: quem abre o link toca
 no próprio nome (sem código), cria um mini avatar (DiceBear local ou foto

@@ -4,7 +4,7 @@
 
 ## A festa
 
-- **Quando**: 25 de dezembro de 2026, chegada da família por volta das 18h–19h.
+- **Quando**: 24 de dezembro de 2026, às 22h.
 - **Onde**: casa do anfitrião — área gourmet externa coberta, mesa grande e mesas menores de bar, chão livre para atividades movimentadas.
 - **Quem**: 24 pessoas em 7 casas (20 adultos e 4 crianças: Mariana, Matheus, Melissa e o Dom, quase um bebê, que participa com Bianca e Max). Daniel conduz como anfitrião, Leticia é a cohost.
 - **Infraestrutura**: TV (telão), notebook, Wi-Fi bom, caixa de som potente com microfones, cadeiras. Sem piscina nem ponto de risco; vizinhos não são problema.

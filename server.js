@@ -54,7 +54,8 @@ function emptyState() {
     hostUndo: null, // última ação do anfitrião que dá para desfazer com segurança
     onboardingRewards: {}, // chave pessoa/roster -> { dishAt, tourAt } (+10 ceia, +10 tour, uma vez)
     // Pré-lançamento (23/12/2026): app bloqueado para participantes até
-    // o anfitrião liberar no dia 25. Sem liberação automática.
+    // o anfitrião liberar na festa (24/12/2026, 22h). Sem liberação automática.
+    ceiaVersion: 0, // migração da lista da ceia (2 = lista de 23/12/2026)
     appLocked: false,
     prelaunchVersion: 0, // migração única que liga o bloqueio na divulgação
     avatars: {}, // chave rosterId|personId -> { kind, style, seed, bg, photo, version } (foto fora do polling)
@@ -280,7 +281,7 @@ function normalizeState() {
   if (!state.teams.assignments) state.teams.assignments = {};
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
   const DISH_HOUSE = { 'Tia Sandra': 2, 'Tia Bia': 6, 'Tia Sônia': 1, 'Bianca': 5,
-    'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7 };
+    'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7, 'Geovana': 7 };
   if (!state.onboardingRewards || typeof state.onboardingRewards !== 'object') state.onboardingRewards = {};
   if (!state.avatars || typeof state.avatars !== 'object') state.avatars = {};
   for (const [k, a] of Object.entries(state.avatars)) {
@@ -301,7 +302,7 @@ function normalizeState() {
   }
   // Migração única do pré-lançamento: na divulgação o app nasce
   // bloqueado para a família (nome/avatar/prato/contribuição/espera).
-  // Quem libera é o anfitrião, no dia 25 — nunca o relógio.
+  // Quem libera é o anfitrião, na festa de 24/12 às 22h — nunca o relógio.
   if (Number(state.prelaunchVersion) < 1) {
     state.appLocked = true;
     state.prelaunchVersion = 2;
@@ -324,17 +325,42 @@ function normalizeState() {
       if (!Array.isArray(d.rosterIds)) d.rosterIds = DISH_ROSTER_IDS[d.who] ? [...DISH_ROSTER_IDS[d.who]] : [];
     }
   }
-  if (!Array.isArray(state.dishes)) {
-    state.dishes = [
-      ['Tia Sandra', 'Farofa'], ['Tia Sandra', 'Pudim'],
-      ['Tia Bia', 'Salada'], ['Tia Bia', 'Bolo'],
-      ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
-      ['Bianca', 'Tutu de feijão'], ['Bianca', 'Sobremesa'],
-      ['Sabrina e Lucas', 'Lombo ou tender'],
-      ['Daniel e Letícia', 'Sobremesa'],
-      ['Tia Simone', 'Bebidas'],
-      ['Geovanna', 'Batata gratinada'], ['Geovanna', 'Mousse de maracujá'],
-    ].map(([who, dish]) => ({ id: id(), who, dish, arrived: false, house: DISH_HOUSE[who] || null, rosterIds: DISH_ROSTER_IDS[who] ? [...DISH_ROSTER_IDS[who]] : [] }));
+  // Migração única da ceia (23/12/2026): lista nova do Daniel para a
+  // festa de 24/12 às 22h. Item antigo que saiu some; confirmação já
+  // feita (e o +10 já ganho, em onboardingRewards) é preservada e
+  // transferida para o item novo da mesma pessoa; prato que alguém
+  // adicionou por conta própria fica. Entradas, avatares, contribuições
+  // e delfins não são tocados. Idempotente pela ceiaVersion.
+  let ceiaMigrated = false;
+  if (Number(state.ceiaVersion) < 2) {
+    const OLD_CEIA = new Set([
+      'Tia Sandra|Farofa', 'Tia Sandra|Pudim', 'Mamis|Farofa', 'Mamis|Pudim',
+      'Tia Bia|Salada', 'Tia Bia|Bolo',
+      'Tia Sônia|Arroz', 'Tia Sônia|Chester',
+      'Bianca|Tutu de feijão', 'Bianca|Sobremesa',
+      'Sabrina e Lucas|Lombo ou tender',
+      'Daniel e Letícia|Sobremesa',
+      'Tia Simone|Bebidas',
+      'Geovanna|Batata gratinada', 'Geovanna|Mousse de maracujá',
+      'Geovana|Batata gratinada', 'Geovana|Mousse de maracujá',
+    ]);
+    const canonWho = (w) => (w === 'Mamis' ? 'Tia Sandra' : w === 'Geovanna' ? 'Geovana' : w);
+    const old = Array.isArray(state.dishes) ? state.dishes : [];
+    const custom = old.filter((d) => d.addedBy || !OLD_CEIA.has(`${d.who}|${d.dish}`));
+    const seeded = CEIA_LIST.map(([who, dish]) => {
+      const mine = old.filter((d) => canonWho(d.who) === who);
+      const same = mine.find((d) => d.dish === dish);
+      const confirmed = mine.find((d) => d.confirmedAt);
+      const item = { id: same ? same.id : id(), who, dish,
+        arrived: same ? !!same.arrived : false,
+        house: DISH_HOUSE[who] || null,
+        rosterIds: DISH_ROSTER_IDS[who] ? [...DISH_ROSTER_IDS[who]] : [] };
+      if (confirmed) { item.confirmedBy = confirmed.confirmedBy; item.confirmedAt = confirmed.confirmedAt; }
+      return item;
+    });
+    state.dishes = [...seeded, ...custom];
+    state.ceiaVersion = 2;
+    ceiaMigrated = true;
   }
   state.rounds = state.rounds.filter((r) => r.type === 'quiz');
   // Um momento por vez: se o estado antigo tinha vários abertos, fica o mais recente.
@@ -360,7 +386,7 @@ function normalizeState() {
     state.party.codeVersion = 2;
     return true;
   }
-  return false;
+  return ceiaMigrated;
 }
 async function load() {
   try {
@@ -382,10 +408,10 @@ async function load() {
     persistenceBlocked = true;
     console.error('Erro ao carregar estado (persistência bloqueada para não sobrescrever):', e.message);
   }
-  const migratedPartyCode = normalizeState();
-  if (migratedPartyCode && !persistenceBlocked) {
-    try { await save(); console.log('Código da festa migrado para o padrão combinado.'); }
-    catch (e) { console.error('Erro ao persistir migração do código da festa:', e.message); }
+  const migrated = normalizeState();
+  if (migrated && !persistenceBlocked) {
+    try { await save(); console.log('Migrações de estado aplicadas e persistidas.'); }
+    catch (e) { console.error('Erro ao persistir migração de estado:', e.message); }
   }
 }
 
@@ -457,7 +483,20 @@ const DISH_ROSTER_IDS = {
   'Sabrina e Lucas': ['c3-sabrina', 'c3-lucas'],
   'Daniel e Letícia': ['c1-daniel', 'c1-leticia'],
   'Geovanna': ['c7-geovana'],
+  'Geovana': ['c7-geovana'],
 };
+// Lista oficial da ceia, atualizada por Daniel em 23/12/2026 (festa
+// 24/12 às 22h). Tia Simone banca as bebidas de longe.
+const CEIA_LIST = [
+  ['Tia Sandra', 'Salpicão'],
+  ['Tia Bia', 'Tutu'], ['Tia Bia', 'Bolo'],
+  ['Tia Sônia', 'Arroz'], ['Tia Sônia', 'Chester'],
+  ['Bianca', 'Farofa'], ['Bianca', 'Sobremesa'],
+  ['Sabrina e Lucas', 'Lombo ou Tender'],
+  ['Daniel e Letícia', 'Sobremesa'],
+  ['Tia Simone', 'Bebidas'],
+  ['Geovana', 'Salada'], ['Geovana', 'Mousse'],
+];
 function ensureRoster() {
   if (!state.roster || typeof state.roster !== 'object') state.roster = {};
   const r = state.roster;
@@ -1496,7 +1535,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-janela-instalar';
+const APP_VERSION = '2026-12-23-festa-24-ceia-nova';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1712,7 +1751,7 @@ app.post('/api/push/subscribe', async (req, res) => {
   try {
     await sendPush(record, {
       title: 'Você entrou pro Delfesta 🎉',
-      body: 'Pronto! Os avisos da festa chegam por aqui. Até o dia 25!',
+      body: 'Pronto! Os avisos da festa chegam por aqui. Até o dia 24, às 22h!',
       url: '/',
     });
     welcomeSent = true;
@@ -1749,7 +1788,7 @@ app.post('/api/push/fcm-register', async (req, res) => {
   try {
     await sendFcm(token, {
       title: 'Você entrou pro Delfesta 🎉',
-      body: 'Pronto! Os avisos da festa chegam por aqui. Até o dia 25!',
+      body: 'Pronto! Os avisos da festa chegam por aqui. Até o dia 24, às 22h!',
       url: '/',
     });
     welcomeSent = true;
@@ -1942,7 +1981,7 @@ app.post('/api/join', async (req, res) => {
   if (joinRateLimited(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
   const { name, type, rosterId } = req.body || {};
   // Sem código para convidado (pré-lançamento): tocar no próprio nome
-  // identifica a pessoa. O bloqueio até o dia 25 é do app, não da
+  // identifica a pessoa. O bloqueio até a festa (24/12, 22h) é do app, não da
   // identificação — avatar, prato e contribuição acontecem antes.
   // Caminho principal: escolher o próprio nome na lista oficial. Nome
   // digitado que bate com um convidado da lista cai no mesmo caminho,
@@ -2129,7 +2168,7 @@ app.post('/api/host/action', async (req, res) => {
       return done({ familyPhotos: 0 });
     }
     case 'setAppLocked': {
-      // Liberação do pré-lançamento: só o anfitrião, no dia 25.
+      // Liberação do pré-lançamento: só o anfitrião, na festa de 24/12 às 22h.
       // Bloquear de novo segura as funções da festa na hora.
       const locked = p.locked !== false;
       const was = !!state.appLocked;
@@ -2573,7 +2612,7 @@ app.post('/api/host/action', async (req, res) => {
       const auctionItems = (state.auctionItems || []).map((i) => ({ ...i, status: 'waiting', soldTo: null, soldFor: null }));
       // Pré-lançamento sobrevive ao reset: bloqueio, avatares,
       // contribuições declaradas e recompensas de boas-vindas não são
-      // teste — são a família já se preparando para o dia 25.
+      // teste — são a família já se preparando para a festa de 24/12 às 22h.
       const prelaunch = {
         appLocked: !!state.appLocked, avatars: state.avatars || {},
         contributions: state.contributions || {},
@@ -3001,7 +3040,7 @@ app.post('/api/participant/karaoke-search', async (req, res) => {
   const a = requireParticipant(req, res);
   if (!a) return;
   if (state.appLocked) {
-    return res.status(423).json({ error: 'O Delfesta abre no dia 25, quando o anfitrião liberar. 🎄' });
+    return res.status(423).json({ error: 'O Delfesta abre no dia 24, às 22h, quando o anfitrião liberar. 🎄' });
   }
   const query = String(req.body?.query || '').trim().slice(0, 120);
   if (query.length < 2) return res.status(400).json({ error: 'Escreve o nome da música para buscar.' });
@@ -3020,7 +3059,7 @@ app.post('/api/participant/action', async (req, res) => {
   const LOCKED_ALLOWED = new Set(['leaveParty', 'confirmDish', 'addDish',
     'setAvatar', 'declareContribution', 'skipContribution']);
   if (state.appLocked && !LOCKED_ALLOWED.has(action)) {
-    return res.status(423).json({ error: 'O Delfesta abre no dia 25, quando o anfitrião liberar. 🎄' });
+    return res.status(423).json({ error: 'O Delfesta abre no dia 24, às 22h, quando o anfitrião liberar. 🎄' });
   }
   const replay = replayOp(opId ? me.id + ':' + opId : null);
   if (replay) return res.json({ ok: true, ...replay, replayed: true });
