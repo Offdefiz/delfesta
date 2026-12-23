@@ -573,6 +573,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('conexão: banner, backoff e reconexão imediata',
       home.includes('connBanner') && home.includes('pollDelay=1000') && !home.includes('pollDelay=2500') &&
       home.includes("addEventListener('online'") && home.includes('visibilitychange'));
+    check('contraste: pílulas e campos com cor de texto definida (sem branco sobre branco)',
+      home.includes('body[data-device="tv"] .status-strip .pill') &&
+      home.includes('input::placeholder') && home.includes('select option{color:var(--ink)'));
     check('feedback específico e trava de duplo toque',
       home.includes('HOST_FEEDBACK') && home.includes('Voto registrado') &&
       home.includes('guardedAction') && home.includes('opId'));
