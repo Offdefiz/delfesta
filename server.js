@@ -59,6 +59,10 @@ function emptyState() {
     prelaunchVersion: 0, // migração única que liga o bloqueio na divulgação
     avatars: {}, // chave rosterId|personId -> { kind, style, seed, bg, photo, version } (foto fora do polling)
     contributions: {}, // chave rosterId|personId -> declaração voluntária p/ presentes (sem pagamento no app)
+    // Fotos da família do carrossel da espera: dataURL só no servidor,
+    // servidas só para quem entrou (nunca no polling, nunca públicas).
+    familyPhotos: [], // { id, photo(dataURL jpeg), at }
+    familyPhotosSeeded: false,
   };
 }
 let state = emptyState();
@@ -310,6 +314,9 @@ function normalizeState() {
     state.prelaunchVersion = 2;
   }
   state.appLocked = !!state.appLocked;
+  if (!Array.isArray(state.familyPhotos)) state.familyPhotos = [];
+  state.familyPhotos = state.familyPhotos.filter((f) => f && f.id && validFamilyPhoto(f.photo)).slice(0, 12);
+  state.familyPhotosSeeded = !!state.familyPhotosSeeded;
   if (Array.isArray(state.dishes)) {
     for (const d of state.dishes) if (d.house === undefined) d.house = DISH_HOUSE[d.who] || null;
     for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
@@ -1166,6 +1173,15 @@ const AVATAR_STYLES = {
   pixelArt: '@dicebear/pixel-art',
 };
 const AVATAR_PHOTO_MAX = 200000; // dataURL comprimida no aparelho (~150 KB)
+const FAMILY_PHOTO_MAX = 420000;
+function validFamilyPhoto(photo) {
+  return typeof photo === 'string' && photo.length <= FAMILY_PHOTO_MAX &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo);
+}
+// Semente única das fotos enviadas pelo Daniel em 23/12/2026: o token
+// em si não mora no código (só o hash); depois da carga o endpoint
+// morre para sempre. Gestão depois é só pelo painel do anfitrião.
+const FAMILY_SEED_HASH = 'c78a34deb2f822b9c7e3e3b9cab723f4d2c8f15e0285cececc25b6114ea38924';
 function validAvatarPhoto(photo) {
   return typeof photo === 'string' && photo.length <= AVATAR_PHOTO_MAX &&
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
@@ -1223,6 +1239,8 @@ function publicState(role, personId) {
     appVersion: APP_VERSION, apkTelao: APK_TELAO,
     appLocked: !!s.appLocked,
     contributions: contributionsView(),
+    familyPhotos: (role === 'participant' || role === 'host')
+      ? (s.familyPhotos || []).map((f) => f.id) : [],
     party: s.party ? { name: s.party.name, phase: s.party.phase, code: role === 'host' ? s.party.code : undefined, joinCode: role === 'telao' ? s.party.code : undefined } : null,
     people: s.people.map((p) => ({
       id: p.id, name: p.name, type: p.type, present: p.present,
@@ -1478,7 +1496,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-pre-lancamento-tema2';
+const APP_VERSION = '2026-12-23-espera-contagem-fotos';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1987,6 +2005,40 @@ app.post('/api/join', async (req, res) => {
     appLocked: !!state.appLocked });
 });
 
+// Foto da família: só para quem entrou (participante/anfitrião),
+// cache privado no aparelho, fora do polling.
+app.get('/api/family-photo/:id', (req, res) => {
+  const a = auth(req);
+  if (!a || (a.role !== 'participant' && a.role !== 'host')) {
+    return res.status(401).json({ error: 'Entre no Delfesta para ver as fotos da família.' });
+  }
+  const f = (state.familyPhotos || []).find((x) => x.id === req.params.id);
+  if (!f) return res.status(404).json({ error: 'Foto não encontrada.' });
+  const buf = Buffer.from(f.photo.split(',')[1], 'base64');
+  res.set('Content-Type', 'image/jpeg');
+  res.set('Cache-Control', 'private, max-age=86400');
+  res.send(buf);
+});
+
+// Carga única das fotos que o Daniel enviou (23/12/2026). Token fora
+// do código, só o hash acima; ao fechar (final) o endpoint morre.
+app.post('/api/seed-family-photos', async (req, res) => {
+  if (state.familyPhotosSeeded) return res.status(410).json({ error: 'Carga de fotos já encerrada.' });
+  const { token, photo, final } = req.body || {};
+  const hash = crypto.createHash('sha256').update(String(token || '')).digest('hex');
+  const ok = hash.length === FAMILY_SEED_HASH.length &&
+    crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(FAMILY_SEED_HASH));
+  if (!ok) return res.status(401).json({ error: 'Token inválido.' });
+  if (photo) {
+    if (!validFamilyPhoto(photo)) return res.status(400).json({ error: 'Foto inválida ou grande demais.' });
+    if ((state.familyPhotos || []).length >= 12) return res.status(400).json({ error: 'Carrossel cheio.' });
+    state.familyPhotos.push({ id: id(), photo, at: Date.now() });
+  }
+  if (final) state.familyPhotosSeeded = true;
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, familyPhotos: state.familyPhotos.length, seeded: state.familyPhotosSeeded });
+});
+
 app.get('/api/state', (req, res) => {
   const a = auth(req);
   // Sessão de anfitrião de código antigo não lê estado de anfitrião:
@@ -2061,6 +2113,21 @@ app.post('/api/host/action', async (req, res) => {
   const fail = (msg) => res.status(400).json({ error: msg });
 
   switch (action) {
+    case 'addFamilyPhoto': {
+      if (!validFamilyPhoto(p.photo)) return fail('Foto grande demais ou inválida. Tenta outra.');
+      if ((state.familyPhotos || []).length >= 12) return fail('Carrossel cheio: no máximo 12 fotos.');
+      state.familyPhotos.push({ id: id(), photo: p.photo, at: Date.now() });
+      state.familyPhotosSeeded = true;
+      return done({ familyPhotos: state.familyPhotos.length, message: 'Foto da família no carrossel! 📸' });
+    }
+    case 'removeFamilyPhoto': {
+      state.familyPhotos = (state.familyPhotos || []).filter((f) => f.id !== p.photoId);
+      return done({ familyPhotos: state.familyPhotos.length });
+    }
+    case 'clearFamilyPhotos': {
+      state.familyPhotos = [];
+      return done({ familyPhotos: 0 });
+    }
     case 'setAppLocked': {
       // Liberação do pré-lançamento: só o anfitrião, no dia 25.
       // Bloquear de novo segura as funções da festa na hora.
@@ -2511,6 +2578,8 @@ app.post('/api/host/action', async (req, res) => {
         appLocked: !!state.appLocked, avatars: state.avatars || {},
         contributions: state.contributions || {},
         onboardingRewards: state.onboardingRewards || {},
+        familyPhotos: state.familyPhotos || [],
+        familyPhotosSeeded: !!state.familyPhotosSeeded,
       };
       state = emptyState();
       state.push = push;
@@ -2521,6 +2590,8 @@ app.post('/api/host/action', async (req, res) => {
       state.avatars = prelaunch.avatars;
       state.contributions = prelaunch.contributions;
       state.onboardingRewards = prelaunch.onboardingRewards;
+      state.familyPhotos = prelaunch.familyPhotos;
+      state.familyPhotosSeeded = prelaunch.familyPhotosSeeded;
       // Reset preserva PIN e código da festa (inclusive troca do
       // anfitrião): nada de código aleatório quebrando o combinado.
       state.party = { ...party, phase: 'preparacao' };
