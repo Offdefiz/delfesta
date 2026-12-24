@@ -126,6 +126,72 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('bloqueado: função da festa negada no servidor', r.status === 423, JSON.stringify(r.data));
     r = await req('POST', '/api/participant/action', { action: 'completeTour' }, ana);
     check('bloqueado: tour só depois da liberação', r.status === 423);
+    // liberação individual (24/12/2026): anfitrião abre o app só para uma
+    // pessoa específica, sem liberar para todo mundo. Alexander é o exemplo.
+    r = await req('POST', '/api/participant/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: true }, ana);
+    check('liberação individual: participante não se libera', r.status === 423);
+    r = await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: true }, ana);
+    check('liberação individual: token de participante não é anfitrião', r.status === 401);
+    r = await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c5-dom', unlocked: true }, host);
+    check('liberação individual: Dom (sem app) não tem o que liberar', r.status === 400);
+    r = await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: true }, host);
+    check('liberação individual: anfitrião libera só o Alexander (antes de ele entrar)',
+      r.status === 200 && r.data.appUnlocked === true && /só para Alexander/.test(r.data.message || ''),
+      JSON.stringify(r.data));
+    const hostUnlockState = (await req('GET', '/api/state', null, host)).data;
+    check('liberação individual: selo visível só para o anfitrião na lista',
+      hostUnlockState.roster.find((g) => g.id === 'c1-alexander').appUnlocked === true &&
+      hostUnlockState.roster.find((g) => g.id === 'c7-natan').appUnlocked === false &&
+      hostUnlockState.appLocked === true);
+    const publicRoster = (await req('POST', '/api/roster', {})).data;
+    const anaLockedState = (await req('GET', '/api/state', null, ana)).data;
+    const telaoLockedState = (await req('GET', '/api/state')).data;
+    check('liberação individual: não vaza para lista pública, participante nem telão',
+      !JSON.stringify(publicRoster).includes('appUnlocked') &&
+      anaLockedState.me.appUnlocked === false && anaLockedState.me.appLockedForMe === true &&
+      !JSON.stringify(anaLockedState).includes('liberado só para Alexander') &&
+      !JSON.stringify(telaoLockedState).includes('appUnlocked') &&
+      !JSON.stringify(telaoLockedState).includes('liberado só para Alexander'));
+    r = await req('POST', '/api/participant/action', { action: 'transfer', toPersonId: anaId0, amount: 1 }, ana);
+    check('liberação individual: quem não foi liberado continua bloqueado no servidor', r.status === 423);
+    r = await req('POST', '/api/join', { rosterId: 'c1-alexander' });
+    check('liberação individual: liberado antes do cadastro já entra no app aberto',
+      r.status === 200 && r.data.token && r.data.appLocked === false && r.data.appUnlocked === true,
+      JSON.stringify(r.data));
+    const alexanderUnlock = r.data.token;
+    const alexUnlockState = (await req('GET', '/api/state', null, alexanderUnlock)).data;
+    check('liberação individual: global segue bloqueado, só ele está dentro',
+      alexUnlockState.appLocked === true && alexUnlockState.me.appUnlocked === true &&
+      alexUnlockState.me.appLockedForMe === false);
+    r = await req('POST', '/api/participant/action', { action: 'completeTour' }, alexanderUnlock);
+    check('liberação individual: função da festa aberta só para ele (tour)', r.status === 200);
+    r = await req('POST', '/api/participant/karaoke-search', { query: 'x' }, alexanderUnlock);
+    check('liberação individual: busca de karaokê passa do bloqueio (400, não 423)', r.status === 400);
+    r = await req('POST', '/api/participant/karaoke-search', { query: 'evidencias' }, ana);
+    check('liberação individual: busca de karaokê segue 423 para quem está na espera', r.status === 423);
+    r = await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: false }, host);
+    check('liberação individual: anfitrião revoga', r.status === 200 && r.data.appUnlocked === false);
+    r = await req('POST', '/api/participant/action', { action: 'transfer', toPersonId: anaId0, amount: 1 }, alexanderUnlock);
+    check('liberação individual: revogado volta a bloquear no servidor', r.status === 423);
+    check('liberação individual: revogado volta para a espera no estado',
+      (await req('GET', '/api/state', null, alexanderUnlock)).data.me.appLockedForMe === true);
+    // sobrevive a liberar nome / sair e voltar (chave é o rosterId)
+    await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: true }, host);
+    r = await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-alexander' }, host);
+    check('liberação individual: liberar nome funciona com liberação ativa', r.status === 200);
+    r = await req('POST', '/api/join', { rosterId: 'c1-alexander' });
+    check('liberação individual: sobrevive a liberar nome e entrar de novo',
+      r.status === 200 && r.data.appLocked === false && r.data.appUnlocked === true);
+    await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: false }, host);
+    // limpa a entrada de teste: resto da suíte segue como antes
+    await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-alexander' }, host);
     r = await req('POST', '/api/participant/action',
       { action: 'setAvatar', style: 'lorelei', seed: 'ana-teste', bg: 'ffd5dc' }, ana);
     check('bloqueado: criar mini avatar DiceBear funciona', r.status === 200 && r.data.avatar && r.data.avatar.kind === 'dicebear', JSON.stringify(r.data));
@@ -229,6 +295,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !telaoMissionState.includes('notificationStatus'));
     r = await req('POST', '/api/host/action', { action: 'setAppLocked', locked: false }, host);
     check('anfitrião libera o app', r.status === 200 && r.data.appLocked === false);
+    check('liberação geral abre para todo mundo (inclusive quem não tinha liberação individual)',
+      (await req('GET', '/api/state', null, ana)).data.me.appLockedForMe === false);
+    await req('POST', '/api/host/action',
+      { action: 'setPersonAppUnlocked', rosterId: 'c1-alexander', unlocked: false }, host);
+    const alexanderGlobal = (await req('POST', '/api/join', { rosterId: 'c1-alexander' })).data.token;
+    check('revogar individual com o global liberado não prende ninguém',
+      (await req('GET', '/api/state', null, alexanderGlobal)).data.me.appLockedForMe === false);
+    await req('POST', '/api/host/action', { action: 'releaseGuest', rosterId: 'c1-alexander' }, host);
     r = await req('POST', '/api/participant/action',
       { action: 'prepartyMission', song: 'Outra Música', lateRosterId: 'c7-natan', story: 'Tentando editar depois' }, ana);
     check('missão pré-festa: depois de liberar, resposta congela', r.status === 400);
@@ -278,7 +352,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-24-liberar-pessoas' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-24-liberar-por-pessoa' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -968,7 +1042,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-24-liberar-pessoas'") &&
+      home.includes("const APP_VERSION='2026-12-24-liberar-por-pessoa'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -987,7 +1061,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-24-liberar-pessoas' &&
+      ver.version === '2026-12-24-liberar-por-pessoa' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1659,6 +1733,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('front do pré-lançamento sem chave/QR de pagamento',
       homeUx.includes('combina com o Daniel no grupo') &&
       !/dfsgomes/.test(homeUx) && homeUx.includes('Liberar o aplicativo agora'));
+    check('anfitrião: liberar app só para uma pessoa, nas opções de cada participante',
+      homeUx.includes('Liberar app só pra ele/ela') &&
+      homeUx.includes('Bloquear app de novo') &&
+      homeUx.includes('setPersonAppUnlocked') &&
+      homeUx.includes('confirmGuestAppUnlock') &&
+      homeUx.includes('app liberado só pra ele/ela') &&
+      homeUx.includes('function myAppLocked') &&
+      homeUx.includes('appLockedForMe'));
     check('anfitrião: botão de liberar aplicativo no topo de Pessoas, perto de liberar nome',
       homeUx.includes('id="host-pessoas"') &&
       homeUx.includes('appLockButtonHtml(true)') &&

@@ -65,6 +65,7 @@ function emptyState() {
     // o anfitrião liberar na festa (24/12/2026, 22h). Sem liberação automática.
     ceiaVersion: 0, // migração da lista da ceia (3 = lista de 23/12/2026, sem duplicata)
     appLocked: false,
+    appUnlockedFor: {}, // chave rosterId|nome: -> true (liberação individual do anfitrião, só anfitrião vê)
     prelaunchVersion: 0, // migração única que liga o bloqueio na divulgação
     avatars: {}, // chave rosterId|personId -> { kind, style, seed, bg, photo, version } (foto fora do polling)
     contributions: {}, // chave rosterId|personId -> declaração voluntária p/ presentes (sem pagamento no app)
@@ -356,6 +357,10 @@ function normalizeState() {
     state.prelaunchVersion = 2;
   }
   state.appLocked = !!state.appLocked;
+  if (!state.appUnlockedFor || typeof state.appUnlockedFor !== 'object' || Array.isArray(state.appUnlockedFor)) state.appUnlockedFor = {};
+  for (const k of Object.keys(state.appUnlockedFor)) {
+    if (k.length > 80 || state.appUnlockedFor[k] !== true) delete state.appUnlockedFor[k];
+  }
   if (!Array.isArray(state.familyPhotos)) state.familyPhotos = [];
   state.familyPhotos = state.familyPhotos.filter((f) => f && f.id && validFamilyPhoto(f.photo)).slice(0, 12);
   state.familyPhotosSeeded = !!state.familyPhotosSeeded;
@@ -585,7 +590,24 @@ const guestName = (g) => g.name; // já vem com ajuste do anfitrião (rosterGues
 const guestType = (g) => (g.type === 'crianca' ? 'crianca' : 'adulto');
 const personByRoster = (rid) => state.people.find((p) => p.rosterId === rid) || null;
 // Visão da lista: quem já entrou, quem falta, agrupado por casa.
-function rosterView() {
+// Liberação individual (24/12/2026, pedido do Daniel): o anfitrião pode
+// abrir o app só para uma pessoa específica antes da liberação geral.
+// A chave é o rosterId (ou nome, fora da lista) — a mesma do onboarding —
+// então sobrevive a sair/voltar, liberar nome e trocar de pessoa, e vale
+// mesmo se a liberação vier antes de a pessoa se cadastrar. Quem foi
+// liberado individualmente é segredo do anfitrião: nunca sai para
+// participante/telão, nem na lista pública de nomes da entrada.
+function appUnlockedIndividually(key) {
+  return !!(key && state.appUnlockedFor && state.appUnlockedFor[key] === true);
+}
+function personAppUnlocked(person) {
+  return !!person && appUnlockedIndividually(onboardingKey(person));
+}
+// Bloqueio efetivo para ESTA pessoa: global manda, individual fura.
+function appLockedFor(person) {
+  return !!state.appLocked && !personAppUnlocked(person);
+}
+function rosterView(forHost = false) {
   return rosterGuests().map((g) => {
     const person = personByRoster(g.id);
     return {
@@ -596,6 +618,7 @@ function rosterView() {
       inGames: !!(person && person.inGames),
       claimed: !!person,
       personId: person ? person.id : null,
+      ...(forHost ? { appUnlocked: appUnlockedIndividually(g.id) } : {}),
     };
   });
 }
@@ -1472,7 +1495,7 @@ function publicState(role, personId) {
       id: p.id, name: p.name, type: p.type, present: p.present,
       rosterId: p.rosterId || null, house: p.house || null, note: p.note || null, role: p.role || null,
       avatar: avatarView(p),
-      ...(role === 'host' ? { preRegistered: p.preRegistered, missionDone: p.missionDone } : {}),
+      ...(role === 'host' ? { preRegistered: p.preRegistered, missionDone: p.missionDone, appUnlocked: personAppUnlocked(p) } : {}),
     })),
     // Telão/participante: só a contagem de presentes por casa (sem lista
     // de quem falta, sem nada privado). Anfitrião recebe a lista inteira.
@@ -1494,7 +1517,7 @@ function publicState(role, personId) {
         .filter(([, a]) => a.role === 'missao')
         .map(([pid, a]) => ({ name: personById(pid)?.name, text: a.text, done: !!a.done, points: a.points })) : [],
     } : null,
-    ...(role === 'host' ? { roster: rosterView() } : {}),
+    ...(role === 'host' ? { roster: rosterView(true) } : {}),
     // Opções do palpite da missão pré-festa: só quem entrou (nunca telão).
     ...((role === 'participant' || role === 'host')
       ? { prepartyLateOptions: rosterGuests().map((g) => ({ id: g.id, name: g.name, house: g.house })) } : {}),
@@ -1598,6 +1621,7 @@ function publicState(role, personId) {
           contributionSeen: !!rec.contributionAt || !!contrib };
       })(),
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
+      appUnlocked: personAppUnlocked(me), appLockedForMe: appLockedFor(me),
       prepartyMission: prepartyMissionView((s.prepartyMissions || {})[onboardingKey(me)] || null),
       notification: (() => {
         const rec = (s.notificationReports || {})[notificationReportKey(me)] || null;
@@ -1732,7 +1756,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-24-liberar-pessoas';
+const APP_VERSION = '2026-12-24-liberar-por-pessoa';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2242,7 +2266,7 @@ app.post('/api/join', async (req, res) => {
       rosterId: guest.id, house: guest.house, note: guest.note || null, role: guest.role || null, rosterClaimed: true,
     };
     state.people.push(person);
-    feed(state.appLocked ? `${person.name} (Casa ${guest.house}) chegou no Delfesta 🎄`
+    feed(appLockedFor(person) ? `${person.name} (Casa ${guest.house}) chegou no Delfesta 🎄`
       : `${person.name} (Casa ${guest.house}) entrou na festa 🎉`, 'public', person.id);
   } else {
     person = {
@@ -2252,7 +2276,7 @@ app.post('/api/join', async (req, res) => {
       rosterId: null, house: null, note: null, role: null,
     };
     state.people.push(person);
-    feed(state.appLocked ? `${person.name} chegou no Delfesta 🎄`
+    feed(appLockedFor(person) ? `${person.name} chegou no Delfesta 🎄`
       : `${person.name} entrou na festa 🎉`, 'public', person.id);
   }
   person.present = true;
@@ -2270,7 +2294,7 @@ app.post('/api/join', async (req, res) => {
   ensureWallet(person); // 100 delfins ao entrar (uma vez; criança igual)
   try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar sua entrada agora. Tente de novo em instantes.' }); }
   res.json({ token: makeToken({ role: 'participant', personId: person.id }), personId: person.id,
-    appLocked: !!state.appLocked });
+    appLocked: appLockedFor(person), appUnlocked: personAppUnlocked(person) });
 });
 
 // Foto da família: só para quem entrou (participante/anfitrião),
@@ -2423,6 +2447,36 @@ app.post('/api/host/action', async (req, res) => {
       }
       return done({ appLocked: state.appLocked, message: state.appLocked ? '🔒 Aplicativo bloqueado de novo. A família voltou para a tela de espera.' : '🎉 Aplicativo liberado! A família já caiu direto na festa.' });
     }
+    case 'setPersonAppUnlocked': {
+      // Liberar/bloquear o app só para uma pessoa específica, sem abrir
+      // para todo mundo. Vale para quem já entrou e para quem ainda vai
+      // se cadastrar (chave = rosterId). Só o anfitrião; o feed é só dele.
+      const guest = p.rosterId ? rosterEntry(String(p.rosterId)) : null;
+      if (p.rosterId && !guest) return fail('Convidado não encontrado na lista.');
+      const person = p.personId ? personById(p.personId) : (guest ? personByRoster(guest.id) : null);
+      if (p.personId && !person) return fail('Pessoa não encontrada.');
+      if (!guest && !person) return fail('Escolha uma pessoa da lista para liberar.');
+      const unlocked = p.unlocked !== false;
+      const name = guest ? guest.name : person.name;
+      if (unlocked && guest && guest.noApp) {
+        return fail(`${name} não entra pelo app — não há o que liberar para ele(a).`);
+      }
+      if (!state.appUnlockedFor || typeof state.appUnlockedFor !== 'object') state.appUnlockedFor = {};
+      const key = guest ? guest.id : onboardingKey(person);
+      if (unlocked) state.appUnlockedFor[key] = true;
+      else delete state.appUnlockedFor[key];
+      feed(unlocked
+        ? `🔓 App liberado só para ${name} pelo anfitrião (o resto segue no pré-lançamento).`
+        : `🔒 Liberação individual de ${name} revogada pelo anfitrião.`, 'host');
+      return done({
+        rosterId: guest ? guest.id : (person.rosterId || null),
+        personId: person ? person.id : null,
+        appUnlocked: unlocked,
+        message: unlocked
+          ? `🔓 App liberado só para ${name}! ${person ? 'No próximo instante o celular dele(a) cai direto na festa.' : 'Quando entrar pelo nome, já cai direto na festa.'} O resto continua na espera.`
+          : `🔒 ${name} voltou para a tela de espera${state.appLocked ? '' : ' quando o app for bloqueado de novo (agora está liberado para todo mundo)'}.`,
+      });
+    }
     case 'setPhase': {
       if (!['preparacao', 'em_andamento', 'premiacao', 'encerrada'].includes(p.phase)) return fail('Fase inválida.');
       state.party.phase = p.phase;
@@ -2502,7 +2556,14 @@ app.post('/api/host/action', async (req, res) => {
       if (!r.removed.includes(guest.id)) r.removed.push(guest.id);
       // Quem já tinha entrado continua na festa como participante comum.
       const person = personByRoster(guest.id);
-      if (person) { person.rosterId = null; person.rosterClaimed = false; }
+      if (person) {
+        // Liberação individual acompanha a pessoa fora da lista.
+        if (appUnlockedIndividually(guest.id)) {
+          delete state.appUnlockedFor[guest.id];
+          state.appUnlockedFor[onboardingKey({ ...person, rosterId: null })] = true;
+        }
+        person.rosterId = null; person.rosterClaimed = false;
+      }
       return done({ removed: guest.name });
     }
     case 'includeGuestInGames': {
@@ -2855,7 +2916,7 @@ app.post('/api/host/action', async (req, res) => {
       // contribuições declaradas e recompensas de boas-vindas não são
       // teste — são a família já se preparando para a festa de 24/12 às 22h.
       const prelaunch = {
-        appLocked: !!state.appLocked, avatars: state.avatars || {},
+        appLocked: !!state.appLocked, appUnlockedFor: state.appUnlockedFor || {}, avatars: state.avatars || {},
         notificationReports: state.notificationReports || {},
         prepartyMissions: state.prepartyMissions || {},
         contributions: state.contributions || {},
@@ -2868,6 +2929,7 @@ app.post('/api/host/action', async (req, res) => {
       state.roster = roster;
       state.auctionItems = auctionItems;
       state.appLocked = prelaunch.appLocked;
+      state.appUnlockedFor = prelaunch.appUnlockedFor;
       state.prelaunchVersion = 2;
       state.avatars = prelaunch.avatars;
       state.notificationReports = prelaunch.notificationReports;
@@ -3284,7 +3346,7 @@ app.post('/api/telao/auction-cancel', async (req, res) => {
 app.post('/api/participant/karaoke-search', async (req, res) => {
   const a = requireParticipant(req, res);
   if (!a) return;
-  if (state.appLocked) {
+  if (appLockedFor(personById(a.personId))) {
     return res.status(423).json({ error: 'O Delfesta abre no dia 24, às 22h, quando o anfitrião liberar. 🎄' });
   }
   const query = String(req.body?.query || '').trim().slice(0, 120);
@@ -3303,7 +3365,7 @@ app.post('/api/participant/action', async (req, res) => {
   // bloqueado, só identificação/avatar/prato/contribuição/troca passam.
   const LOCKED_ALLOWED = new Set(['leaveParty', 'confirmDish', 'addDish',
     'setAvatar', 'declareContribution', 'skipContribution', 'prepartyMission']);
-  if (state.appLocked && !LOCKED_ALLOWED.has(action)) {
+  if (appLockedFor(me) && !LOCKED_ALLOWED.has(action)) {
     return res.status(423).json({ error: 'O Delfesta abre no dia 24, às 22h, quando o anfitrião liberar. 🎄' });
   }
   const replay = replayOp(opId ? me.id + ':' + opId : null);
@@ -3455,7 +3517,7 @@ app.post('/api/participant/action', async (req, res) => {
       }
       const key = onboardingKey(me);
       const existing = (state.prepartyMissions || {})[key] || null;
-      if (existing && !state.appLocked) {
+      if (existing && !appLockedFor(me)) {
         return fail('A missão pré-festa já fechou com a liberação do app — suas respostas ficaram guardadas.');
       }
       const clean = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);

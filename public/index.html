@@ -1689,7 +1689,7 @@ const HOST_FEEDBACK={
  auctionOpen:'Leilão aberto no telão e no celular de todo mundo!', auctionSold:'VENDIDO! Debitado só do vencedor.',
  auctionClose:'VENDIDO! Debitado só do vencedor.',
  auctionCancel:'Leilão cancelado — ninguém pagou nada. O item voltou pra lista.',
- setAppLocked:'',
+ setAppLocked:'', setPersonAppUnlocked:'',
  karaokeNext:'Karaokê tocando no telão!', karaokeFinish:'Música encerrada — votação aberta nos celulares!',
  karaokeCloseVoting:'Votação do karaokê fechada!', karaokeRemove:'Pedido removido da fila.',
  karaokeClearQueue:'Fila do karaokê limpa.',
@@ -2078,6 +2078,10 @@ function renderPrelaunch(){
  curto; ver até o fim = +10 uma vez. Pular o tour não ganha e não
  reabre nesta sessão; dá para rever na aba Eu. A janela mora fora do
  redesenho do polling: texto digitado nunca some. */
+/* Bloqueio efetivo para MIM: o anfitrião pode liberar o app só para uma
+ pessoa específica antes da liberação geral — para ela, o app já abriu,
+ mesmo com o bloqueio global ligado. O servidor confirma (appLockedForMe). */
+function myAppLocked(){ return !!(S&&S.me&&(S.me.appLockedForMe!==undefined?S.me.appLockedForMe:(S.appLocked&&!S.me.appUnlocked))); }
 let welcomeStep=null, tourIdx=0, tourSkippedFor='';
 const TOUR_STEPS=[
  {emoji:'🎉',title:'Bem-vindo ao Delfesta!',
@@ -2093,7 +2097,7 @@ const TOUR_STEPS=[
 ];
 function myOnboarding(){ return (S&&S.me&&S.me.onboarding)||{dishDone:true,tourDone:true,myDishIds:[]}; }
 function maybeWelcome(){
- if(view!=='participant'||!S||!S.me||S.appLocked) return;
+ if(view!=='participant'||!S||!S.me||myAppLocked()) return;
  const ob=myOnboarding();
  if(welcomeStep) return;
  if(!ob.dishDone){ welcomeStep='ceia'; renderWelcome(); return; }
@@ -2147,7 +2151,7 @@ async function confirmMyDish(mode){
  if(mode==='add'&&!dish){ msg('Escreve o prato que você vai levar.','warn'); return; }
  const r=await partAction('confirmDish',{mode,dish});
  if(!r) return; /* erro já apareceu; janela continua aberta */
- if(S.appLocked){ closeWelcome(); preserveRender(renderParticipant); return; }
+ if(myAppLocked()){ closeWelcome(); preserveRender(renderParticipant); return; }
  const ob=myOnboarding();
  if(!ob.tourDone&&tourSkippedFor!==(S.me&&S.me.id)){
   welcomeStep='tour'; tourIdx=0; renderWelcome();
@@ -3129,6 +3133,32 @@ function confirmReleaseGuest(rosterId){
  const g=(S.roster||[]).find(x=>x.id===rosterId);
  confirmHostAction('Liberar o nome '+(g?g.name:'')+'? A entrada atual é apagada, a sessão daquele aparelho cai e a pessoa entra de novo tocando no nome.','releaseGuest',{rosterId});
 }
+/* Liberar o app só para uma pessoa específica (sem abrir pra todo mundo):
+ botão nas opções de cada participante, aqui em Pessoas. Confirmação na
+ página, sem perigo vermelho: liberar é presente, não destruição. */
+async function confirmPersonAppUnlock(name,payload,unlocked){
+ const ok=await askConfirm({
+  title:unlocked?('Liberar o app só para '+name+'?'):('Bloquear o app de novo para '+name+'?'),
+  body:unlocked
+   ?'Só '+name+' cai direto na festa agora, sem esperar a contagem regressiva. Todo o resto continua na tela de espera, e ninguém fica sabendo.'
+   :'Só '+name+' volta para a tela de espera. O resto não muda.',
+  okLabel:unlocked?'🔓 Liberar só para ele/ela':'🔒 Bloquear de novo',danger:false});
+ if(!ok){ msg('Nada foi feito — você voltou.','warn'); return; }
+ hostAction('setPersonAppUnlocked',{...payload,unlocked});
+}
+function confirmGuestAppUnlock(rosterId,unlocked){
+ const g=(S.roster||[]).find(x=>x.id===rosterId);
+ confirmPersonAppUnlock(g?g.name:'esta pessoa',{rosterId},unlocked);
+}
+function confirmFreeAppUnlock(personId,unlocked){
+ const p=(S.people||[]).find(x=>x.id===personId);
+ confirmPersonAppUnlock(p?p.name:'esta pessoa',{personId},unlocked);
+}
+function personAppUnlockButtonHtml(unlocked,onclick){
+ if(unlocked) return `<button class="secondary" onclick="${onclick}">🔒 Bloquear app de novo</button>`;
+ if(!S.appLocked) return '';
+ return `<button onclick="${onclick}">🔓 Liberar app só pra ele/ela</button>`;
+}
 function hostPanelButton(panel,label,sub){
  return `<button type="button" class="${hostPanel===panel?'on':''}" aria-expanded="${hostPanel===panel}" onclick="toggleHostPanel('${panel}')">${label}<small>${sub}</small></button>`;
 }
@@ -3185,7 +3215,7 @@ function hostCockpitHtml(){
  const undo=S.hostUndo?`<button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
  const contrib=S.contributions||{total:0,count:0};
  lines.unshift(S.appLocked
-  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Você pode liberar quando quiser, sem esperar a contagem.'
+  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Você pode liberar para todo mundo quando quiser, sem esperar a contagem — ou só para uma pessoa específica, nas opções dela em Pessoas.'
   :'🎉 <b>App liberado</b> para a família.');
  lines.push('🎁 <b>Contribuições declaradas:</b> '+money(contrib.total)+' de '+contrib.count+' pessoa(s) para os presentes.');
  btns.unshift(appLockButtonHtml(false));
@@ -3256,10 +3286,11 @@ function renderHost(){
   guests.map(g=>{
    const p=S.people.find(x=>x.id===g.personId);
    return `<div class="person-row"><span class="who"><b>${esc(g.name)}${g.type==='crianca'?' 🧒':''}</b>
-   <small>${g.note?esc(g.note)+' · ':''}${g.noApp?(g.inGames?'nas brincadeiras (com os pais)':'com a família, sem app'):g.present?'🟢 entrou':'⏳ falta entrar'}</small></span>
+   <small>${g.note?esc(g.note)+' · ':''}${g.noApp?(g.inGames?'nas brincadeiras (com os pais)':'com a família, sem app'):g.present?'🟢 entrou':'⏳ falta entrar'}${g.appUnlocked?' · 🔓 app liberado só pra ele/ela':''}</small></span>
    <select aria-label="Adulto ou criança: ${esc(g.name)}" onchange="hostAction('setGuestType',{rosterId:'${g.id}',type:this.value})">
    <option value="adulto" ${g.type!=='crianca'?'selected':''}>Adulto</option>
    <option value="crianca" ${g.type==='crianca'?'selected':''}>Criança 🧒</option></select>
+   ${g.noApp?'':personAppUnlockButtonHtml(g.appUnlocked,`confirmGuestAppUnlock('${g.id}',${g.appUnlocked?'false':'true'})`)}
    ${p?`<button class="secondary" onclick="confirmReleaseGuest('${g.id}')">Liberar nome</button>`:''}
    <button class="secondary" onclick="renameGuestById('${g.id}')">✏️ Nome</button>
    ${g.noApp?`<button class="secondary" onclick="hostAction('includeGuestInGames',{rosterId:'${g.id}',include:${g.inGames?'false':'true'}})">${g.inGames?'Tirar das brincadeiras':'🎁 Incluir nas brincadeiras'}</button>`:''}
@@ -3271,7 +3302,8 @@ function renderHost(){
  const freePeople = S.people.filter(p=>!p.rosterId);
  const freeHtml = freePeople.length ? `<div class="house-title">👤 Fora da lista</div>`+
   freePeople.map(p=>`<div class="person-row"><span class="who"><b>${esc(p.name)}${p.type==='crianca'?' 🧒':''}</b>
-  <small>${p.present?'🟢 entrou · ':''}${p.house?'Casa '+p.house:'sem casa'}</small></span>
+  <small>${p.present?'🟢 entrou · ':''}${p.house?'Casa '+p.house:'sem casa'}${p.appUnlocked?' · 🔓 app liberado só pra ele/ela':''}</small></span>
+  ${personAppUnlockButtonHtml(p.appUnlocked,`confirmFreeAppUnlock('${p.id}',${p.appUnlocked?'false':'true'})`)}
   <select aria-label="Casa de ${esc(p.name)}" onchange="hostAction('setGuestHouse',{personId:'${p.id}',house:this.value})">
   <option value="">sem casa</option>${(S.houses||[]).map(h=>`<option value="${h.house}" ${p.house===h.house?'selected':''}>Casa ${h.house}</option>`).join('')}</select>
   <select aria-label="Adulto ou criança: ${esc(p.name)}" onchange="hostAction('setGuestType',{personId:'${p.id}',type:this.value})">
@@ -3334,7 +3366,7 @@ function renderHost(){
  ${momentHtml(false)?`<div class="span2">${momentHtml(false)}</div>`:''}
  <div class="card host-section span2" id="host-pessoas"><h2>👥 Pessoas — lista oficial (${entered}/${rosterTotal} já entraram)</h2>
   <div class="${S.appLocked?'warn':'okmsg'}"><b>${S.appLocked?'🔒 Aplicativo bloqueado (pré-lançamento)':'🎉 Aplicativo liberado para a família'}</b><br>
-  ${S.appLocked?'Você, anfitrião, pode liberar agora mesmo — não precisa esperar a contagem regressiva nem o horário da festa.':'A família já está dentro da festa. Se precisar, dá para bloquear de novo aqui.'}
+  ${S.appLocked?'Você, anfitrião, pode liberar agora mesmo para todo mundo — ou só para uma pessoa específica, no botão “🔓 Liberar app só pra ele/ela” nas opções dela aqui embaixo. Não precisa esperar a contagem regressiva nem o horário da festa.':'A família já está dentro da festa. Se precisar, dá para bloquear de novo aqui.'}
   ${appLockButtonHtml(true)}</div>
   <p class="muted">Quem já entrou 🟢 e quem falta ⏳, casa por casa. Se alguém pegou o nome errado, <b>libere o nome</b>.</p>
   ${peopleHtml}
@@ -3584,7 +3616,7 @@ function tabbarHtml(){
 }
 function paneHead(title,sub){ return `<div class="pane-head"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`; }
 function renderParticipant(){
- if(S.me&&S.appLocked){ renderPrelaunch(); return; }
+ if(S.me&&myAppLocked()){ renderPrelaunch(); return; }
  if(!S.me){
   if(partToken){ sessionDropped(); return; }
   $('tabbar').innerHTML=''; $('participant').innerHTML='<div class="card">Sessão expirada. <button onclick="show(\'join\')">Entrar de novo</button></div>'; return;
@@ -3907,7 +3939,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-24-liberar-pessoas';
+const APP_VERSION='2026-12-24-liberar-por-pessoa';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
