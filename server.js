@@ -1732,7 +1732,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-24-tia-simone';
+const APP_VERSION = '2026-12-24-liberar-pessoas';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2421,7 +2421,7 @@ app.post('/api/host/action', async (req, res) => {
       } else if (!was && locked) {
         feed('🔒 O Delfesta foi bloqueado pelo anfitrião por enquanto.', 'host');
       }
-      return done({ appLocked: state.appLocked });
+      return done({ appLocked: state.appLocked, message: state.appLocked ? '🔒 Aplicativo bloqueado de novo. A família voltou para a tela de espera.' : '🎉 Aplicativo liberado! A família já caiu direto na festa.' });
     }
     case 'setPhase': {
       if (!['preparacao', 'em_andamento', 'premiacao', 'encerrada'].includes(p.phase)) return fail('Fase inválida.');

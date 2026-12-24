@@ -278,7 +278,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-24-tia-simone' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-24-liberar-pessoas' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -968,7 +968,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-24-tia-simone'") &&
+      home.includes("const APP_VERSION='2026-12-24-liberar-pessoas'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -987,7 +987,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-24-tia-simone' &&
+      ver.version === '2026-12-24-liberar-pessoas' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1655,10 +1655,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('troca de avatar reflete no estado (URL versionada)',
       dudaState2.me.avatar.kind === 'photo' && /v=\d+/.test(dudaState2.me.avatar.url));
     r = await req('POST', '/api/host/action', { action: 'setAppLocked', locked: false }, host);
-    check('liberar de novo destrava para o resto da suíte', r.status === 200 && r.data.appLocked === false);
+    check('liberar de novo destrava para o resto da suíte', r.status === 200 && r.data.appLocked === false && /liberado/i.test(r.data.message || ''));
     check('front do pré-lançamento sem chave/QR de pagamento',
       homeUx.includes('combina com o Daniel no grupo') &&
-      !/dfsgomes/.test(homeUx) && homeUx.includes('Liberar o app'));
+      !/dfsgomes/.test(homeUx) && homeUx.includes('Liberar o aplicativo agora'));
+    check('anfitrião: botão de liberar aplicativo no topo de Pessoas, perto de liberar nome',
+      homeUx.includes('id="host-pessoas"') &&
+      homeUx.includes('appLockButtonHtml(true)') &&
+      homeUx.includes('antes da contagem regressiva') &&
+      homeUx.indexOf('appLockButtonHtml(true)') > homeUx.indexOf('id="host-pessoas"') &&
+      homeUx.indexOf('appLockButtonHtml(true)') < homeUx.indexOf('${peopleHtml}'));
 
     // limite de 2 pedidos na fila por pessoa
     await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);

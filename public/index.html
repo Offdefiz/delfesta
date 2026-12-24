@@ -1705,7 +1705,7 @@ async function guardedAction(fn){
 async function hostAction(action,payload={}){
  return guardedAction(async()=>{
  try{ const r=await post('/api/host/action',{action,opId:opId(),...payload},hostToken); /* campos preservados: ação não apaga o que estava digitado */
- if(r.warning) msg(r.warning,'warn'); else if(HOST_FEEDBACK[action]!=='') msg(HOST_FEEDBACK[action]||'Salvo! ');
+ if(r.warning) msg(r.warning,'warn'); else if(r.message) msg(r.message); else if(HOST_FEEDBACK[action]!=='') msg(HOST_FEEDBACK[action]||'Salvo! ');
  await refresh(true); return r;
  }catch(e){ msg('Não deu: '+e.message,'err'); await refresh(true); }
  });
@@ -3132,6 +3132,13 @@ function confirmReleaseGuest(rosterId){
 function hostPanelButton(panel,label,sub){
  return `<button type="button" class="${hostPanel===panel?'on':''}" aria-expanded="${hostPanel===panel}" onclick="toggleHostPanel('${panel}')">${label}<small>${sub}</small></button>`;
 }
+/* Liberar/bloquear o app: só anfitrião, a qualquer hora — não precisa
+ esperar a contagem regressiva. Mesmo botão no cockpit e no topo da
+ seção Pessoas, perto das opções de liberar nome de cada participante. */
+function appLockButtonHtml(big){
+ if(S.appLocked) return `<button ${big?'class="big" style="justify-content:center;text-align:center" ':''}onclick="confirmHostAction('Liberar o aplicativo agora, antes da contagem regressiva? Todo mundo cai direto na festa, sem esperar o horário.','setAppLocked',{locked:false},'🎉 Liberar o aplicativo agora')">🎉 Liberar o aplicativo agora</button>`;
+ return `<button class="secondary${big?' big':''}" ${big?'style="justify-content:center;text-align:center" ':''}onclick="confirmHostAction('Bloquear o Delfesta de novo? A família volta para a tela de espera.','setAppLocked',{locked:true},'🔒 Bloquear')">🔒 Bloquear o aplicativo de novo</button>`;
+}
 /* Cockpit do anfitrião (auditoria UX): uma tela só com o que está
  rolando agora + botões prováveis do próximo passo + desfazer última
  ação quando é seguro. Sem caçar seção no meio da festa. */
@@ -3178,12 +3185,10 @@ function hostCockpitHtml(){
  const undo=S.hostUndo?`<button class="secondary" onclick="confirmUndo()">↩ Desfazer: ${esc(S.hostUndo.label)}</button>`:'';
  const contrib=S.contributions||{total:0,count:0};
  lines.unshift(S.appLocked
-  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Libera no dia 24, às 22h.'
+  ?'🔒 <b>App bloqueado</b> para a família (pré-lançamento): nome, avatar, prato, contribuição e espera. Você pode liberar quando quiser, sem esperar a contagem.'
   :'🎉 <b>App liberado</b> para a família.');
  lines.push('🎁 <b>Contribuições declaradas:</b> '+money(contrib.total)+' de '+contrib.count+' pessoa(s) para os presentes.');
- btns.unshift(S.appLocked
-  ?`<button onclick="confirmHostAction('Liberar o Delfesta para a família agora? Todo mundo cai direto na festa.','setAppLocked',{locked:false},'🎉 Liberar o app')">🎉 Liberar o app</button>`
-  :`<button class="secondary" onclick="confirmHostAction('Bloquear o Delfesta de novo? A família volta para a tela de espera.','setAppLocked',{locked:true},'🔒 Bloquear')">🔒 Bloquear o app</button>`);
+ btns.unshift(appLockButtonHtml(false));
  return `<div class="card cockpit" id="host-cockpit"><h2>🎛 Agora na festa</h2>
  <div class="now">${lines.map(l=>'<div>'+l+'</div>').join('')}</div>
  <div class="row" style="margin-top:12px;flex-wrap:wrap">${btns.join('')}${undo}</div>
@@ -3328,6 +3333,9 @@ function renderHost(){
  ${panelHtml}
  ${momentHtml(false)?`<div class="span2">${momentHtml(false)}</div>`:''}
  <div class="card host-section span2" id="host-pessoas"><h2>👥 Pessoas — lista oficial (${entered}/${rosterTotal} já entraram)</h2>
+  <div class="${S.appLocked?'warn':'okmsg'}"><b>${S.appLocked?'🔒 Aplicativo bloqueado (pré-lançamento)':'🎉 Aplicativo liberado para a família'}</b><br>
+  ${S.appLocked?'Você, anfitrião, pode liberar agora mesmo — não precisa esperar a contagem regressiva nem o horário da festa.':'A família já está dentro da festa. Se precisar, dá para bloquear de novo aqui.'}
+  ${appLockButtonHtml(true)}</div>
   <p class="muted">Quem já entrou 🟢 e quem falta ⏳, casa por casa. Se alguém pegou o nome errado, <b>libere o nome</b>.</p>
   ${peopleHtml}
   ${freeHtml}
@@ -3899,7 +3907,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-24-tia-simone';
+const APP_VERSION='2026-12-24-liberar-pessoas';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
