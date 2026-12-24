@@ -158,6 +158,32 @@
  .install-box b{font-family:var(--font-display);font-size:19px;color:var(--pine)}
  .install-box p{color:var(--muted);font-size:15px;margin:6px 0 10px}
  .install-box button{width:100%;justify-content:center}
+ .notification-banner{border:2px solid var(--mustard);box-shadow:0 14px 34px rgba(90,55,10,.16)}
+ .notification-banner h2{margin-top:0}
+ .notification-actions{display:grid;gap:10px;margin-top:12px}
+ .notification-actions button{width:100%;justify-content:center}
+ .notification-status-list{margin:10px 0}
+ .notification-status-row{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid rgba(16,22,19,.08)}
+ .notification-status-row:last-child{border-bottom:0}
+ .notification-status-row .who{flex:1;min-width:0}
+ .notification-status-row .who b{display:block}
+ .notification-status-row .who small{display:block;color:#3f4a63;font-weight:650}
+ .notification-pill{flex:none;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:800;background:rgba(217,164,65,.22);color:#5a3d00}
+ .notification-pill.active{background:rgba(46,158,104,.2);color:#14532d}
+ .notification-pill.denied,.notification-pill.unsupported{background:rgba(200,85,61,.16);color:#7c2d12}
+ html[data-theme="dark"] body:not([data-view="telao"]) .notification-status-row{border-bottom-color:rgba(255,255,255,.12)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .notification-status-row .who small{color:#c6cede}
+ html[data-theme="dark"] body:not([data-view="telao"]) .notification-pill{color:#f2d492}
+ html[data-theme="dark"] body:not([data-view="telao"]) .notification-pill.active{color:#a7f3c7}
+ html[data-theme="dark"] body:not([data-view="telao"]) .notification-pill.denied,html[data-theme="dark"] body:not([data-view="telao"]) .notification-pill.unsupported{color:#ffc4b2}
+ .preparty-mission{border:2px solid rgba(31,92,77,.35)}
+ .preparty-mission label{font-weight:800}
+ .preparty-mission textarea{min-height:84px;resize:vertical}
+ .preparty-answer{padding:10px 2px;border-bottom:1px solid rgba(16,22,19,.08)}
+ .preparty-answer:last-child{border-bottom:0}
+ .preparty-answer small{display:block;color:#3f4a63;font-weight:650;margin-top:3px}
+ html[data-theme="dark"] body:not([data-view="telao"]) .preparty-answer{border-bottom-color:rgba(255,255,255,.12)}
+ html[data-theme="dark"] body:not([data-view="telao"]) .preparty-answer small{color:#c6cede}
  .install-steps{display:flex;gap:8px;align-items:stretch;margin-top:8px}
  .install-steps div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;
  padding:10px 8px;text-align:center;font-size:14px;font-weight:700;color:var(--ink)}
@@ -1444,7 +1470,7 @@ async function refresh(force){
  $('partyName').textContent=S.party?S.party.name:'';
  if(changed){
  if(view==='host') preserveRender(renderHost);
- if(view==='participant') preserveRender(renderParticipant);
+ if(view==='participant'){ preserveRender(renderParticipant); reportNotificationStatus(); }
  if(view==='telao') renderTelao();
  flashChangedHouses(prevHouses);
  maybeConfetti();
@@ -2027,13 +2053,14 @@ function renderPrelaunch(){
    <button class="secondary" style="width:100%" onclick="contribEditOpen=true;preserveRender(renderParticipant)">${pre.contribution?'Editar minha contribuição':'🎁 Contribuir com os presentes'}</button>
    ${familyCarouselHtml()}
   </div>
+  ${pushBannerHtml()}
+  ${prepartyMissionHtml()}
   <div class="card"><h2>Configuração</h2>
    <p class="muted">Aparência do app neste aparelho: claro, escuro ou seguir o aparelho.</p>
    ${themePickerHtml()}</div>
   ${contributionsHtml()}
   <div class="card"><h2>Acontecendo</h2>${feedHtml()}</div>
   ${installInviteHtml()}
-  ${pushCardHtml()}
   <details class="mais"><summary>Mais</summary>
    <div class="list-row"><span class="who"><b>Anfitrião</b><small>Só para quem conduz a festa, com código próprio.</small></span>
    <button class="secondary" onclick="openHostFromApp()">Abrir</button></div>
@@ -3257,6 +3284,7 @@ function renderHost(){
   <button type="button" onclick="hostScrollTo('host-conduzir')">Conduzir</button>
   <button type="button" onclick="toggleHostPanel('delfins')">Delfins e karaokê</button>
   <button type="button" onclick="hostScrollTo('host-pessoas')">Pessoas</button>
+  <button type="button" onclick="hostScrollTo('host-missao-pre-festa')">Missão pré-festa</button>
   <button type="button" onclick="openHostConfig()">Configurações</button>
   <button type="button" onclick="hostScrollTo('host-feed')">Acontecendo</button>
  </nav>
@@ -3264,7 +3292,8 @@ function renderHost(){
   <div class="status-strip">
   <span class="pill">👥 ${entered}/${rosterTotal} já entraram</span>
   <span class="pill">${S.moment?'▶ momento aberto':'⏸ sem momento aberto'}</span>
-  <span class="pill">🔔 ${S.pushSubscribers||0} com notificação</span>
+  <span class="pill">🔔 ${S.notificationStatus?S.notificationStatus.active+' de '+S.notificationStatus.total+' com notificação':(S.pushSubscribers||0)+' com notificação'}</span>
+  <span class="pill">🎯 ${(S.prepartyMissions||[]).length} missão(ões) pré-festa</span>
   ${(S.pendingPoints||[]).length?`<span class="pill">⭐ ${S.pendingPoints.length} ponto(s) pendente(s)</span>`:''}
   <span class="pill">Delfins ${S.economy&&S.economy.enabled?'ligados':'desligados'}</span>
   <span class="pill">🎤 Karaokê: ${(S.karaoke&&S.karaoke.queue||[]).length} na fila</span>
@@ -3309,6 +3338,9 @@ function renderHost(){
   <input id="newGuestNote" placeholder="Identificador (ex.: marido da... / tia...)"></div>
   <button onclick="addGuestHost()">➕ Adicionar à lista</button>
  </div>
+ <div class="card host-section span2" id="host-missao-pre-festa"><h2>🎯 Missão pré-festa — respostas</h2>
+  ${prepartyMissionsHostHtml()}
+ </div>
  <details class="card settings host-section" id="host-config"><summary>⚙️ Configurações — códigos, missões, avisos</summary>
   <h3>🔑 Código da festa</h3>
   <p class="muted">Atual: <b>${esc(S.party.code||'')}</b>. Trocar vale na hora para quem ainda vai entrar; quem já entrou continua dentro.</p>
@@ -3334,7 +3366,7 @@ function renderHost(){
   ${m.done?'<span>✅ cumprida</span>':`<button onclick="hostAction('markMissionDone',{missionId:'${m.id}',points:10})">Cumprida (+10 pra casa)</button>`}</div>`).join('')||'<p class="muted">Nenhuma missão individual distribuída.</p>'}
   <button class="secondary" onclick="hostAction('distributeMissions')">Distribuir missões individuais em silêncio</button>
   <h3>🔔 Avisos no celular</h3>
-  <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada.</p>
+  ${notificationStatusHtml()}
   <input id="pushTitle" placeholder="Título (ex.: Delfesta 🎉)" maxlength="80">
   <textarea id="pushBody" rows="2" placeholder="Texto do aviso (ex.: A votação abriu! 👉)" maxlength="240"></textarea>
   <button onclick="sendBroadcast()">📣 Enviar aviso para todos</button>
@@ -3867,7 +3899,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-23-android-branco-erro';
+const APP_VERSION='2026-12-23-status-notificacoes';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -4604,41 +4636,101 @@ if('serviceWorker' in navigator&&!isInApk()){
  Android/Chrome: funciona no navegador e no app instalado.
  iPhone: só com o app na tela inicial (iOS 16.4+) — fora disso,
  mostramos o caminho em vez de prometer o que o Safari não faz. */
-let pushState='checking'; /* checking|unsupported|ios-install|default|denied|subscribed */
+let pushState='checking'; /* checking|unsupported|ios-install|default|denied|subscribed|apk */
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let notificationReportSentFor='';
+function notificationReportStatus(){
+ if(isInApk()||pushState==='apk') return 'apk';
+ if(pushState==='subscribed') return 'granted';
+ if(['denied','default','ios-install','unsupported'].includes(pushState)) return pushState;
+ return '';
+}
+/* Conta pro servidor só o estado da permissão deste aparelho (sem
+   endpoint/token), para o anfitrião ver quem ativou. Uma vez por
+   abertura e de novo se o estado mudar; polling não repete. */
+async function reportNotificationStatus(force){
+ const status=notificationReportStatus();
+ if(!status||!partToken||IS_HOST_ROUTE||IS_TELAO_ROUTE) return;
+ const personId=(S&&S.me&&S.me.id)||'';
+ if(!personId) return;
+ const key=personId+'|'+status;
+ if(!force&&notificationReportSentFor===key) return;
+ notificationReportSentFor=key;
+ try{ await post('/api/push/status-report',{status},partToken); }
+ catch(e){ if(notificationReportSentFor===key) notificationReportSentFor=''; }
+}
 async function refreshPushState(){
- if(!pushSupported()){ pushState=(isIos()&&!isStandalone())?'ios-install':'unsupported'; }
+ if(isInApk()){ pushState='apk'; }
+ else if(!pushSupported()){ pushState=(isIos()&&!isStandalone())?'ios-install':'unsupported'; }
  else if(Notification.permission==='denied') pushState='denied';
  else{
  try{
  const reg=await navigator.serviceWorker.ready;
  const sub=await reg.pushManager.getSubscription();
  pushState=sub?'subscribed':'default';
- }catch{ pushState='default'; }
+ }catch(e){ pushState='default'; }
  }
  renderPushBox();
+ reportNotificationStatus();
+ if(view==='participant'&&S&&S.me) preserveRender(renderParticipant);
 }
-function pushCardInner(){
+function pushBannerDismissedToday(){
+ try{ return localStorage.getItem('delfesta_push_banner_dismissed')===new Date().toDateString(); }catch(e){ return false; }
+}
+function dismissPushBanner(){
+ try{ localStorage.setItem('delfesta_push_banner_dismissed',new Date().toDateString()); }catch(e){}
+ preserveRender(renderParticipant);
+}
+function pushCardInner(context){
  /* No APK o push é nativo (Firebase), não o do navegador: nada de
     mostrar "não suporta" para quem já está no aplicativo certo. */
- if(isInApk()) return '<p class="okmsg"> Você está no aplicativo do Delfesta: os avisos da festa chegam por aqui. Se o Android perguntar, permita as notificações do Delfesta.</p>';
- if(pushState==='subscribed') return '<p class="okmsg"> Notificações ativadas neste aparelho. Os avisos da festa chegam por aqui!</p>';
- if(pushState==='denied') return '<p class="muted"> Notificações bloqueadas neste aparelho. Para liberar, abra as configurações do navegador/app e permita notificações do Delfesta.</p>';
- if(pushState==='ios-install') return '<p class="muted"> No iPhone, as notificações funcionam com o Delfesta na tela inicial: toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui dentro.</p>';
- if(pushState==='unsupported') return '<p class="muted"> Este navegador não suporta notificações do Delfesta.</p>';
+ if(isInApk()||pushState==='apk') return '<p class="okmsg">✅ Você está no aplicativo do Delfesta: os avisos da festa chegam por aqui. Se o Android perguntar, permita as notificações do Delfesta.</p>';
+ if(pushState==='subscribed') return '<p class="okmsg">✅ Notificações ativadas neste aparelho. Os avisos da festa chegam por aqui!</p>';
+ if(pushState==='denied') return '<p class="muted">🔕 Notificações bloqueadas neste aparelho. Para liberar, abra as configurações do navegador/app e permita notificações do Delfesta.</p>';
+ if(pushState==='ios-install') return '<p class="muted">📱 No iPhone, as notificações funcionam com o Delfesta na tela inicial: toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra pelo ícone e ative aqui dentro.</p>';
+ if(pushState==='unsupported') return '<p class="muted">Este navegador não suporta notificações do Delfesta.</p>';
  if(pushState==='checking') return '';
- return `<p class="muted">Receba os avisos da festa neste celular (votação aberta, hora da bugiganga...).</p>
- <button class="big" style="justify-content:center" onclick="enableNotifications()"><span class="ic"></span><span>Ativar notificações</span></button>`;
+ const dismiss=context==='banner'
+  ?'<button class="secondary" onclick="dismissPushBanner()">Agora não</button>':'';
+ return `<p class="muted">Receba os avisos da festa neste celular: quando a votação abrir, quando começar uma brincadeira e na hora de liberar o app.</p>
+ <div class="notification-actions">
+ <button class="big" style="justify-content:center" onclick="enableNotifications()"><span>🔔 Ativar notificações</span></button>
+ ${dismiss}</div>`;
 }
 function pushCardHtml(){
- const inner=pushCardInner();
- return inner?`<div class="card"><h2> Avisos da festa</h2>${inner}</div>`:'';
+ const inner=pushCardInner('card');
+ return inner?`<div class="card"><h2>🔔 Avisos da festa</h2>${inner}</div>`:'';
+}
+/* Banner tipo cookies na espera: bem visível, sem travar nada.
+   "Agora não" esconde só hoje neste aparelho; o card da aba Eu e o
+   da espera depois da liberação continuam existindo. */
+function pushBannerHtml(){
+ if(pushState==='default'&&pushBannerDismissedToday()) return '';
+ const inner=pushCardInner('banner');
+ return inner?`<div class="card notification-banner" role="region" aria-label="Ativar notificações"><h2>🔔 Não fica de fora!</h2>${inner}</div>`:'';
+}
+function notificationStatusHtml(){
+ const ns=S.notificationStatus;
+ if(!ns) return `<p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) com notificação ativada.</p>`;
+ const labels={active:'✅ Ativada',denied:'🔕 Negada',pending:'⏳ Pendente','ios-install':'📱 iPhone',unsupported:'🚫 Não suporta',unknown:'❔ Sem informação'};
+ const when=(at)=>at?new Date(at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+ const rows=(ns.people||[]).map(x=>`<div class="notification-status-row">
+  <span class="who"><b>${esc(x.name)}${x.house?' · Casa '+x.house:''}</b>
+  <small>${esc(x.detail)}${x.devices?' · '+x.devices+' aparelho(s)':''}${x.updatedAt?' · '+when(x.updatedAt):''}</small></span>
+  <span class="notification-pill ${esc(x.status)}">${labels[x.status]||esc(x.status)}</span></div>`).join('');
+ return `<p class="muted"><b>${ns.active} de ${ns.total}</b> cadastrado(s) com notificação ativada
+  (${ns.web} pelo navegador/app instalado · ${ns.android} aparelho(s) Android registrado(s) no APK).
+  Pendentes: ${ns.pending} · negadas: ${ns.denied} · iPhone precisa tela inicial: ${ns.iosInstall} ·
+  sem informação: ${ns.unknown}. Quem ainda não abriu o app depois desta versão pode ficar
+  “sem informação” até abrir; baixar o APK, sozinho, não é rastreado.</p>
+  <div class="notification-status-list">${rows||'<p class="muted">Ninguém cadastrado ainda.</p>'}</div>
+  <p class="muted"><b>${S.pushSubscribers||0}</b> aparelho(s) inscrito(s) no total, contando também quem não está vinculado a um nome.</p>`;
 }
 function renderPushBox(){
  const box=$('pushBox'); if(!box) return;
  const phone=document.body.dataset.device==='phone';
- const inner=pushCardInner();
- box.innerHTML=inner?`<b> Avisos da festa</b>${inner}`:'';
+ const inner=pushCardInner('card');
+ box.innerHTML=inner?`<b>🔔 Avisos da festa</b>${inner}`:'';
  box.classList.toggle('hidden',!(phone&&inner));
 }
 const urlB64ToUint8=(s)=>{
@@ -4650,7 +4742,8 @@ async function enableNotifications(){
  try{
  if(!pushSupported()){ msg('Este aparelho/navegador não suporta notificações aqui.','warn'); return; }
  const permission=await Notification.requestPermission();
- if(permission!=='granted'){ pushState=permission==='denied'?'denied':'default'; renderPushBox(); refresh();
+ if(permission!=='granted'){ pushState=permission==='denied'?'denied':'default'; renderPushBox(); reportNotificationStatus(true);
+ if(view==='participant') preserveRender(renderParticipant); refresh();
  msg('Sem permissão, sem notificação — você pode ativar depois nas configurações.','warn'); return; }
  const reg=await navigator.serviceWorker.ready;
  let sub=await reg.pushManager.getSubscription();
@@ -4660,10 +4753,81 @@ async function enableNotifications(){
  }
  const token=view==='host'?hostToken:partToken;
  const r=await post('/api/push/subscribe',{subscription:sub.toJSON()},token||undefined);
- pushState='subscribed'; renderPushBox(); refresh();
+ pushState='subscribed'; renderPushBox(); reportNotificationStatus(true);
+ if(view==='participant') preserveRender(renderParticipant); refresh();
  msg(r.welcomeSent?' Pronto! A notificação de boas-vindas já está a caminho deste celular.'
  :' Notificações ativadas neste aparelho!');
- }catch(e){ msg('Não consegui ativar: '+e.message,'err'); }
+ }catch(e){ reportNotificationStatus(true); msg('Não consegui ativar: '+e.message,'err'); }
+}
+/* Missão pré-festa na espera: 3 respostas rápidas, +10 uma vez.
+   Dá para deixar para depois sem travar; volta pelo botão compacto. */
+let prepartyEditOpen=false;
+function prepartyDismissed(){
+ try{ return sessionStorage.getItem('delfesta_preparty_dismissed')==='1'; }catch(e){ return false; }
+}
+function dismissPrepartyMission(){
+ try{ sessionStorage.setItem('delfesta_preparty_dismissed','1'); }catch(e){}
+ preserveRender(renderParticipant);
+}
+function reopenPrepartyMission(){
+ try{ sessionStorage.removeItem('delfesta_preparty_dismissed'); }catch(e){}
+ prepartyEditOpen=true; preserveRender(renderParticipant);
+}
+function prepartyMissionHtml(){
+ const mine=(S&&S.me&&S.me.prepartyMission)||null;
+ if(mine&&!prepartyEditOpen){
+  return `<div class="card preparty-mission"><h2>🎯 Missão pré-festa completa!</h2>
+  <p class="okmsg">✅ +10 delfins já caíram na sua carteira.</p>
+  <p><b>🎵 Música:</b> ${esc(mine.song)}<br>
+  <b>⏰ Vai atrasar:</b> ${esc(mine.lateName)}<br>
+  <b>😂 Mico/frase:</b> ${esc(mine.story)}</p>
+  <p class="muted">Só o anfitrião vê suas respostas. Dá para editar até o app liberar, dia 24 às 22h.</p>
+  <button class="secondary" style="width:100%" onclick="prepartyEditOpen=true;preserveRender(renderParticipant)">Editar minhas respostas</button></div>`;
+ }
+ if(!mine&&prepartyDismissed()){
+  return `<div class="card preparty-mission"><h2>🎯 Missão pré-festa</h2>
+  <p class="muted">Três respostas rápidas valendo <b>+10 delfins</b>. Sem pressa — faz quando quiser.</p>
+  <button class="big" style="width:100%;justify-content:center" onclick="reopenPrepartyMission()"><span>Fazer a missão (+10 delfins)</span></button></div>`;
+ }
+ const options=(S.prepartyLateOptions||[]).map(g=>
+  `<option value="${esc(g.id)}" ${mine&&mine.lateRosterId===g.id?'selected':''}>${esc(g.name)} · Casa ${g.house}</option>`).join('');
+ return `<div class="card preparty-mission"><h2>🎯 Missão pré-festa</h2>
+ <p class="muted">Três respostas rápidas valendo <b>+10 delfins</b> uma única vez. Só o anfitrião vê o que você responder.</p>
+ <label for="prepartySong">🎵 Que música não pode faltar amanhã?</label>
+ <input id="prepartySong" maxlength="120" placeholder="Ex.: Evidências" autocomplete="off" value="${mine?esc(mine.song):''}">
+ <label for="prepartyLate">⏰ Quem da família vai chegar mais atrasado?</label>
+ <select id="prepartyLate"><option value="">Escolhe uma pessoa…</option>${options}</select>
+ <label for="prepartyStory">😂 Conta um mico leve ou uma frase clássica da família</label>
+ <textarea id="prepartyStory" maxlength="280" placeholder="Aquela história ou frase que todo mundo reconhece…">${mine?esc(mine.story):''}</textarea>
+ <div class="notification-actions">
+ <button class="big" style="justify-content:center" onclick="submitPrepartyMission()"><span>${mine?'Salvar respostas':'Completar missão (+10 delfins)'}</span></button>
+ ${mine?'<button class="secondary" onclick="prepartyEditOpen=false;preserveRender(renderParticipant)">Voltar</button>'
+       :'<button class="secondary" onclick="dismissPrepartyMission()">Deixar para depois</button>'}
+ </div></div>`;
+}
+async function submitPrepartyMission(){
+ const song=$('prepartySong').value.trim();
+ const lateRosterId=$('prepartyLate').value;
+ const story=$('prepartyStory').value.trim();
+ if(song.length<2){ msg('Conta qual música não pode faltar amanhã.','warn'); return; }
+ if(!lateRosterId){ msg('Escolhe quem da família vai chegar mais atrasado.','warn'); return; }
+ if(story.length<3){ msg('Conta um mico leve ou uma frase clássica da família.','warn'); return; }
+ const r=await partAction('prepartyMission',{song,lateRosterId,story});
+ if(r){ prepartyEditOpen=false; try{ sessionStorage.removeItem('delfesta_preparty_dismissed'); }catch(e){} preserveRender(renderParticipant); }
+}
+function prepartyMissionsHostHtml(){
+ const list=S.prepartyMissions||[];
+ if(!list.length) return '<p class="muted">Ninguém completou ainda. As respostas aparecem aqui, só para você — nada vai pro telão antes da festa.</p>';
+ const lateCounts={};
+ list.forEach(m=>{ lateCounts[m.lateName]=(lateCounts[m.lateName]||0)+1; });
+ const topLate=Object.entries(lateCounts).sort((a,b)=>b[1]-a[1]).slice(0,3)
+  .map(([name,n])=>esc(name)+' ('+n+')').join(' · ');
+ return `<p class="muted"><b>${list.length}</b> resposta(s) até agora. Palpites de atraso mais votados: <b>${topLate}</b>.
+  As músicas ficam aqui para você puxar no karaokê quando quiser — nada entra na fila sozinho.</p>
+ ${list.map(m=>`<div class="preparty-answer"><b>${esc(m.name)}${m.house?' · Casa '+m.house:''}</b>
+  <small>🎵 ${esc(m.song)}</small>
+  <small>⏰ Atraso: ${esc(m.lateName)}</small>
+  <small>😂 ${esc(m.story)}</small></div>`).join('')}`;
 }
 let broadcastBusy=false;
 async function sendBroadcast(){

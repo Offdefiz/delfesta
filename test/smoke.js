@@ -175,8 +175,63 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       (famRes.headers.get('cache-control') || '').includes('private'));
     r = await req('POST', '/api/host/action', { action: 'removeFamilyPhoto', photoId: famId }, host);
     check('anfitrião remove foto do carrossel', r.status === 200 && r.data.familyPhotos === 0);
+    // missão pré-festa na espera (app bloqueado): +10 uma vez, editável
+    r = await req('POST', '/api/participant/action',
+      { action: 'prepartyMission', song: 'Evidências', lateRosterId: 'c7-natan', story: 'Frase clássica de teste da família' }, ana);
+    check('missão pré-festa: completa na espera e ganha +10',
+      r.status === 200 && r.data.earned === 10 && r.data.balance === 110 &&
+      r.data.prepartyMission.lateName === 'Natan', JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action',
+      { action: 'prepartyMission', song: 'Cheia de Manias', lateRosterId: 'c7-natan', story: 'Frase clássica editada' }, ana);
+    check('missão pré-festa: editar na espera não paga de novo',
+      r.status === 200 && r.data.earned === 0 && r.data.balance === 110 &&
+      r.data.prepartyMission.song === 'Cheia de Manias', JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action',
+      { action: 'prepartyMission', song: 'X', lateRosterId: 'c7-natan', story: 'ok ok ok' }, ana);
+    check('missão pré-festa: música curta recusada', r.status === 400);
+    r = await req('POST', '/api/participant/action',
+      { action: 'prepartyMission', song: 'Evidências', lateRosterId: 'ninguem', story: 'Frase válida aqui' }, ana);
+    check('missão pré-festa: palpite fora da lista oficial recusado', r.status === 400);
+    r = await req('POST', '/api/participant/action',
+      { action: 'prepartyMission', personId: 'outra-pessoa', song: 'Evidências', lateRosterId: 'c7-natan', story: 'Frase válida aqui' }, ana);
+    check('missão pré-festa: ninguém responde por outra pessoa', r.status === 400);
+    const anaMissionState = (await req('GET', '/api/state', null, ana)).data;
+    const hostMissionState = (await req('GET', '/api/state', null, host)).data;
+    const telaoMissionState = JSON.stringify((await req('GET', '/api/state')).data);
+    check('missão pré-festa: própria resposta visível e opções da lista oficial',
+      anaMissionState.me.prepartyMission.song === 'Cheia de Manias' &&
+      anaMissionState.prepartyLateOptions.length === 24 &&
+      anaMissionState.me.wallet.entries.some((e) => e.reason === 'Missão pré-festa completa' && e.delta === 10));
+    check('missão pré-festa: anfitrião vê respostas, telão não vê nada',
+      hostMissionState.prepartyMissions.length === 1 &&
+      hostMissionState.prepartyMissions[0].story === 'Frase clássica editada' &&
+      !telaoMissionState.includes('Frase clássica editada') &&
+      !telaoMissionState.includes('prepartyMissions') &&
+      !telaoMissionState.includes('prepartyLateOptions'));
+    // status de notificação reportado pelo aparelho (sem endpoint/token)
+    r = await req('POST', '/api/push/status-report', { status: 'default' });
+    check('notificação: reportar sem sessão recusado', r.status === 401);
+    r = await req('POST', '/api/push/status-report', { status: 'inventado' }, ana);
+    check('notificação: status inválido recusado', r.status === 400);
+    r = await req('POST', '/api/push/status-report', { status: 'denied', personId: 'outra-pessoa' }, ana);
+    check('notificação: ninguém reporta por outra pessoa', r.status === 400);
+    r = await req('POST', '/api/push/status-report', { status: 'default' }, ana);
+    check('notificação: aparelho reporta pendente', r.status === 200 && r.data.status === 'default');
+    const hostNotifState = (await req('GET', '/api/state', null, host)).data;
+    check('notificação: anfitrião vê quem está pendente pelo nome',
+      hostNotifState.notificationStatus.total === 1 &&
+      hostNotifState.notificationStatus.pending === 1 &&
+      hostNotifState.notificationStatus.people[0].name === 'Ana' &&
+      hostNotifState.notificationStatus.people[0].status === 'pending',
+      JSON.stringify(hostNotifState.notificationStatus));
+    check('notificação: participante/telão não veem a lista',
+      !JSON.stringify(anaMissionState).includes('notificationStatus') &&
+      !telaoMissionState.includes('notificationStatus'));
     r = await req('POST', '/api/host/action', { action: 'setAppLocked', locked: false }, host);
     check('anfitrião libera o app', r.status === 200 && r.data.appLocked === false);
+    r = await req('POST', '/api/participant/action',
+      { action: 'prepartyMission', song: 'Outra Música', lateRosterId: 'c7-natan', story: 'Tentando editar depois' }, ana);
+    check('missão pré-festa: depois de liberar, resposta congela', r.status === 400);
     r = await req('POST', '/api/join', { name: 'Ana' });
     check('reentrar tocando no nome funciona', r.status === 200 && r.data.token);
     // entrada única: um campo só decide convidado x anfitrião
@@ -192,6 +247,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const beto = r.data.token;
     r = await req('POST', '/api/join', { partyCode: code, name: 'Ceci', type: 'crianca' });
     check('criança entra', r.status === 200);
+    const ceci = r.data.token;
 
     // casas são os times: ponto direto pra casa, sem sorteio nenhum
     r = await req('POST', '/api/host/action', { action: 'addPoints', house: 1, value: 10, reason: 'Mímica ao vivo' }, host);
@@ -222,7 +278,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-23-android-branco-erro' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-23-status-notificacoes' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -375,11 +431,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await req('POST', '/api/push/subscribe', { subscription: fakeSub('gone-beto') }, beto);
     r = await req('GET', '/api/state', null, host);
     check('push: anfitrião vê contagem de inscritos (2)', r.data.pushSubscribers === 2, 'n=' + r.data.pushSubscribers);
+    await req('POST', '/api/push/status-report', { status: 'ios-install' }, ceci);
+    r = await req('GET', '/api/state', null, host);
+    const notifByName = Object.fromEntries(r.data.notificationStatus.people.map((x) => [x.name, x]));
+    check('notificação: inscrição vinculada conta como ativada pelo nome',
+      r.data.notificationStatus.total === 3 && r.data.notificationStatus.active === 2 &&
+      notifByName.Ana.status === 'active' && notifByName.Ana.channels.includes('web') &&
+      notifByName.Beto.status === 'active' && notifByName.Ceci.status === 'ios-install',
+      JSON.stringify(r.data.notificationStatus));
+    check('notificação: lista do anfitrião sem endpoint/token/chave',
+      !JSON.stringify(r.data.notificationStatus).includes('push.exemplo') &&
+      !JSON.stringify(r.data.notificationStatus).includes('p256dh'));
     const telaoPush = JSON.stringify((await req('GET', '/api/state')).data);
     const betoPush = JSON.stringify((await req('GET', '/api/state', null, beto)).data);
     check('push: endpoint/chaves NÃO vazam para telão nem participante',
       !telaoPush.includes('push.exemplo') && !betoPush.includes('push.exemplo') &&
-      !telaoPush.includes('privateKey') && !betoPush.includes('pushSubscribers'));
+      !telaoPush.includes('privateKey') && !betoPush.includes('pushSubscribers') &&
+      !telaoPush.includes('notificationStatus') && !betoPush.includes('notificationStatus') &&
+      !betoPush.includes('Frase clássica editada'));
     r = await req('POST', '/api/host/push-broadcast', { title: 'Delfesta', body: 'A votação abriu!' }, ana);
     check('push: participante NÃO dispara broadcast', r.status === 401);
     r = await req('POST', '/api/host/push-broadcast', { title: 'Delfesta 🎉', body: 'A votação abriu!' }, host);
@@ -389,6 +458,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       mockLines().some((m) => m.endpoint.endsWith('/ana') && /votação abriu/.test(m.payload.body)));
     r = await req('GET', '/api/state', null, host);
     check('push: contagem cai após limpeza (1)', r.data.pushSubscribers === 1);
+    check('notificação: inscrição morta removida vira pendente (permissão sem inscrição)',
+      r.data.notificationStatus.active === 1 && r.data.notificationStatus.pending === 1 &&
+      r.data.notificationStatus.people.find((x) => x.name === 'Beto').status === 'pending',
+      JSON.stringify(r.data.notificationStatus));
 
     // lista oficial de convidados (24 pessoas, 7 casas)
     r = await req('POST', '/api/roster', {});
@@ -640,6 +713,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('frontend tem ativar notificações + broadcast do anfitrião',
       home.includes('Ativar notificações') && home.includes('enableNotifications') &&
       home.includes('push-broadcast') && home.includes('Adicionar à Tela de Início'));
+    check('frontend: banner de notificação na espera, dispensável, sem prompt automático',
+      home.includes('function pushBannerHtml') && home.includes('Não fica de fora!') &&
+      home.includes('dismissPushBanner') && home.includes('delfesta_push_banner_dismissed') &&
+      home.includes('reportNotificationStatus') && home.includes('/api/push/status-report'));
+    check('frontend: missão pré-festa na espera e respostas no painel',
+      home.includes('function prepartyMissionHtml') && home.includes('Que música não pode faltar amanhã?') &&
+      home.includes('Quem da família vai chegar mais atrasado?') &&
+      home.includes('Conta um mico leve ou uma frase clássica da família') &&
+      home.includes('host-missao-pre-festa') && home.includes('prepartyMissionsHostHtml'));
+    check('frontend: lista de notificações por nome no painel do anfitrião',
+      home.includes('function notificationStatusHtml') &&
+      home.includes('cadastrado(s) com notificação ativada') &&
+      home.includes('baixar o APK, sozinho, não é rastreado'));
     check('botão de instalar (Android) e instrução iPhone no frontend',
       home.includes('beforeinstallprompt') && home.includes('Instalar sem baixar arquivo') &&
       home.includes('Adicionar à Tela de Início') && home.includes('isStandalone'));
@@ -728,6 +814,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('registro FCM repetido não duplica', r.data.already === true);
     r = await req('POST', '/api/push/fcm-register', { token: 'x' });
     check('token FCM inválido é recusado', r.status === 400);
+    r = await req('POST', '/api/push/fcm-register', { token: 'token-fcm-da-ana-1234567890' }, ana);
+    check('registro FCM vinculado à pessoa aceito', r.status === 200);
+    const hostFcmState = (await req('GET', '/api/state', null, host)).data;
+    const anaNotif = hostFcmState.notificationStatus.people.find((x) => x.name === 'Ana');
+    check('notificação: aparelho Android registrado aparece sem expor token',
+      anaNotif.status === 'active' && anaNotif.channels.includes('android') &&
+      /aparelho Android registrado/i.test(anaNotif.detail) &&
+      !JSON.stringify(hostFcmState.notificationStatus).includes('token-fcm-da-ana'),
+      JSON.stringify(anaNotif));
     check('botão Baixar APK no frontend (só Android)', home.includes('Clique aqui para baixar') && home.includes('/delfesta.apk') && home.includes('chooseOs'));
     check('primeira tela do celular é baixar/instalar (Android APK, iPhone tela inicial)',
       home.includes('id="installGate"') && home.includes('Baixe o nosso') &&
@@ -872,7 +967,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-23-android-branco-erro'") &&
+      home.includes("const APP_VERSION='2026-12-23-status-notificacoes'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -891,7 +986,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-23-android-branco-erro' &&
+      ver.version === '2026-12-23-status-notificacoes' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1739,6 +1834,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       afterReset.shop.items.length === 17 && afterReset.auction === null &&
       afterReset.economy.enabled === true && afterReset.dishes.length === 12);
     const hostAfterReset = (await stateOf(host));
+    check('resetParty: respostas da missão pré-festa e status sobrevivem',
+      hostAfterReset.prepartyMissions.some((m) => m.name === 'Ana' && m.song === 'Cheia de Manias') &&
+      !!hostAfterReset.notificationStatus);
     check('resetParty: itens do leilão com foto sobrevivem, todos aguardando',
       hostAfterReset.auctionItems.length === 3 &&
       hostAfterReset.auctionItems.every((i) => i.status === 'waiting') &&

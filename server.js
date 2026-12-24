@@ -11,6 +11,7 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.json');
 
 // ---------- estado ----------
+const NOTIFICATION_REPORT_STATUSES = new Set(['granted', 'denied', 'default', 'ios-install', 'unsupported', 'apk']);
 function emptyState() {
   return {
     party: null, // { name, code, codeCustomized, phase, pinSalt, pinHash, createdAt }
@@ -49,6 +50,13 @@ function emptyState() {
     // (só a contagem, e só para o anfitrião). Persiste junto do estado
     // (Supabase), então a chave não troca a cada restart/deploy.
     push: { vapid: null, subscriptions: [], fcmTokens: [] }, // subs web; fcmTokens: { token, personId, role, at }
+    // Último estado de permissão reportado pelo aparelho de cada pessoa
+    // (chave rosterId|personId). Sem endpoint/token: só o status, para o
+    // anfitrião saber quem ativou, quem negou e quem ainda não abriu.
+    notificationReports: {}, // chave -> { personId, rosterId, status, channel, at }
+    // Missão pré-festa (23/12/2026): 3 respostas na espera, +10 uma vez.
+    // Resposta individual é privada: só a própria pessoa e o anfitrião.
+    prepartyMissions: {}, // chave onboarding -> { personId, rosterId, name, house, song, lateRosterId, lateName, story, at, updatedAt }
     stateVersion: 0, // sobe a cada mutação persistida (cliente evita redesenhar à toa)
     processedOps: {}, // opId -> resultado (idempotência de reenvio/duplo toque)
     hostUndo: null, // última ação do anfitrião que dá para desfazer com segurança
@@ -299,6 +307,39 @@ function normalizeState() {
     if (!c || amount < 5 || amount > 20) { delete state.contributions[k]; continue; }
     c.amount = amount;
     c.name = String(c.name || '').slice(0, 40);
+  }
+  if (!state.notificationReports || typeof state.notificationReports !== 'object') state.notificationReports = {};
+  for (const [k, rec] of Object.entries(state.notificationReports)) {
+    if (!rec || typeof rec !== 'object' || !NOTIFICATION_REPORT_STATUSES.has(rec.status)) {
+      delete state.notificationReports[k]; continue;
+    }
+    state.notificationReports[String(k).slice(0, 80)] = {
+      personId: rec.personId ? String(rec.personId).slice(0, 80) : null,
+      rosterId: rec.rosterId ? String(rec.rosterId).slice(0, 80) : null,
+      status: rec.status,
+      channel: ['web', 'android', 'ios'].includes(rec.channel) ? rec.channel : 'web',
+      at: Math.max(0, Math.trunc(Number(rec.at) || 0)) || null,
+    };
+    if (String(k).length > 80) delete state.notificationReports[k];
+  }
+  if (!state.prepartyMissions || typeof state.prepartyMissions !== 'object') state.prepartyMissions = {};
+  for (const [k, m] of Object.entries(state.prepartyMissions)) {
+    if (!m || typeof m !== 'object' || !m.song || !m.lateRosterId || !m.story) {
+      delete state.prepartyMissions[k]; continue;
+    }
+    state.prepartyMissions[String(k).slice(0, 100)] = {
+      personId: m.personId ? String(m.personId).slice(0, 80) : null,
+      rosterId: m.rosterId ? String(m.rosterId).slice(0, 80) : null,
+      name: String(m.name || '').slice(0, 60),
+      house: Math.trunc(Number(m.house)) || null,
+      song: String(m.song).slice(0, 120),
+      lateRosterId: String(m.lateRosterId).slice(0, 80),
+      lateName: String(m.lateName || '').slice(0, 60),
+      story: String(m.story).slice(0, 280),
+      at: Math.max(0, Math.trunc(Number(m.at) || 0)) || null,
+      updatedAt: Math.max(0, Math.trunc(Number(m.updatedAt) || 0)) || null,
+    };
+    if (String(k).length > 100) delete state.prepartyMissions[k];
   }
   // Migração única do pré-lançamento: na divulgação o app nasce
   // bloqueado para a família (nome/avatar/prato/contribuição/espera).
@@ -1279,6 +1320,89 @@ function contributionsView() {
     count: list.length };
 }
 
+// ---------- status de notificação por pessoa (só anfitrião) ----------
+// O aparelho reporta a permissão local; a inscrição vinculada
+// (Web Push ou token FCM com personId) é a prova de que o aviso tem
+// para onde ir. Token FCM sozinho não prova a permissão visual do
+// Android, por isso o rótulo é "aparelho Android registrado".
+function notificationReportKey(person) { return person.rosterId || person.id; }
+function recordNotificationReport(person, status) {
+  if (!state.notificationReports || typeof state.notificationReports !== 'object') state.notificationReports = {};
+  const channel = status === 'apk' ? 'android' : status === 'ios-install' ? 'ios' : 'web';
+  state.notificationReports[notificationReportKey(person)] = {
+    personId: person.id, rosterId: person.rosterId || null, status, channel, at: Date.now(),
+  };
+}
+function notificationStatusView() {
+  const subs = state.push?.subscriptions || [];
+  const fcm = state.push?.fcmTokens || [];
+  const people = (state.people || []).map((person) => {
+    const web = subs.filter((x) => x.personId === person.id);
+    const android = fcm.filter((x) => x.personId === person.id);
+    const report = (state.notificationReports || {})[notificationReportKey(person)] || null;
+    const channels = [...(web.length ? ['web'] : []), ...(android.length ? ['android'] : [])];
+    const devices = web.length + android.length;
+    const stamps = [...web, ...android].map((x) => Number(x.at) || 0);
+    if (report?.at) stamps.push(Number(report.at) || 0);
+    const updatedAt = Math.max(0, ...stamps) || null;
+    let status, detail;
+    if (devices > 0) {
+      status = 'active';
+      detail = web.length && android.length ? 'Ativada no navegador e aparelho Android registrado'
+        : android.length ? 'Aparelho Android registrado (APK)'
+        : 'Ativada neste aparelho';
+    } else if (!report) {
+      status = 'unknown'; detail = 'Sem informação — ainda não abriu depois desta versão ou não reportou';
+    } else if (report.status === 'denied') {
+      status = 'denied'; detail = 'Permissão negada/bloqueada no aparelho';
+    } else if (report.status === 'ios-install') {
+      status = 'ios-install'; detail = 'iPhone: precisa adicionar à tela inicial e ativar por lá';
+    } else if (report.status === 'unsupported') {
+      status = 'unsupported'; detail = 'Aparelho/navegador não suporta notificação aqui';
+    } else if (report.status === 'granted') {
+      status = 'pending'; detail = 'Permissão concedida, mas a inscrição ainda não chegou';
+    } else if (report.status === 'apk') {
+      status = 'pending'; detail = 'Abriu pelo APK, mas o aparelho Android ainda não registrou';
+    } else {
+      status = 'pending'; detail = 'Ainda não ativou';
+    }
+    return {
+      personId: person.id, rosterId: person.rosterId || null, name: person.name,
+      house: person.house || null, present: !!person.present,
+      status, detail, channels, devices, updatedAt,
+      reportedStatus: report ? report.status : null,
+    };
+  }).sort((a, b) => (a.house || 99) - (b.house || 99) || a.name.localeCompare(b.name, 'pt-BR'));
+  const count = (st) => people.filter((x) => x.status === st).length;
+  return {
+    total: people.length,
+    active: count('active'),
+    web: people.filter((x) => x.channels.includes('web')).length,
+    android: people.filter((x) => x.channels.includes('android')).length,
+    denied: count('denied'), pending: count('pending'),
+    iosInstall: count('ios-install'), unsupported: count('unsupported'),
+    unknown: count('unknown'),
+    devices: subs.length + fcm.length,
+    people,
+  };
+}
+
+function prepartyMissionView(m) {
+  if (!m) return null;
+  const person = m.personId ? personById(m.personId) : null;
+  return {
+    personId: m.personId || null, rosterId: m.rosterId || null,
+    name: person ? person.name : m.name, house: person ? (person.house || null) : (m.house || null),
+    song: m.song, lateRosterId: m.lateRosterId, lateName: m.lateName, story: m.story,
+    at: m.at || null, updatedAt: m.updatedAt || null,
+  };
+}
+function prepartyMissionsView() {
+  return Object.values(state.prepartyMissions || {})
+    .map(prepartyMissionView).filter(Boolean)
+    .sort((a, b) => (a.house || 99) - (b.house || 99) || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 // ---------- visibilidade por papel ----------
 function publicState(role, personId) {
   const s = state;
@@ -1318,6 +1442,9 @@ function publicState(role, personId) {
         .map(([pid, a]) => ({ name: personById(pid)?.name, text: a.text, done: !!a.done, points: a.points })) : [],
     } : null,
     ...(role === 'host' ? { roster: rosterView() } : {}),
+    // Opções do palpite da missão pré-festa: só quem entrou (nunca telão).
+    ...((role === 'participant' || role === 'host')
+      ? { prepartyLateOptions: rosterGuests().map((g) => ({ id: g.id, name: g.name, house: g.house })) } : {}),
     moment: s.moment || null,
     // Motivo de missão secreta nunca sai para telão/participante (inclusive
     // registros antigos já persistidos): vira texto neutro, contagem intacta.
@@ -1398,6 +1525,8 @@ function publicState(role, personId) {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
     out.pendingPoints = s.pendingPoints;
     out.pushSubscribers = (s.push?.subscriptions || []).length + (s.push?.fcmTokens || []).length; // só a contagem
+    out.notificationStatus = notificationStatusView(); // nomes/status, sem endpoint/token
+    out.prepartyMissions = prepartyMissionsView(); // respostas só do anfitrião
     out.hostUndo = s.hostUndo ? { label: s.hostUndo.label } : null;
     // Resumo de carteiras só para o anfitrião ajustar delfins.
     out.wallets = s.people.map((x) => ({ personId: x.id, name: x.name, balance: effectiveBalance(x.id) }));
@@ -1416,6 +1545,11 @@ function publicState(role, personId) {
           contributionSeen: !!rec.contributionAt || !!contrib };
       })(),
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
+      prepartyMission: prepartyMissionView((s.prepartyMissions || {})[onboardingKey(me)] || null),
+      notification: (() => {
+        const rec = (s.notificationReports || {})[notificationReportKey(me)] || null;
+        return rec ? { status: rec.status, channel: rec.channel, at: rec.at } : null;
+      })(),
       team: s.teams?.assignments?.[me.id] || null,
       karaokeSkipUsed: !!(s.karaoke.skipUsed && s.karaoke.skipUsed[me.id]),
       mission: wave ? { role: wave.role, text: wave.text || null, done: !!wave.done, claimed: !!wave.claimed, points: wave.points || 10 }
@@ -1545,7 +1679,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-android-branco-erro';
+const APP_VERSION = '2026-12-23-status-notificacoes';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -1747,6 +1881,9 @@ app.post('/api/push/subscribe', async (req, res) => {
   const existing = state.push.subscriptions.find((s) => s.endpoint === endpoint);
   if (existing) {
     if (personId) existing.personId = personId;
+    existing.at = Date.now();
+    const person = personId ? personById(personId) : null;
+    if (person) recordNotificationReport(person, 'granted');
     save();
     return res.json({ ok: true, already: true });
   }
@@ -1755,6 +1892,8 @@ app.post('/api/push/subscribe', async (req, res) => {
     personId, role: a ? a.role : 'guest', at: Date.now(),
   };
   state.push.subscriptions.push(record);
+  const subscribedPerson = personId ? personById(personId) : null;
+  if (subscribedPerson) recordNotificationReport(subscribedPerson, 'granted');
   save();
   // Boas-vindas na hora: a prova de que funcionou, logo após instalar/ativar.
   let welcomeSent = false;
@@ -1788,11 +1927,16 @@ app.post('/api/push/fcm-register', async (req, res) => {
   const existing = state.push.fcmTokens.find((t) => t.token === token);
   if (existing) {
     if (personId) existing.personId = personId;
+    existing.at = Date.now();
+    const person = personId ? personById(personId) : null;
+    if (person) recordNotificationReport(person, 'apk');
     save();
     return res.json({ ok: true, already: true, fcmConfigured: !!fcmServiceAccount() || !!process.env.PUSH_MOCK_FILE });
   }
   const record = { token, personId, role: a ? a.role : 'guest', at: Date.now() };
   state.push.fcmTokens.push(record);
+  const fcmPerson = personId ? personById(personId) : null;
+  if (fcmPerson) recordNotificationReport(fcmPerson, 'apk');
   save();
   let welcomeSent = false;
   try {
@@ -1810,6 +1954,28 @@ app.post('/api/push/fcm-register', async (req, res) => {
     if (e.code !== 'fcm-off') console.error('FCM boas-vindas falhou:', e.message);
   }
   res.json({ ok: true, welcomeSent, fcmConfigured: !!fcmServiceAccount() || !!process.env.PUSH_MOCK_FILE });
+});
+
+// O aparelho reporta só o estado da permissão (sem endpoint/token).
+// A pessoa vem da sessão autenticada: ninguém escreve status de outro.
+app.post('/api/push/status-report', async (req, res) => {
+  const a = requireParticipant(req, res);
+  if (!a) return;
+  const body = req.body || {};
+  if (JSON.stringify(body).length > 512) {
+    return res.status(400).json({ error: 'Relatório de notificação grande demais.' });
+  }
+  if (body.personId !== undefined && String(body.personId) !== a.personId) {
+    return res.status(400).json({ error: 'Só dá para reportar a notificação da própria sessão.' });
+  }
+  const status = String(body.status || '');
+  if (!NOTIFICATION_REPORT_STATUSES.has(status)) {
+    return res.status(400).json({ error: 'Status de notificação inválido.' });
+  }
+  const person = personById(a.personId);
+  recordNotificationReport(person, status);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, status });
 });
 
 app.post('/api/push/unsubscribe', (req, res) => {
@@ -2123,6 +2289,18 @@ function removePersonData(person) {
   if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== person.id);
   state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== person.id);
   if (state.karaoke.skipUsed) delete state.karaoke.skipUsed[person.id];
+  if (state.prepartyMissions) {
+    delete state.prepartyMissions[onboardingKey(person)];
+    for (const [k, m] of Object.entries(state.prepartyMissions)) {
+      if (m && m.personId === person.id) delete state.prepartyMissions[k];
+    }
+  }
+  if (state.notificationReports) {
+    delete state.notificationReports[notificationReportKey(person)];
+    for (const [k, rec] of Object.entries(state.notificationReports)) {
+      if (rec && rec.personId === person.id) delete state.notificationReports[k];
+    }
+  }
   if (state.push) {
     for (const sub of state.push.subscriptions || []) {
       if (sub.personId === person.id) sub.personId = null;
@@ -2625,6 +2803,8 @@ app.post('/api/host/action', async (req, res) => {
       // teste — são a família já se preparando para a festa de 24/12 às 22h.
       const prelaunch = {
         appLocked: !!state.appLocked, avatars: state.avatars || {},
+        notificationReports: state.notificationReports || {},
+        prepartyMissions: state.prepartyMissions || {},
         contributions: state.contributions || {},
         onboardingRewards: state.onboardingRewards || {},
         familyPhotos: state.familyPhotos || [],
@@ -2637,6 +2817,8 @@ app.post('/api/host/action', async (req, res) => {
       state.appLocked = prelaunch.appLocked;
       state.prelaunchVersion = 2;
       state.avatars = prelaunch.avatars;
+      state.notificationReports = prelaunch.notificationReports;
+      state.prepartyMissions = prelaunch.prepartyMissions;
       state.contributions = prelaunch.contributions;
       state.onboardingRewards = prelaunch.onboardingRewards;
       state.familyPhotos = prelaunch.familyPhotos;
@@ -3067,7 +3249,7 @@ app.post('/api/participant/action', async (req, res) => {
   // Bloqueio do pré-lançamento é do servidor, não só da tela: enquanto
   // bloqueado, só identificação/avatar/prato/contribuição/troca passam.
   const LOCKED_ALLOWED = new Set(['leaveParty', 'confirmDish', 'addDish',
-    'setAvatar', 'declareContribution', 'skipContribution']);
+    'setAvatar', 'declareContribution', 'skipContribution', 'prepartyMission']);
   if (state.appLocked && !LOCKED_ALLOWED.has(action)) {
     return res.status(423).json({ error: 'O Delfesta abre no dia 24, às 22h, quando o anfitrião liberar. 🎄' });
   }
@@ -3210,6 +3392,46 @@ app.post('/api/participant/action', async (req, res) => {
         message: mode === 'none'
           ? 'Tudo bem! +10 delfins por confirmar. A gente se vê na festa!'
           : 'Prato confirmado! +10 delfins na sua carteira.' });
+    }
+    case 'prepartyMission': {
+      // Missão pré-festa: música + palpite de atraso + mico/frase.
+      // +10 uma vez por pessoa/roster (flag em onboardingRewards, que
+      // sobrevive a liberar nome); editar na espera não paga de novo.
+      if (p.personId !== undefined && String(p.personId) !== me.id) {
+        return fail('Só dá para responder a missão da própria sessão.');
+      }
+      const key = onboardingKey(me);
+      const existing = (state.prepartyMissions || {})[key] || null;
+      if (existing && !state.appLocked) {
+        return fail('A missão pré-festa já fechou com a liberação do app — suas respostas ficaram guardadas.');
+      }
+      const clean = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
+      const song = clean(p.song, 120);
+      const story = clean(p.story, 280);
+      if (song.length < 2) return fail('Conta qual música não pode faltar amanhã.');
+      if (story.length < 3) return fail('Conta um mico leve ou uma frase clássica da família.');
+      const late = guestById(String(p.lateRosterId || ''));
+      if (!late) return fail('Escolhe quem da família vai chegar mais atrasado.');
+      if (!state.prepartyMissions || typeof state.prepartyMissions !== 'object') state.prepartyMissions = {};
+      const now = Date.now();
+      state.prepartyMissions[key] = {
+        personId: me.id, rosterId: me.rosterId || null, name: me.name, house: me.house || null,
+        song, lateRosterId: late.id, lateName: late.name, story,
+        at: existing ? existing.at : now, updatedAt: now,
+      };
+      const rec = onboardingRecord(me);
+      let earned = 0;
+      if (!rec.prepartyAt) {
+        rec.prepartyAt = now;
+        credit(me.id, 10, 'Missão pré-festa completa');
+        earned = 10;
+        feed(`🎯 ${me.name} completou a missão pré-festa!`, 'public', me.id);
+      }
+      return done({ earned, balance: effectiveBalance(me.id),
+        prepartyMission: prepartyMissionView(state.prepartyMissions[key]),
+        message: earned
+          ? 'Missão pré-festa completa! +10 delfins na sua carteira. 🎯'
+          : 'Respostas atualizadas — os 10 delfins já tinham caído uma vez.' });
     }
     case 'completeTour': {
       // Tour guiado até o fim: +10 uma vez só. Pular não chama isto;
