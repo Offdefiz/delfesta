@@ -689,7 +689,8 @@ function closeOpenMoment(exceptKind, exceptId) {
 
 // ---------- economia Delfins + karaokê ----------
 // Catálogo curado de clássicos de festa brasileira com karaokê do YouTube
-// verificado em 23/12/2026: oEmbed 200 nos 20 (incorporação permitida pelo
+// verificado em 23/12/2026 (20 iniciais) e ampliado em 24/12/2026 com mais
+// 50, total 70: oEmbed 200 nos 70 (incorporação permitida pelo
 // dono; 401 seria bloqueio) e canais de karaokê com letra/playback. O erro
 // 153 visto no Fire Stick era o Referrer-Policy same-origin do servidor
 // escondendo a origem do player, não bloqueio dos vídeos. Clicar no telão toca o
@@ -715,6 +716,56 @@ const KARAOKE_CATALOG = [
   ['Olhos Coloridos', 'Sandra de Sá', 'soul', 'T4n5qaRVoRU', 'Alysson Peña Karaokê'],
   ['Garçom', 'Reginaldo Rossi', 'brega', 'paEuuY8hyXs', 'Singer! Karaokê'],
   ['Fogo e Paixão', 'Wando', 'brega', 'm7LUThIhxlQ', 'Cante Karaokê'],
+  ['Fio de Cabelo', 'Chitãozinho & Xororó', 'sertanejo', 'AbrHOFCLGwM', 'Clubinho do Karaokê'],
+  ['Menino da Porteira', 'Sérgio Reis', 'sertanejo', 'iyqPhElObUE', 'JJ Karaokê'],
+  ['Telefone Mudo', 'Trio Parada Dura', 'sertanejo', '3N1mWapRMtk', 'G G karaokê Show'],
+  ['Chalana', 'Almir Sater', 'sertanejo', 'mh9QKNshupg', 'JJ Karaokê'],
+  ['Tocando em Frente', 'Almir Sater', 'sertanejo', 'D5Gw7cUujjM', 'Karaokê Show Oficial'],
+  ['Ai Se Eu Te Pego', 'Michel Teló', 'sertanejo', 'bTQra9RZez8', 'Chanson Karaoke - Solte sua voz!'],
+  ['Balada', 'Gusttavo Lima', 'sertanejo', 'AVocBaI4CdI', 'Karaokê Club'],
+  ['Camaro Amarelo', 'Munhoz & Mariano', 'sertanejo', '03YfJcv-j_c', 'Muramatsu Karaoke'],
+  ['Amante Não Tem Lar', 'Marília Mendonça', 'sertanejo', '_ggMLqJU5QE', 'Sfalsin Produções Karaokê'],
+  ['Todo Mundo Vai Sofrer', 'Marília Mendonça', 'sertanejo', 'ydishYbo28U', 'Sfalsin Produções Karaokê'],
+  ['Regime Fechado', 'Simone & Simaria', 'sertanejo', 'teA5EJajt3g', 'Karaokê das Dez'],
+  ['Tá Escrito', 'Grupo Revelação', 'pagode', 'lkyQj8Y7qU4', 'GOOD HOPE BRAZIL'],
+  ['Conselho', 'Almir Guineto', 'samba', 'nbgX861AxXg', 'Yan Figueiredo'],
+  ['Verdade', 'Zeca Pagodinho', 'samba', 'R8f0HoKBbhI', 'DOM Produções e Eventos'],
+  ['Vou Festejar', 'Beth Carvalho', 'samba', 'nfmJ8-WiTUs', 'Karaokê Line'],
+  ['Trem das Onze', 'Adoniran Barbosa', 'samba', 'CbKlYe6nszw', 'DOM Produções e Eventos'],
+  ['O Show Tem Que Continuar', 'Fundo de Quintal', 'samba', 'aRpHRgaTBZM', 'Karaokê Club'],
+  ['Meu Lugar', 'Arlindo Cruz', 'samba', 'oFtg2i0UsCY', 'Alysson Peña Karaokê'],
+  ['Mas Que Nada', 'Jorge Ben Jor', 'samba', 'JW3etkazP-c', 'Karaokê Club'],
+  ['O Que É O Que É', 'Gonzaguinha', 'mpb', '6NxeIEjjYS0', 'DOM Produções e Eventos'],
+  ['Como Nossos Pais', 'Elis Regina', 'mpb', 'f0zT_JwTYt4', 'Clubinho do Karaokê'],
+  ['Romaria', 'Elis Regina', 'mpb', 'GUoqJC4wEEY', 'Karaokê Club'],
+  ['Águas de Março', 'Tom Jobim', 'mpb', 'f53KY6OO1E4', 'Runy Karaoke & Lyrics'],
+  ['Sozinho', 'Caetano Veloso', 'mpb', 'gktA6xDOnx0', 'Sua Voz e Violão'],
+  ['Aquele Abraço', 'Gilberto Gil', 'mpb', 'JYL3B98397Q', 'Karaokê Club'],
+  ['Flor de Lis', 'Djavan', 'mpb', 'CWNiLnjJbt0', 'Karaokê Club'],
+  ['Gostava Tanto de Você', 'Tim Maia', 'soul', 'dcFlNfHHzGs', 'Clubinho do Karaokê'],
+  ['Pais e Filhos', 'Legião Urbana', 'rock', 'HycjqQvu7pM', 'Singer! Karaokê'],
+  ['Pro Dia Nascer Feliz', 'Barão Vermelho', 'rock', 'z0lRJs-PAa0', 'Projeto Ac4'],
+  ['Exagerado', 'Cazuza', 'rock', 'j3ddfgRtBCY', 'Singer! Karaokê'],
+  ['Primeiros Erros', 'Capital Inicial', 'rock', 'TDsQiQuxo_o', 'Viguiba Karaokê'],
+  ['Lanterna dos Afogados', 'Paralamas do Sucesso', 'rock', 'wBDqr6jwoQE', 'Clubinho do Karaokê'],
+  ['Pelados em Santos', 'Mamonas Assassinas', 'rock', '_vvsLBBBP_U', 'Singer! Karaokê'],
+  ['Vira-Vira', 'Mamonas Assassinas', 'rock', 'tgQWn7LslP8', 'Viguiba Karaokê'],
+  ['Whisky a Go Go', 'Roupa Nova', 'pop', 'yLi0bxyvJuI', 'Clubinho do Karaokê'],
+  ['Trem-Bala', 'Ana Vilela', 'pop', 'ImZHX73t75c', 'Karaokê Viny Teclas'],
+  ['Fico Assim Sem Você', 'Claudinho & Buchecha', 'pop', 'TrHy-kPp4zI', 'PARTY TYME KARAOKE em português'],
+  ['Ragatanga', 'Rouge', 'pop', 'ITeucU2ysB0', 'Karaokê Show Oficial'],
+  ['Ilariê', 'Xuxa', 'pop', 'CH0uNaI-mCg', 'Xuxa\'s Karaokê'],
+  ['Segura o Tchan', 'É o Tchan', 'axé', '-cXK9eyZOkk', 'Karaokê Club'],
+  ['Festa', 'Ivete Sangalo', 'axé', 'DhoZ8wbbXkU', 'Clubinho do Karaokê'],
+  ['Eva', 'Banda Eva', 'axé', 'au6pl4bL_e0', 'Singer! Karaokê'],
+  ['Prefixo de Verão', 'Banda Mel', 'axé', 'pSPKGdL4aLA', 'KbooréOkê'],
+  ['Asa Branca', 'Luiz Gonzaga', 'forró', 'HO8AZPOrJqQ', 'Viguiba Karaokê'],
+  ['Eu Só Quero Um Xodó', 'Dominguinhos', 'forró', 'sF1F6GS0ngs', 'Viguiba Karaokê'],
+  ['Rindo à Toa', 'Falamansa', 'forró', 'QDD_zhqG7VI', 'Clubinho do Karaokê'],
+  ['Esperando na Janela', 'Gilberto Gil', 'forró', 'SZxlfv0yRZY', 'Clubinho do Karaokê'],
+  ['Fuscão Preto', 'Almir Rogério', 'brega', '1svunBmw7h8', 'Clubinho do Karaokê'],
+  ['Secretária', 'Amado Batista', 'brega', 'kePBS4bCDvs', 'Karaokê no Tom'],
+  ['Emoções', 'Roberto Carlos', 'romântico', 'nAqt134UnvE', 'Clubinho do Karaokê'],
 ].map(([title, artist, genre, videoId, channel]) => ({
   title, artist, genre, videoId, channel, searchQuery: `${title} ${artist} karaoke`,
 }));
@@ -1679,7 +1730,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-23-status-notificacoes';
+const APP_VERSION = '2026-12-24-karaoke-70';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
