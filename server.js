@@ -289,7 +289,7 @@ function normalizeState() {
   if (!state.teams.assignments) state.teams.assignments = {};
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
   const DISH_HOUSE = { 'Tia Sandra': 2, 'Tia Bia': 6, 'Tia Sônia': 1, 'Bianca': 5,
-    'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7, 'Geovana': 7 };
+    'Sabrina e Lucas': 3, 'Daniel e Letícia': 1, 'Geovanna': 7, 'Geovana': 7, 'Tia Simone': 8 };
   if (!state.onboardingRewards || typeof state.onboardingRewards !== 'object') state.onboardingRewards = {};
   if (!state.avatars || typeof state.avatars !== 'object') state.avatars = {};
   for (const [k, a] of Object.entries(state.avatars)) {
@@ -360,10 +360,10 @@ function normalizeState() {
   state.familyPhotos = state.familyPhotos.filter((f) => f && f.id && validFamilyPhoto(f.photo)).slice(0, 12);
   state.familyPhotosSeeded = !!state.familyPhotosSeeded;
   if (Array.isArray(state.dishes)) {
-    for (const d of state.dishes) if (d.house === undefined) d.house = DISH_HOUSE[d.who] || null;
+    for (const d of state.dishes) if (d.house === undefined || d.house === null) d.house = DISH_HOUSE[d.who] || null;
     for (const d of state.dishes) if (d.who === 'Mamis') d.who = 'Tia Sandra';
     for (const d of state.dishes) {
-      if (!Array.isArray(d.rosterIds)) d.rosterIds = DISH_ROSTER_IDS[d.who] ? [...DISH_ROSTER_IDS[d.who]] : [];
+      if (!Array.isArray(d.rosterIds) || (!d.rosterIds.length && DISH_ROSTER_IDS[d.who])) d.rosterIds = DISH_ROSTER_IDS[d.who] ? [...DISH_ROSTER_IDS[d.who]] : [];
     }
   }
   // Migração única da ceia (23/12/2026): lista nova do Daniel para a
@@ -523,6 +523,7 @@ const ROSTER = [
   { id: 'c6-melissa', name: 'Melissa', house: 6, type: 'crianca' },
   { id: 'c7-geovana', name: 'Geovana', house: 7 },
   { id: 'c7-natan', name: 'Natan', house: 7, note: 'marido da Geovana' },
+  { id: 'c8-simone', name: 'Tia Simone', house: 8, note: 'banca as bebidas de longe' },
 ];
 // Ceia pré-setada x lista oficial: o "who" da lista da família usa
 // apelido/casal; aqui mora a correlação com quem entra pelo app.
@@ -535,6 +536,7 @@ const DISH_ROSTER_IDS = {
   'Daniel e Letícia': ['c1-daniel', 'c1-leticia'],
   'Geovanna': ['c7-geovana'],
   'Geovana': ['c7-geovana'],
+  'Tia Simone': ['c8-simone'],
 };
 // Lista oficial da ceia, atualizada por Daniel em 23/12/2026 (festa
 // 24/12 às 22h). Tia Simone banca as bebidas de longe.
@@ -1730,7 +1732,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-24-karaoke-70';
+const APP_VERSION = '2026-12-24-tia-simone';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };

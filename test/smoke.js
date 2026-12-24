@@ -117,7 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // pré-lançamento: convidado não digita código nenhum; app nasce
     // bloqueado e só o anfitrião libera (24/12 às 22h, sem relógio).
     r = await req('POST', '/api/roster', {});
-    check('pré-lançamento: lista de nomes abre sem código', r.status === 200 && r.data.guests.length === 24 && r.data.appLocked === true);
+    check('pré-lançamento: lista de nomes abre sem código', r.status === 200 && r.data.guests.length === 25 && r.data.appLocked === true);
     r = await req('POST', '/api/join', { name: 'Ana', type: 'adulto' });
     check('participante se identifica sem código', r.status === 200 && r.data.token && r.data.appLocked === true && !('personalCode' in r.data));
     const ana = r.data.token;
@@ -200,7 +200,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const telaoMissionState = JSON.stringify((await req('GET', '/api/state')).data);
     check('missão pré-festa: própria resposta visível e opções da lista oficial',
       anaMissionState.me.prepartyMission.song === 'Cheia de Manias' &&
-      anaMissionState.prepartyLateOptions.length === 24 &&
+      anaMissionState.prepartyLateOptions.length === 25 &&
       anaMissionState.me.wallet.entries.some((e) => e.reason === 'Missão pré-festa completa' && e.delta === 10));
     check('missão pré-festa: anfitrião vê respostas, telão não vê nada',
       hostMissionState.prepartyMissions.length === 1 &&
@@ -236,7 +236,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('reentrar tocando no nome funciona', r.status === 200 && r.data.token);
     // entrada única: um campo só decide convidado x anfitrião
     r = await req('POST', '/api/entry', { code: 'natal' });
-    check('entrada única: código da festa abre a lista', r.status === 200 && r.data.kind === 'guest' && r.data.guests.length === 24);
+    check('entrada única: código da festa abre a lista', r.status === 200 && r.data.kind === 'guest' && r.data.guests.length === 25);
     r = await req('POST', '/api/entry', { code: '1234' });
     check('entrada única: código do anfitrião cai no painel', r.status === 200 && r.data.kind === 'host' && !!r.data.token);
     const entryHostState = (await req('GET', '/api/state', null, r.data.token)).data;
@@ -278,7 +278,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-24-karaoke-70' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-24-tia-simone' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -463,12 +463,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       r.data.notificationStatus.people.find((x) => x.name === 'Beto').status === 'pending',
       JSON.stringify(r.data.notificationStatus));
 
-    // lista oficial de convidados (24 pessoas, 7 casas)
+    // lista oficial de convidados (25 pessoas, 8 casas)
     r = await req('POST', '/api/roster', {});
     check('lista oficial abre sem código (pré-lançamento)', r.status === 200);
     const guests = r.data.guests || [];
-    check('lista oficial tem 24 convidados em 7 casas',
-      guests.length === 24 && new Set(guests.map((g) => g.house)).size === 7,
+    check('lista oficial tem 25 convidados em 8 casas',
+      guests.length === 25 && new Set(guests.map((g) => g.house)).size === 8,
       'n=' + guests.length);
     const byHouse = (h) => guests.filter((g) => g.house === h).map((g) => g.name);
     check('casas com a grafia do Daniel',
@@ -478,7 +478,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       byHouse(4).join(',') === 'Lena,Sidney,Maria Luiza,Guilherme,Mariana,Matheus' &&
       byHouse(5).join(',') === 'Bianca,Max,Dom' &&
       byHouse(6).join(',') === 'Ester,Sidclei,Beatriz,Melissa' &&
-      byHouse(7).join(',') === 'Geovana,Natan');
+      byHouse(7).join(',') === 'Geovana,Natan' &&
+      byHouse(8).join(',') === 'Tia Simone');
     check('apelidos/identificadores na lista',
       guests.find((g) => g.id === 'c4-lena').note === 'Gislene' &&
       guests.find((g) => g.id === 'c4-sidney').note === 'tio Sid' &&
@@ -573,13 +574,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // anfitrião: presença por casa, marcação criança, liberar nome
     const hostRoster = (await req('GET', '/api/state', null, host)).data;
     check('anfitrião vê lista completa com presença',
-      hostRoster.roster.length === 24 &&
+      hostRoster.roster.length === 25 &&
       hostRoster.roster.find((g) => g.id === 'c1-leticia').present === true &&
       hostRoster.roster.find((g) => g.id === 'c1-sonia').present === false);
     check('contagem por casa (Casa 1: 2/5, Casa 7: 2/2)',
       hostRoster.houses.find((h) => h.house === 1).present === 2 &&
       hostRoster.houses.find((h) => h.house === 7).present === 2 &&
-      hostRoster.houses.reduce((a, h) => a + h.total, 0) === 24);
+      hostRoster.houses.reduce((a, h) => a + h.total, 0) === 25);
     const telaoHouses = (await req('GET', '/api/state')).data;
     check('telão vê só contagem por casa, sem lista de quem falta',
       Array.isArray(telaoHouses.houses) && telaoHouses.roster === undefined);
@@ -628,7 +629,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'removeGuest', rosterId: extraId }, host);
     check('anfitrião remove convidado da lista', r.status === 200);
     r = await req('POST', '/api/roster', { partyCode: code });
-    check('removido some da entrada (24 de novo)', r.data.guests.length === 24);
+    check('removido some da entrada (25 de novo)', r.data.guests.length === 25);
 
     // Dom nas brincadeiras só se o anfitrião incluir (pool criança, sem "entrar")
     r = await req('POST', '/api/host/action', { action: 'includeGuestInGames', rosterId: 'c5-dom' }, host);
@@ -645,7 +646,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const finalState = (await req('GET', '/api/state')).data;
     check('estado com 2 grupos sorteados, sem impostor/verdades',
       finalState.teams && finalState.impostor === undefined && finalState.truths === undefined);
-    check('placar das 7+ casas no telão', finalState.houses.length >= 7 &&
+    check('placar das 8+ casas no telão', finalState.houses.length >= 8 &&
       finalState.houses.every((h) => typeof h.points === 'number'));
 
     // código da festa: anfitrião troca, inválido é recusado, entrada segue o novo
@@ -658,13 +659,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: '4321' }, host);
     check('anfitrião troca código da festa', r.status === 200 && r.data.partyCode === '4321', JSON.stringify(r.data));
     r = await req('POST', '/api/roster', {});
-    check('lista oficial abre sem código (pré-lançamento)', r.status === 200 && r.data.guests.length === 24);
+    check('lista oficial abre sem código (pré-lançamento)', r.status === 200 && r.data.guests.length === 25);
     r = await req('POST', '/api/join', { rosterId: 'c1-sonia' });
     check('entrada tocando no nome funciona', r.status === 200);
     r = await req('POST', '/api/host/action', { action: 'setPartyCode', code: 'natal' }, host);
     check('anfitrião volta o código para natal', r.status === 200 && r.data.partyCode === 'natal');
     r = await req('POST', '/api/roster', {});
-    check('lista segue aberta sem código', r.status === 200 && r.data.guests.length === 24);
+    check('lista segue aberta sem código', r.status === 200 && r.data.guests.length === 25);
 
     // persistência em arquivo JSON
     await sleep(400);
@@ -967,7 +968,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-24-karaoke-70'") &&
+      home.includes("const APP_VERSION='2026-12-24-tia-simone'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -986,7 +987,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-24-karaoke-70' &&
+      ver.version === '2026-12-24-tia-simone' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1139,7 +1140,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
     check('reset preserva código natal', r.status === 200 && r.data.partyCode === 'natal', JSON.stringify(r.data));
     r = await req('POST', '/api/roster', { partyCode: 'natal' });
-    check('lista abre com natal após reset', r.status === 200 && r.data.guests.length === 24);
+    check('lista abre com natal após reset', r.status === 200 && r.data.guests.length === 25);
 
     // migração única: estado antigo (código aleatório, sem flag) vira natal
     // na carga e persiste; código customizado nunca é sobrescrito.
@@ -1149,7 +1150,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     fs.writeFileSync(dataFile, JSON.stringify(saved));
     await startServer();
     r = await req('POST', '/api/roster', { partyCode: 'natal' });
-    check('migração: código antigo sem flag vira natal na carga', r.status === 200 && r.data.guests.length === 24);
+    check('migração: código antigo sem flag vira natal na carga', r.status === 200 && r.data.guests.length === 25);
     r = await req('POST', '/api/entry', { code: '999999' });
     check('migração: código antigo não é mais aceito na entrada', r.status === 401);
     saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
@@ -1159,7 +1160,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     fs.writeFileSync(dataFile, JSON.stringify(saved));
     await startServer();
     r = await req('POST', '/api/roster', {});
-    check('lista sem código após reinício', r.status === 200 && r.data.guests.length === 24);
+    check('lista sem código após reinício', r.status === 200 && r.data.guests.length === 25);
     r = await req('POST', '/api/entry', { code: '4321' });
     check('migração não sobrescreve código customizado (entrada do anfitrião/festa)',
       r.status === 200 && r.data.kind === 'guest');
@@ -1585,7 +1586,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // dashboard do telão: estatísticas agregadas, sem saldo individual
     const statsState = (await req('GET', '/api/state')).data;
     check('dashboard: stats agregadas no estado público (sem carteira alheia)',
-      statsState.stats && statsState.stats.expected === 24 &&
+      statsState.stats && statsState.stats.expected === 25 &&
       statsState.stats.present >= 3 &&
       statsState.stats.delfins.circulation > 0 &&
       statsState.stats.delfins.transfers >= 1 &&
@@ -1842,7 +1843,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       hostAfterReset.auctionItems.every((i) => i.status === 'waiting') &&
       hostAfterReset.auctionItems.some((i) => i.photoUrl));
     r = await req('POST', '/api/roster', { partyCode: '4321' });
-    check('resetParty: roster preservado (24 convidados)', r.status === 200 && r.data.guests.length === 24);
+    check('resetParty: roster preservado (25 convidados)', r.status === 200 && r.data.guests.length === 25);
     const duda2 = await joinEco('Duda', 'adulto');
     check('resetParty: quem entra de novo começa com 100', (await balOf(duda2)) === 100);
 
