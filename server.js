@@ -844,6 +844,14 @@ const MUSIC_PLAYLIST = [
   ['Verdade', 'Zeca Pagodinho', '3pIWGTx8WFs', 'Universal Music'],
 ].map(([title, artist, videoId, channel]) => ({ title, artist, videoId, channel }));
 const MUSIC_LIMIT_PER_PERSON = 3;
+// Pedido do Daniel (24/12/2026, festa rolando): o Alexander pode
+// adicionar quantas músicas quiser, sem o limite por pessoa. A exceção
+// é amarrada no rosterId (sobrevive a sair/voltar e a liberar nome),
+// não no nome digitado — homônimo sem roster não ganha a exceção.
+const MUSIC_UNLIMITED_ROSTER_IDS = new Set(['c1-alexander']);
+function musicUnlimitedFor(person) {
+  return !!(person && person.rosterId && MUSIC_UNLIMITED_ROSTER_IDS.has(person.rosterId));
+}
 function ensureMusicShapes() {
   if (!state.music || typeof state.music !== 'object') state.music = { queue: [], current: null, seeded: false };
   if (!Array.isArray(state.music.queue)) state.music.queue = [];
@@ -1008,7 +1016,22 @@ async function youtubeKaraokeCandidates(query) {
 // sugestão quando o nome bate.
 async function searchMusicOptions(query, limit = 6) {
   const q = String(query || '').trim().slice(0, 120);
-  if (q.length < 2) return { options: [] };
+  if (q.length < 2) return { options: [], correctedQuery: '' };
+  // Igual ao karaokê: corrige a escrita antes de ir ao YouTube. O nome
+  // certo sai das músicas conhecidas (playlist de pagode + catálogo de
+  // clássicos, só título/artista — o vídeo oferecido continua sendo
+  // música de verdade, nunca o playback de karaokê do catálogo).
+  // "xeia de manias", "deixa acontecerr" e "evidensias" viram o nome
+  // certo e a busca no YouTube já nasce corrigida.
+  const known = [...MUSIC_PLAYLIST, ...KARAOKE_CATALOG]
+    .map((m) => ({ title: m.title, artist: m.artist,
+      score: Math.max(karaokeFuzzyScore(q, m.title),
+        karaokeFuzzyScore(q, `${m.title} ${m.artist}`) * 0.96) }))
+    .sort((a, b) => b.score - a.score);
+  const bestKnown = known[0];
+  const correctedQuery = bestKnown && bestKnown.score >= 0.62
+    ? `${bestKnown.title} ${bestKnown.artist}` : '';
+  const searchQuery = correctedQuery || q;
   const options = [];
   const seen = new Set();
   MUSIC_PLAYLIST.forEach((m, playlistIndex) => {
@@ -1017,15 +1040,26 @@ async function searchMusicOptions(query, limit = 6) {
     if (score >= 0.62 && !seen.has(m.videoId)) {
       seen.add(m.videoId);
       options.push({ videoId: m.videoId, title: m.title, artist: m.artist,
-        channel: m.channel, playlistIndex, source: 'playlist', embeddable: true });
+        channel: m.channel, playlistIndex, source: 'playlist', embeddable: true, score });
     }
   });
-  const candidates = (await youtubeCandidates(q))
+  options.sort((a, b) => b.score - a.score);
+  let candidates = (await youtubeCandidates(searchQuery))
     .filter((c) => !isKaraokeVideo(c.title, c.channel))
-    .map((c) => ({ ...c, score: karaokeFuzzyScore(q, c.title) }))
+    .map((c) => ({ ...c, score: Math.max(karaokeFuzzyScore(searchQuery, c.title),
+      karaokeFuzzyScore(q, c.title) * 0.96) }))
     .filter((c) => c.score >= 0.3)
     .sort((a, b) => b.score - a.score)
     .slice(0, 12);
+  // Corrigida não achou nada tocável: tenta o texto como foi escrito.
+  if (!candidates.length && correctedQuery) {
+    candidates = (await youtubeCandidates(q))
+      .filter((c) => !isKaraokeVideo(c.title, c.channel))
+      .map((c) => ({ ...c, score: karaokeFuzzyScore(q, c.title) }))
+      .filter((c) => c.score >= 0.3)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
+  }
   const checked = await Promise.all(candidates.map(async (c) => ({ ...c, oembed: await youtubeOembed(c.videoId) })));
   for (const c of checked) {
     if (options.length >= limit) break;
@@ -1037,7 +1071,7 @@ async function searchMusicOptions(query, limit = 6) {
       artist: '', channel: c.oembed.author || c.channel || '',
       playlistIndex: null, source: 'youtube', embeddable: true });
   }
-  return { options: options.slice(0, limit) };
+  return { options: options.slice(0, limit).map(({ score, ...o }) => o), correctedQuery };
 }
 async function searchKaraokeOptions(query, limit = 6) {
   const q = String(query || '').trim().slice(0, 120);
@@ -1093,7 +1127,9 @@ async function searchKaraokeVideo(query) {
 }
 
 const START_BALANCE = 100;
-const SKIP_QUEUE_PRICE = 30;
+// Furar fila do karaokê: 40 delfins (25/12/2026, pedido do Daniel;
+// era 30). Pedir música é grátis; delfins novos só por missão secreta.
+const SKIP_QUEUE_PRICE = 40;
 function ensureEconomyShapes() {
   if (!state.economy || typeof state.economy !== 'object') state.economy = { enabled: true, showRanking: false };
   state.economy.enabled = state.economy.enabled !== false;
@@ -1108,6 +1144,14 @@ function ensureEconomyShapes() {
   if (!Array.isArray(state.karaoke.queue)) state.karaoke.queue = [];
   if (!Array.isArray(state.karaoke.history)) state.karaoke.history = [];
   if (!state.karaoke.skipUsed || typeof state.karaoke.skipUsed !== 'object') state.karaoke.skipUsed = {};
+  // Daniel mandou zerar a fila do karaokê em 25/12/2026, com a festa
+  // rolando: na primeira subida desta versão a fila de espera zera uma
+  // única vez (flag persistida; restart não zera de novo). Música
+  // tocando/votação (current) não é cortada.
+  if (!state.karaokeQueueZeroed20261225) {
+    state.karaoke.queue = [];
+    state.karaokeQueueZeroed20261225 = true;
+  }
   if (state.karaoke.current !== null && typeof state.karaoke.current !== 'object') state.karaoke.current = null;
   // Pedido antigo do catálogo (sem vídeo gravado) ganha o karaokê verificado.
   for (const q of state.karaoke.queue) if (!q.videoId) q.videoId = catalogVideoFor(q.title, q.artist);
@@ -1235,8 +1279,9 @@ function closeKaraokeVoting() {
   if (!cur || cur.status !== 'voting') return null;
   const stars = Object.values(cur.votes || {});
   const avg = stars.length ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : 0;
-  const singerEarnedCents = economyOn() && stars.length ? Math.round(avg * 5) : 0;
-  if (singerEarnedCents > 0) creditCents(cur.personId, singerEarnedCents, `Karaokê: cantou "${cur.title}" (${String(avg).replace('.', ',')}★)`);
+  // Delfins novos só por missão secreta (Daniel, 25/12/2026): cantar
+  // não credita mais centavos. Nota e votação seguem valendo.
+  const singerEarnedCents = 0;
   const result = { avg, votes: stars.length, singerEarned: 0, singerEarnedCents };
   state.karaoke.history.unshift({ ...cur, status: 'done', result, finishedAt: Date.now() });
   state.karaoke.history = state.karaoke.history.slice(0, 20);
@@ -1314,9 +1359,18 @@ function auctionView(me) {
     nextBid: leader ? leader.amount + 1 : a.minPrice,
     myBid: myBids.length ? Math.max(...myBids.map((b) => b.amount)) : null,
     iAmLeader: !!(me && leader && leader.personId === me.id),
-    bids: a.bids.slice(-30).map((b) => ({
-      personId: b.personId, personName: b.personName, amount: b.amount, at: b.at, seq: b.seq,
-    })),
+    bids: a.bids.slice(-30).map((b) => {
+      const idx = a.bids.indexOf(b);
+      const prev = idx > 0 ? a.bids[idx - 1].amount : a.minPrice;
+      return {
+        personId: b.personId, personName: b.personName, amount: b.amount, at: b.at, seq: b.seq,
+        delta: Number(b.delta) || Math.max(0, b.amount - prev),
+      };
+    }),
+    lastBid: a.bids.length ? (() => { const b = a.bids[a.bids.length - 1];
+      const prev = a.bids.length > 1 ? a.bids[a.bids.length - 2].amount : a.minPrice;
+      return { personId: b.personId, personName: b.personName, amount: b.amount,
+        delta: Number(b.delta) || Math.max(0, b.amount - prev), at: b.at, seq: b.seq }; })() : null,
     result: a.status === 'sold' ? (a.result || null) : null,
     openedAt: a.openedAt || null, closedAt: a.closedAt || null,
   };
@@ -1753,6 +1807,7 @@ function publicState(role, personId) {
         } : null,
         playlist: MUSIC_PLAYLIST,
         limitPerPerson: MUSIC_LIMIT_PER_PERSON,
+        unlimitedNames: ['Alexander'], // sem limite na fila (pedido do Daniel)
       };
     })(),
   };
@@ -1780,6 +1835,7 @@ function publicState(role, personId) {
           contributionSeen: !!rec.contributionAt || !!contrib };
       })(),
       rosterId: me.rosterId || null, house: me.house || null, note: me.note || null, role: me.role || null,
+      musicUnlimited: musicUnlimitedFor(me),
       appUnlocked: personAppUnlocked(me), appLockedForMe: appLockedFor(me),
       prepartyMission: prepartyMissionView((s.prepartyMissions || {})[onboardingKey(me)] || null),
       notification: (() => {
@@ -1915,7 +1971,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-24-alerta-entrou';
+const APP_VERSION = '2026-12-25-leilao-mais-10-20';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2495,6 +2551,17 @@ app.post('/api/seed-family-photos', async (req, res) => {
   res.json({ ok: true, familyPhotos: state.familyPhotos.length, seeded: state.familyPhotosSeeded });
 });
 
+// Leilão ao vivo instantâneo (25/12/2026, pedido do Daniel): rota leve
+// só com o leilão, para telão/celular buscarem a cada ~300ms durante o
+// leilão aberto — clicou +10, apareceu no telão, sem baixar o estado
+// inteiro (catálogo, lojinha etc.) nessa cadência.
+app.get('/api/auction-live', (req, res) => {
+  const a = auth(req);
+  const me = a && a.personId ? personById(a.personId) : null;
+  res.set('Cache-Control', 'no-store');
+  res.json({ auction: auctionView(me), version: Number(state.stateVersion) || 0 });
+});
+
 app.get('/api/state', (req, res) => {
   const a = auth(req);
   // Sessão de anfitrião de código antigo não lê estado de anfitrião:
@@ -2990,9 +3057,8 @@ app.post('/api/host/action', async (req, res) => {
             const person = personById(personId);
             if (person) {
               results.push({ person: person.name, ...awardPoints(person, round.points, `Quiz da Família`, 'anfitriao') });
-              // Delfins: acertar o quiz +10, junto do ponto de grupo e
-              // sob o mesmo scored (reclose não paga de novo).
-              if (economyOn()) credit(person.id, 10, 'Quiz: resposta certa');
+              // Delfins novos só por missão secreta (Daniel, 25/12/2026):
+              // quiz segue valendo ponto de grupo, sem creditar moeda.
             }
           }
         }
@@ -3747,15 +3813,9 @@ app.post('/api/participant/action', async (req, res) => {
       if (!poll || poll.status !== 'open') return fail('Votação fechada ou inexistente.');
       if (!poll.options.some((o) => o.id === p.optionId)) return fail('Opção inválida.');
       poll.votes[me.id] = p.optionId;
-      // Delfins: +5 uma vez por votação (trocar o voto não paga de novo;
-      // economia desligada pausa o ganho sem marcar como pago).
-      if (!Array.isArray(poll.paidVoters)) poll.paidVoters = [];
-      let earned = 0;
-      if (economyOn() && !poll.paidVoters.includes(me.id)) {
-        poll.paidVoters.push(me.id);
-        credit(me.id, 5, 'Votou em Quem é mais provável?');
-        earned = 5;
-      }
+      // Delfins novos só por missão secreta (Daniel, 25/12/2026):
+      // votar não credita mais moeda.
+      const earned = 0;
       return done({ earned, balance: effectiveBalance(me.id) });
     }
     case 'answerRound': {
@@ -3778,7 +3838,7 @@ app.post('/api/participant/action', async (req, res) => {
       const rec = onboardingRecord(me);
       if (rec.dishAt) {
         return done({ already: true, earned: 0, balance: effectiveBalance(me.id),
-          message: 'Prato já confirmado antes — os 10 delfins já caíram uma vez.' });
+          message: 'Prato já confirmado antes.' });
       }
       const mode = ['confirm', 'add', 'none'].includes(p.mode) ? p.mode : 'confirm';
       const mine = myPresetDishes(me);
@@ -3795,14 +3855,12 @@ app.post('/api/participant/action', async (req, res) => {
       }
       rec.dishAt = Date.now();
       rec.dishMode = mode;
-      credit(me.id, 10, mode === 'none' ? 'Confirmou a ceia (sem prato)' : 'Confirmou o prato da ceia');
+      // Sem crédito novo: delfins só por missão secreta (25/12/2026).
       feed(mode === 'none'
         ? `🍽️ ${me.name} confirmou a ceia (não traz prato desta vez).`
         : `🍽️ ${me.name} confirmou o prato da ceia!`, 'public', me.id);
-      return done({ earned: 10, balance: effectiveBalance(me.id),
-        message: mode === 'none'
-          ? 'Tudo bem! +10 delfins por confirmar. A gente se vê na festa!'
-          : 'Prato confirmado! +10 delfins na sua carteira.' });
+      return done({ earned: 0, balance: effectiveBalance(me.id),
+        message: mode === 'none' ? 'Tudo bem! A gente se vê na festa!' : 'Prato confirmado!' });
     }
     case 'prepartyMission': {
       // Missão pré-festa: música + palpite de atraso + mico/frase.
@@ -3831,18 +3889,14 @@ app.post('/api/participant/action', async (req, res) => {
         at: existing ? existing.at : now, updatedAt: now,
       };
       const rec = onboardingRecord(me);
-      let earned = 0;
+      const earned = 0; // delfins só por missão secreta (25/12/2026)
       if (!rec.prepartyAt) {
         rec.prepartyAt = now;
-        credit(me.id, 10, 'Missão pré-festa completa');
-        earned = 10;
         feed(`🎯 ${me.name} completou a missão pré-festa!`, 'public', me.id);
       }
       return done({ earned, balance: effectiveBalance(me.id),
         prepartyMission: prepartyMissionView(state.prepartyMissions[key]),
-        message: earned
-          ? 'Missão pré-festa completa! +10 delfins na sua carteira. 🎯'
-          : 'Respostas atualizadas — os 10 delfins já tinham caído uma vez.' });
+        message: 'Missão pré-festa registrada! 🎯' });
     }
     case 'completeTour': {
       // Tour guiado até o fim: +10 uma vez só. Pular não chama isto;
@@ -3850,12 +3904,11 @@ app.post('/api/participant/action', async (req, res) => {
       const rec = onboardingRecord(me);
       if (rec.tourAt) {
         return done({ already: true, earned: 0, balance: effectiveBalance(me.id),
-          message: 'Tour já visto — os 10 delfins já caíram uma vez.' });
+          message: 'Tour já visto.' });
       }
-      rec.tourAt = Date.now();
-      credit(me.id, 10, 'Viu o tour do Delfesta até o fim');
-      return done({ earned: 10, balance: effectiveBalance(me.id),
-        message: 'Tour completo! +10 delfins na sua carteira.' });
+      rec.tourAt = Date.now(); // sem crédito: delfins só por missão secreta
+      return done({ earned: 0, balance: effectiveBalance(me.id),
+        message: 'Tour completo! Boa festa!' });
     }
     case 'missionDone': {
       const wave = state.missionWave && !state.missionWave.revealedAt ? state.missionWave.assignments[me.id] : null;
@@ -3911,9 +3964,22 @@ app.post('/api/participant/action', async (req, res) => {
       ensureEconomyShapes();
       const auction = state.auction;
       if (!auction || auction.status !== 'open') return fail('Nenhum leilão aberto agora.');
-      if (!isIntIn(p.amount, 1, 10000)) return fail('Lance deve ser um inteiro de delfins.');
-      const amount = Number(p.amount);
       const leader = auctionLeader(auction);
+      // Lance rápido +10/+20 (25/12/2026, pedido do Daniel): um toque
+      // no celular soma sobre o valor vigente NO SERVIDOR — cliques
+      // simultâneos serializam aqui, cada um soma sobre o anterior,
+      // ninguém gera valor errado. Sem líder, soma sobre o lance
+      // inicial (o botão mostra o valor que vai ficar).
+      let amount, delta = null;
+      if (p.increment !== undefined && p.increment !== null) {
+        if (![10, 20].includes(Number(p.increment))) return fail('Lance rápido é +10 ou +20 delfins.');
+        delta = Number(p.increment);
+        amount = (leader ? leader.amount : auction.minPrice) + delta;
+      } else {
+        if (!isIntIn(p.amount, 1, 10000)) return fail('Lance deve ser um inteiro de delfins.');
+        amount = Number(p.amount);
+        delta = amount - (leader ? leader.amount : auction.minPrice);
+      }
       if (leader && leader.personId === me.id) {
         return fail(`Você já está ganhando com ${leader.amount} delfins. Espera alguém cobrir!`);
       }
@@ -3927,10 +3993,11 @@ app.post('/api/participant/action', async (req, res) => {
         return fail(`Lance maior que seu saldo (${effectiveBalance(me.id)} delfins). Ninguém oferta além do que tem.`);
       }
       auction.seq = (auction.seq || 0) + 1;
-      auction.bids.push({ personId: me.id, personName: me.name, amount, at: Date.now(), seq: auction.seq });
-      return done({ myBid: amount, currentBid: amount, leaderName: me.name,
-        bidCount: auction.bids.length, balance: effectiveBalance(me.id),
-        message: `Você ofertou ${amount} delfins e está ganhando! Se vencer, debita na hora do VENDIDO.` });
+      auction.bids.push({ personId: me.id, personName: me.name, amount, delta, at: Date.now(), seq: auction.seq });
+      return done({ myBid: amount, currentBid: amount, delta, leaderId: me.id, leaderName: me.name,
+        seq: auction.seq, bidCount: auction.bids.length, balance: effectiveBalance(me.id),
+        auction: auctionView(me),
+        message: `BUM! +${delta} — você está ganhando com ${amount} delfins! 👑` });
     }
     // ---------- karaokê (participante) ----------
     case 'karaokeRequest': {
@@ -4015,7 +4082,7 @@ app.post('/api/participant/action', async (req, res) => {
     case 'karaokeSkipQueue': {
       if (!economyOn()) return fail('A economia Delfins está desligada agora.');
       ensureEconomyShapes();
-      // Furar fila: 30 delfins, 1 vez por pessoa na festa (auditoria UX).
+      // Furar fila: 40 delfins, 1 vez por pessoa na festa (Daniel, 25/12/2026).
       if (state.karaoke.skipUsed && state.karaoke.skipUsed[me.id]) {
         return fail('Você já usou seu furo de fila nesta festa — é 1 vez por pessoa. '
           + 'Sua música segue na fila na ordem normal.');
@@ -4053,7 +4120,7 @@ app.post('/api/participant/action', async (req, res) => {
     case 'musicRequest': {
       ensureMusicShapes();
       const myQueued = state.music.queue.filter((q) => q.personId === me.id).length;
-      if (myQueued >= MUSIC_LIMIT_PER_PERSON) {
+      if (!musicUnlimitedFor(me) && myQueued >= MUSIC_LIMIT_PER_PERSON) {
         return fail(`Você já tem ${MUSIC_LIMIT_PER_PERSON} músicas na fila — esse é o limite por pessoa. `
           + 'Quando uma tocar, pode pedir outra.');
       }
@@ -4113,8 +4180,7 @@ app.post('/api/participant/action', async (req, res) => {
       if (!cur.votes || typeof cur.votes !== 'object') cur.votes = {};
       const first = !(me.id in cur.votes);
       cur.votes[me.id] = stars; // trocar a nota pode, pagar de novo não
-      let earnedCents = 0;
-      if (first && economyOn()) { creditCents(me.id, 5, 'Votou no karaokê'); earnedCents = 5; }
+      const earnedCents = 0; // votar não credita mais (25/12/2026)
       const closed = maybeAutoCloseKaraokeVoting(); // maioria votou: resultado já sai
       const w = ensureWallet(me);
       return done({ stars, earned: 0, earnedCents, balance: effectiveBalance(me.id),

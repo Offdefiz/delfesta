@@ -250,13 +250,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // missão pré-festa na espera (app bloqueado): +10 uma vez, editável
     r = await req('POST', '/api/participant/action',
       { action: 'prepartyMission', song: 'Evidências', lateRosterId: 'c7-natan', story: 'Frase clássica de teste da família' }, ana);
-    check('missão pré-festa: completa na espera e ganha +10',
-      r.status === 200 && r.data.earned === 10 && r.data.balance === 110 &&
+    check('missão pré-festa: completa na espera sem creditar (delfins só por missão secreta)',
+      r.status === 200 && r.data.earned === 0 && r.data.balance === 100 &&
       r.data.prepartyMission.lateName === 'Natan', JSON.stringify(r.data));
     r = await req('POST', '/api/participant/action',
       { action: 'prepartyMission', song: 'Cheia de Manias', lateRosterId: 'c7-natan', story: 'Frase clássica editada' }, ana);
-    check('missão pré-festa: editar na espera não paga de novo',
-      r.status === 200 && r.data.earned === 0 && r.data.balance === 110 &&
+    check('missão pré-festa: editar na espera não paga',
+      r.status === 200 && r.data.earned === 0 && r.data.balance === 100 &&
       r.data.prepartyMission.song === 'Cheia de Manias', JSON.stringify(r.data));
     r = await req('POST', '/api/participant/action',
       { action: 'prepartyMission', song: 'X', lateRosterId: 'c7-natan', story: 'ok ok ok' }, ana);
@@ -273,7 +273,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('missão pré-festa: própria resposta visível e opções da lista oficial',
       anaMissionState.me.prepartyMission.song === 'Cheia de Manias' &&
       anaMissionState.prepartyLateOptions.length === 25 &&
-      anaMissionState.me.wallet.entries.some((e) => e.reason === 'Missão pré-festa completa' && e.delta === 10));
+      !anaMissionState.me.wallet.entries.some((e) => e.reason === 'Missão pré-festa completa'));
     check('missão pré-festa: anfitrião vê respostas, telão não vê nada',
       hostMissionState.prepartyMissions.length === 1 &&
       hostMissionState.prepartyMissions[0].story === 'Frase clássica editada' &&
@@ -358,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-24-alerta-entrou' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-25-leilao-mais-10-20' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -592,17 +592,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       obState.dishes.find((d) => d.id === obState.me.onboarding.myDishIds[0]).dish === 'Sobremesa');
     const leticiaBalBefore = obState.me.wallet.balance;
     r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-leticia-1' }, leticia);
-    check('confirmar prato credita +10', r.status === 200 && r.data.earned === 10 && r.data.balance === leticiaBalBefore + 10);
+    check('confirmar prato não credita mais (delfins só por missão secreta)', r.status === 200 && r.data.earned === 0 && r.data.balance === leticiaBalBefore);
     r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-leticia-2' }, leticia);
-    check('confirmar de novo não credita outra vez', r.status === 200 && r.data.already === true && r.data.balance === leticiaBalBefore + 10);
+    check('confirmar de novo não credita', r.status === 200 && r.data.already === true && r.data.balance === leticiaBalBefore);
     obState = (await req('GET', '/api/state', null, leticia)).data;
-    check('extrato mostra origem do +10 da ceia',
-      obState.me.wallet.entries.some((e) => e.delta === 10 && /prato da ceia/i.test(e.reason)) &&
+    check('extrato sem crédito novo da ceia',
+      !obState.me.wallet.entries.some((e) => /prato da ceia/i.test(e.reason)) &&
       obState.me.onboarding.dishDone === true);
     r = await req('POST', '/api/participant/action', { action: 'completeTour', opId: 'tour-leticia-1' }, leticia);
-    check('tour até o fim credita +10', r.status === 200 && r.data.earned === 10 && r.data.balance === leticiaBalBefore + 20);
+    check('tour até o fim não credita mais', r.status === 200 && r.data.earned === 0 && r.data.balance === leticiaBalBefore);
     r = await req('POST', '/api/participant/action', { action: 'completeTour', opId: 'tour-leticia-2' }, leticia);
-    check('rever tour não credita outra vez', r.status === 200 && r.data.already === true && r.data.balance === leticiaBalBefore + 20);
+    check('rever tour não credita', r.status === 200 && r.data.already === true && r.data.balance === leticiaBalBefore);
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'nao-existe' });
     check('rosterId inválido recusado', r.status === 400);
     // nome digitado que é da lista cai no vínculo da lista (sem duplicar)
@@ -630,7 +630,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'confirm', opId: 'ceia-alex-0' }, alexander);
     check('confirmar sem prato é recusado com caminho', r.status === 400);
     r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'add', dish: 'Salpicão', opId: 'ceia-alex-1' }, alexander);
-    check('adicionar prato próprio credita +10', r.status === 200 && r.data.earned === 10);
+    check('adicionar prato próprio sem creditar', r.status === 200 && r.data.earned === 0);
     alexState = (await req('GET', '/api/state', null, alexander)).data;
     check('prato adicionado entra na casa da pessoa',
       alexState.dishes.some((d) => d.dish === 'Salpicão' && d.house === 1 && d.confirmed === true));
@@ -638,7 +638,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/join', { partyCode: code, rosterId: 'c7-natan' });
     const natan = r.data.token;
     r = await req('POST', '/api/participant/action', { action: 'confirmDish', mode: 'none', opId: 'ceia-natan-1' }, natan);
-    check('não trazer nada confirma sem travar e credita +10', r.status === 200 && r.data.earned === 10);
+    check('não trazer nada confirma sem travar e sem creditar', r.status === 200 && r.data.earned === 0);
     // auditoria de botões: quiz sem gabarito não abre; "sem casa" é sem casa
     r = await req('POST', '/api/host/action', { action: 'createRound', question: 'Sem gabarito?', options: ['a', 'b'], points: 5 }, host);
     check('quiz sem opção certa é recusado', r.status === 400);
@@ -1048,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-24-alerta-entrou'") &&
+      home.includes("const APP_VERSION='2026-12-25-leilao-mais-10-20'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1067,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-24-alerta-entrou' &&
+      ver.version === '2026-12-25-leilao-mais-10-20' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1091,7 +1091,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('function toggleKaraokeAdd') && home.includes('Voltar para a fila') &&
       home.includes('function searchKaraokeOptions') && home.includes('/api/participant/karaoke-search') &&
       home.includes('Buscar opções de karaokê') && home.includes('nada de clipe ou música original') &&
-      home.includes('pode já enfileirar a próxima') && home.includes('Furar fila') && home.includes('30 delfins') && home.includes('openOfficialYouTube') &&
+      home.includes('pode já enfileirar a próxima') && home.includes('Furar fila') && home.includes('40 delfins') && home.includes('openOfficialYouTube') &&
       home.includes('Abrir no YouTube da TV'));
     check('karaokê tela cheia x pequeno: palco cobre a TV, botão Diminuir/Tela cheia, voltar diminui antes de parar',
       home.includes('.yt-stage.full{position:fixed;inset:0') &&
@@ -1303,9 +1303,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const ecoPollId = r.data.pollId;
     const ecoPoll = (await stateOf(duda)).polls[0];
     r = await req('POST', '/api/participant/action', { action: 'vote', pollId: ecoPollId, optionId: ecoPoll.options[0].id }, duda);
-    check('delfins: votar paga +5', r.data.earned === 5 && (await balOf(duda)) === 75);
+    check('delfins: votar não paga mais (só missão secreta)', r.data.earned === 0 && (await balOf(duda)) === 70);
     r = await req('POST', '/api/participant/action', { action: 'vote', pollId: ecoPollId, optionId: ecoPoll.options[1].id }, duda);
-    check('delfins: trocar voto não paga de novo', r.data.earned === 0 && (await balOf(duda)) === 75);
+    check('delfins: trocar voto não paga', r.data.earned === 0 && (await balOf(duda)) === 70);
 
     // quiz: acertar +10 ao fechar, reclose não paga de novo
     r = await req('POST', '/api/host/action',
@@ -1315,10 +1315,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await req('POST', '/api/participant/action', { action: 'answerRound', roundId: ecoRoundId, optionId: ecoRound.options[0].id }, duda);
     await req('POST', '/api/participant/action', { action: 'answerRound', roundId: ecoRoundId, optionId: ecoRound.options[1].id }, rafa);
     await req('POST', '/api/host/action', { action: 'closeRound', roundId: ecoRoundId }, host);
-    check('delfins: quiz acertado +10, errado nada',
-      (await balOf(duda)) === 85 && (await balOf(rafa)) === 130);
+    check('delfins: quiz acertado não credita mais (só ponto de grupo)',
+      (await balOf(duda)) === 70 && (await balOf(rafa)) === 130);
     await req('POST', '/api/host/action', { action: 'closeRound', roundId: ecoRoundId }, host);
-    check('delfins: refechar quiz não paga de novo', (await balOf(duda)) === 85);
+    check('delfins: refechar quiz não paga', (await balOf(duda)) === 70);
 
     // missão secreta cumprida: +30 na revelação, uma vez
     await req('POST', '/api/host/action', { action: 'startMissionWave' }, host);
@@ -1471,6 +1471,69 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       auctionHome.includes('dois milhões de reais') &&
       !auctionHome.includes('Leilão cego'));
 
+    // lance rápido +10/+20 (Daniel, 25/12/2026): um toque soma sobre o
+    // valor vigente no servidor e aparece no telão com nome/avatar/+delta
+    check('leilão rápido no front: botões +10/+20, bum no telão e poll leve de 300ms',
+      auctionHome.includes('quickBid(10)') || auctionHome.includes('quickBid(${inc})') &&
+      auctionHome.includes('bum-banner') && auctionHome.includes('/api/auction-live') &&
+      auctionHome.includes('setInterval(auctionLiveTick,300)'));
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionItemAdd', name: 'Caixa do +10', joke: 'Um toque e bum.', minPrice: 10 }, host);
+    const quickItemId = r.data.item.id;
+    await req('POST', '/api/host/action', { action: 'auctionStart', itemId: quickItemId }, host);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', increment: 10 }, duda);
+    check('leilão rápido: +10 sobre o inicial vai pra 20, com delta e líder',
+      r.status === 200 && r.data.currentBid === 20 && r.data.delta === 10 &&
+      r.data.leaderName === 'Duda' && r.data.auction.lastBid.delta === 10, JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', increment: 20 }, rafa);
+    check('leilão rápido: +20 soma sobre o vigente (20 -> 40)',
+      r.status === 200 && r.data.currentBid === 40 && r.data.delta === 20);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', increment: 15 }, gabi);
+    check('leilão rápido: incremento diferente de 10/20 recusado', r.status === 400);
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', increment: 10 }, rafa);
+    check('leilão rápido: líder não cobre a si mesmo', r.status === 400);
+    const [simA, simB] = await Promise.all([
+      req('POST', '/api/participant/action', { action: 'auctionBid', increment: 10, opId: 'quick-sim-a' }, gabi),
+      req('POST', '/api/participant/action', { action: 'auctionBid', increment: 20, opId: 'quick-sim-b' }, duda),
+    ]);
+    const simAmounts = [simA.data.currentBid, simB.data.currentBid].sort((x, y) => x - y);
+    check('leilão rápido: cliques simultâneos serializam sem valor errado (40 +10 +20 = 70)',
+      simA.status === 200 && simB.status === 200 && simAmounts[1] === 70 &&
+      [50, 60].includes(simAmounts[0]),
+      JSON.stringify([simA.data, simB.data]));
+    r = await req('POST', '/api/participant/action', { action: 'auctionBid', increment: 10, opId: 'quick-sim-a' }, gabi);
+    const liveAuction = (await req('GET', '/api/auction-live')).data.auction;
+    check('leilão rápido: toque duplo (mesmo opId) não dá dois lances',
+      r.data.replayed === true && liveAuction.bidCount === 4 && liveAuction.currentBid === 70);
+    check('leilão rápido: rota leve do telão traz nome, delta e valor do último lance',
+      liveAuction.lastBid && liveAuction.lastBid.amount === 70 &&
+      [10, 20].includes(liveAuction.lastBid.delta) && !!liveAuction.lastBid.personId &&
+      !!liveAuction.lastBid.personName && liveAuction.bids.every((b) => b.delta > 0));
+    await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
+    check('leilão rápido: cancelar não debita ninguém',
+      (await balOf(duda)) === 100 && (await balOf(rafa)) === 100 && (await balOf(gabi)) === 100);
+
+    // karaokê (Daniel, 25/12/2026): pedir é grátis, furar custa 40 e
+    // trava sem saldo, fila zerada pelo anfitrião
+    await req('POST', '/api/host/action', { action: 'adjustCoins', personId: dudaId, amount: -70, reason: 'teste' }, host);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeRequest', catalogIndex: 0 }, duda);
+    check('karaokê: pedir música é grátis, sem debitar delfin',
+      r.status === 200 && (await balOf(duda)) === 30);
+    const dudaFreeId = r.data.queueId;
+    await req('POST', '/api/participant/action', { action: 'karaokeRequest', catalogIndex: 1 }, rafa);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue', queueId: dudaFreeId }, duda);
+    check('karaokê: furar fila já é a próxima, não cobra', r.status === 400 && (await balOf(duda)) === 30);
+    const rafaFreeId = (await req('GET', '/api/state')).data.karaoke.queue.find((q) => q.personName === 'Rafa').id;
+    await req('POST', '/api/host/action', { action: 'adjustCoins', personId: rafaId, amount: -70, reason: 'teste' }, host);
+    r = await req('POST', '/api/participant/action', { action: 'karaokeSkipQueue', queueId: rafaFreeId }, rafa);
+    check('karaokê: furar fila por 40 trava sem saldo, sem debitar',
+      r.status === 400 && /40 delfins/.test(r.data.error || '') && (await balOf(rafa)) === 30,
+      JSON.stringify(r.data));
+    await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
+    check('karaokê: fila zerada pelo anfitrião',
+      (await req('GET', '/api/state')).data.karaoke.queue.length === 0);
+    await req('POST', '/api/host/action', { action: 'resetCoins' }, host);
+
     // busca inteligente: erro de ortografia encontra a música certa e
     // só apresenta karaokê com letra incorporável, nunca a original.
     for (const [query, expected] of [
@@ -1512,19 +1575,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { action: 'karaokeRequest', url: 'https://exemplo.com/video' }, duda);
     check('karaokê: link inválido recusado', r.status === 400);
 
-    // furar fila: 30 delfins, 1 vez por pessoa (auditoria UX aprovada)
+    // furar fila: 40 delfins, 1 vez por pessoa (Daniel, 25/12/2026)
     const gabiQueueId = (await req('GET', '/api/state')).data.karaoke.queue
       .find((q) => q.personName === 'Gabi').id;
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeSkipQueue', queueId: gabiQueueId }, gabi);
     const queueAfterSkip = (await req('GET', '/api/state')).data.karaoke.queue;
-    check('karaokê: furar fila custa 30 e vai pra nº 1',
-      r.status === 200 && r.data.balance === 70 && r.data.position === 1 &&
+    check('karaokê: furar fila custa 40 e vai pra nº 1',
+      r.status === 200 && r.data.balance === 60 && r.data.position === 1 &&
       queueAfterSkip[0].personName === 'Gabi');
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeSkipQueue', queueId: gabiQueueId }, gabi);
     check('karaokê: já é a próxima, furar não cobra de novo',
-      r.status === 400 && (await balOf(gabi)) === 70);
+      r.status === 400 && (await balOf(gabi)) === 60);
     r = await req('POST', '/api/participant/action',
       { action: 'karaokeRequest', catalogIndex: 1 }, gabi);
     const gabiExtraId = r.data.queueId;
@@ -1534,7 +1597,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { action: 'karaokeSkipQueue', queueId: gabiExtraId }, gabi);
     check('karaokê: furar fila é 1 vez por pessoa, segunda vez recusada sem cobrar',
       r.status === 400 && /1 vez por pessoa/.test(r.data.error || '') &&
-      (await balOf(gabi)) === 70 &&
+      (await balOf(gabi)) === 60 &&
       (await stateOf(gabi)).me.karaokeSkipUsed === true, JSON.stringify(r.data));
     await req('POST', '/api/host/action', { action: 'karaokeRemove', queueId: gabiExtraId }, host);
 
@@ -1559,15 +1622,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 5 }, gabi);
     check('karaokê: cantor não vota em si', r.status === 400);
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 5 }, duda);
-    check('karaokê: votar paga +5 centavos de delfin',
-      r.data.earnedCents === 5 && r.data.cents === 5 && (await balOf(duda)) === 100);
+    check('karaokê: votar não paga mais centavos',
+      r.data.earnedCents === 0 && r.data.cents === 0 && (await balOf(duda)) === 100);
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 3 }, duda);
-    check('karaokê: trocar nota não paga de novo', r.data.earnedCents === 0 && r.data.cents === 5);
+    check('karaokê: trocar nota não paga', r.data.earnedCents === 0 && r.data.cents === 0);
     r = await req('POST', '/api/participant/action', { action: 'karaokeVote', stars: 4 }, rafa);
-    check('karaokê: maioria dos presentes votou, fecha sozinha e cantor ganha média×5 centavos (3,5★ = 18)',
+    check('karaokê: maioria votou, fecha sozinha e cantor NÃO ganha centavos (só missão secreta)',
       r.data.closedVoting && r.data.closedVoting.avg === 3.5 && r.data.closedVoting.votes === 2 &&
-      r.data.closedVoting.singerEarnedCents === 18 && (await balOf(gabi)) === 70 &&
-      (await stateOf(gabi)).me.wallet.cents === 18, JSON.stringify(r.data));
+      r.data.closedVoting.singerEarnedCents === 0 && (await balOf(gabi)) === 60 &&
+      (await stateOf(gabi)).me.wallet.cents === 0, JSON.stringify(r.data));
     const karaokeAfter = (await req('GET', '/api/state')).data.karaoke;
     check('karaokê: histórico guarda a performance e current limpa',
       karaokeAfter.current === null && karaokeAfter.history[0].personName === 'Gabi');
@@ -1659,8 +1722,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('economia desligada: ganho automático pausa', r.data.earned === 0 && (await balOf(rafa)) === 100);
     await req('POST', '/api/host/action', { action: 'economyToggle', enabled: true }, host);
     r = await req('POST', '/api/participant/action', { action: 'vote', pollId: offPollId, optionId: offPoll.options[1].id }, rafa);
-    check('economia religada: voto paga +5 (não tinha marcado como pago)',
-      r.data.earned === 5 && (await balOf(rafa)) === 105);
+    check('economia religada: voto segue sem pagar (só missão secreta)',
+      r.data.earned === 0 && (await balOf(rafa)) === 100);
     await req('POST', '/api/host/action', { action: 'karaokeClearQueue' }, host);
 
     // dashboard do telão: estatísticas agregadas, sem saldo individual
@@ -2003,6 +2066,79 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeMusic.includes('/api/telao/music-ended') &&
       homeMusic.includes('function stopMusicForPageChange'));
 
+    // Alexander sem limite + busca com erro + "a seguir" (24/12/2026)
+    const alexMusic = (await req('POST', '/api/join', { rosterId: 'c1-alexander' })).data.token;
+    const alexMusicState = (await req('GET', '/api/state', null, alexMusic)).data;
+    check('músicas: Alexander identificado pelo rosterId e sem limite na tela',
+      alexMusicState.me.rosterId === 'c1-alexander' && alexMusicState.me.musicUnlimited === true &&
+      alexMusicState.music.unlimitedNames.includes('Alexander'));
+    let alexOk = 0;
+    for (let i = 0; i < 6; i++) {
+      r = await req('POST', '/api/participant/action',
+        { action: 'musicRequest', playlistIndex: i }, alexMusic);
+      if (r.status === 200) alexOk++;
+    }
+    check('músicas: Alexander adiciona 6 músicas sem travar no limite de 3',
+      alexOk === 6 && (await musicStateOf()).queue
+        .filter((q) => q.personName === 'Alexander').length === 6,
+      JSON.stringify(r.data));
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRequest', playlistIndex: 0 }, alexMusic);
+    check('músicas: duplicata já na fila segue recusada até para o Alexander',
+      r.status === 400 && /já está na fila/.test(r.data.error || ''));
+    const zeMusica = await joinEco('Zé Música', 'adulto');
+    const zeState = (await req('GET', '/api/state', null, zeMusica)).data;
+    check('músicas: quem não é o Alexander continua com limite',
+      !zeState.me.musicUnlimited);
+    for (const i of [6, 7, 8]) {
+      await req('POST', '/api/participant/action',
+        { action: 'musicRequest', playlistIndex: i }, zeMusica);
+    }
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRequest', playlistIndex: 9 }, zeMusica);
+    check('músicas: outro participante trava na 4ª música (limite de 3)',
+      r.status === 400 && /limite por pessoa/.test(r.data.error || ''),
+      JSON.stringify(r.data));
+    for (const [query, expected] of [
+      ['xeia de manias', 'Cheia de Manias'],
+      ['deixa acontecerr', 'Deixa Acontecer'],
+      ['telegrama exaltasamba', 'Telegrama'],
+    ]) {
+      r = await req('POST', '/api/participant/music-search', { query }, alexMusic);
+      check(`músicas busca entende "${query}" (erro de escrita, igual ao karaokê)`,
+        r.status === 200 && r.data.options?.[0]?.title === expected &&
+        (r.data.correctedQuery || '').includes(expected),
+        JSON.stringify(r.data).slice(0, 400));
+    }
+    r = await req('POST', '/api/participant/music-search', { query: 'evidensias' }, alexMusic);
+    check('músicas busca corrige "evidensias" e só oferece música de verdade do YouTube',
+      r.status === 200 && (r.data.correctedQuery || '').startsWith('Evidências') &&
+      r.data.options.length > 0 &&
+      r.data.options.every((o) => o.embeddable && o.videoId &&
+        !/karaok/i.test(`${o.title} ${o.channel || ''}`)),
+      JSON.stringify(r.data).slice(0, 500));
+    const homeNext = await (await fetch(BASE + '/')).text();
+    const nextFn = homeNext.match(/function nextUpShouldShow\([\s\S]*?\n}/);
+    const nextUpShouldShow = nextFn ? eval(`(function(){const NEXT_UP_SECONDS=20; return ${nextFn[0]};})()`) : null;
+    check('a seguir: aviso nos últimos 20s, some sem próxima e cai pra destacado sem duração',
+      !!nextUpShouldShow &&
+      nextUpShouldShow(20, 200, 180, true) === true &&
+      nextUpShouldShow(21, 200, 179, true) === false &&
+      nextUpShouldShow(5, 200, 195, false) === false &&
+      nextUpShouldShow(0, 0, 30, true) === true &&
+      nextUpShouldShow(0, 0, 10, true) === false &&
+      homeNext.includes('#nextUpBanner') &&
+      homeNext.includes('function updateNextUpBanner') &&
+      homeNext.includes('⏭ A seguir') &&
+      homeNext.includes('next-up-pill'));
+    check('músicas proporção: player do telão cabe em 1080p/720p e título longo quebra',
+      homeNext.includes('body[data-view="telao"][data-telao-view="musicas"] #ytPlaceholder') &&
+      homeNext.includes('calc((100dvh - 380px)*1.7778)') &&
+      homeNext.includes('overflow-wrap:anywhere') &&
+      homeNext.includes('pra você não tem limite'));
+    // limpa a fila dos testes acima para o resetParty seguinte
+    await req('POST', '/api/telao/music-clear', {});
+
     // ---------- alerta de entrada "(nome) entrou!" (24/12/2026) ----------
     const alertsBefore = (await req('GET', '/api/state')).data.entryAlerts || [];
     check('alerta entrou: estado expõe entryAlerts (telão)', Array.isArray(alertsBefore));
@@ -2059,7 +2195,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       hostAfterReset.prepartyMissions.some((m) => m.name === 'Ana' && m.song === 'Cheia de Manias') &&
       !!hostAfterReset.notificationStatus);
     check('resetParty: itens do leilão com foto sobrevivem, todos aguardando',
-      hostAfterReset.auctionItems.length === 3 &&
+      hostAfterReset.auctionItems.length === 4 &&
       hostAfterReset.auctionItems.every((i) => i.status === 'waiting') &&
       hostAfterReset.auctionItems.some((i) => i.photoUrl));
     r = await req('POST', '/api/roster', { partyCode: '4321' });

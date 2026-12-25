@@ -716,6 +716,25 @@
   border-radius:18px;padding:14px 18px;font-size:20px;font-weight:700;opacity:0;
   transform:translateY(12px);transition:opacity .3s var(--ease),transform .3s var(--ease);pointer-events:none}
  #auctionToast.on{opacity:1;transform:none}
+ /* lance rápido +10/+20 (25/12/2026): um toque, bum no telão */
+ .quick-bid-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px}
+ .quick-bid{min-height:104px;border-radius:22px;font-size:34px;font-weight:950;line-height:1.05;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:14px 8px}
+ .quick-bid small{font-size:16px;font-weight:800;opacity:.92}
+ .quick-bid.plus20{background:linear-gradient(180deg,#ef6468,#c92a30);color:#fff}
+ .quick-bid:disabled{opacity:.42}
+ .quick-bid:active:not(:disabled){transform:scale(.96)}
+ .bid-delta{display:inline-block;background:#c92a30;color:#fff;border-radius:999px;
+  padding:2px 10px;font-weight:950;margin-left:6px;white-space:nowrap}
+ .telao-auction .bid-delta{font-size:clamp(18px,2vw,28px);padding:3px 14px}
+ .bum-banner{display:flex;align-items:center;gap:18px;margin:10px 0 16px;padding:16px 20px;
+  border-radius:24px;background:linear-gradient(90deg,rgba(201,42,48,.92),rgba(217,164,65,.92));
+  color:#fff;font-size:clamp(26px,3.4vw,48px);font-weight:950;line-height:1.1;max-width:100%}
+ .bum-banner .bum-delta{font-size:clamp(40px,5.5vw,84px);letter-spacing:-.03em;white-space:nowrap}
+ .bum-banner.bum{animation:bumIn .5s var(--spring) both}
+ @keyframes bumIn{0%{opacity:0;transform:scale(.82)}55%{opacity:1;transform:scale(1.045)}100%{opacity:1;transform:none}}
+ .auction-current .amt.pop{animation:bumIn .45s var(--spring) both;display:inline-block}
+ @media (prefers-reduced-motion:reduce){.bum-banner.bum,.auction-current .amt.pop{animation:none}}
  #auctionToast b{color:#ffd34d}
  @media (max-width:900px){.telao-auction{grid-template-columns:1fr}}
  @media (prefers-reduced-motion:reduce){.telao-auction .bid-row.new,.auction-sold-celebration .sold-word{animation:none}}
@@ -932,6 +951,36 @@
  #ytHolder.full{position:fixed;inset:0;z-index:80;visibility:visible;pointer-events:auto;background:#000}
  #ytHolder .yt-stage{width:100%;margin:0}
  #ytPlaceholder{width:min(960px,100%);margin:0 auto}
+ /* Músicas no telão (24/12/2026): player proporcional à altura da TV
+ para a lista das próximas caber na mesma tela — 1920×1080 e
+ 1280×720 sem estourar nem empurrar a fila pra fora. */
+ body[data-view="telao"][data-telao-view="musicas"] #ytPlaceholder{
+  width:max(300px,min(880px,100%,calc((100dvh - 380px)*1.7778)))}
+ /* Título longo de música nunca estoura a linha (celular e telão). */
+ .queue-row .who b,.queue-row .who .muted,.guest .who b,.guest .who small{
+  overflow-wrap:anywhere}
+ .queue-row .queue-actions{flex:none}
+ @media (max-width:480px){
+  .queue-row{gap:9px;padding:10px 12px}
+  .queue-row .queue-remove{padding:10px 12px;font-size:15px}
+ }
+ /* "A seguir: {nome}" quando a música está acabando (24/12/2026):
+ faixa fixa embaixo, sem interceptar clique/foco, sem cobrir o
+ centro do vídeo; some quando a próxima começa. */
+ #nextUpBanner{position:fixed;left:50%;bottom:4vh;transform:translate(-50%,18px);
+  z-index:290;pointer-events:none;opacity:0;transition:opacity .3s ease,transform .3s ease;
+  max-width:min(92vw,980px);text-align:center;
+  background:rgba(10,14,28,.92);color:#fff;border:2px solid #ffd34d;border-radius:22px;
+  padding:14px 30px;box-shadow:0 18px 44px rgba(0,0,0,.45);
+  font-size:clamp(24px,3.4vw,44px);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+ #nextUpBanner.on{opacity:1;transform:translate(-50%,0)}
+ #nextUpBanner small{display:block;font-size:.45em;font-weight:750;color:#ffd34d;
+  letter-spacing:2px;text-transform:uppercase;margin-bottom:2px}
+ body:not([data-view="telao"]) #nextUpBanner{display:none}
+ @media (prefers-reduced-motion: reduce){#nextUpBanner{transition:none}}
+ .next-up-pill{display:inline-block;margin-top:8px;background:#fdf3d7;color:#3a2a00;
+  border:2px dashed var(--mustard);border-radius:999px;padding:8px 16px;
+  font-weight:850;overflow-wrap:anywhere}
  @media (prefers-reduced-motion:reduce){.telao-page{animation:none}}
 
  /* ===== Auditoria UX aprovada (23/12/2026) ===== */
@@ -2154,7 +2203,7 @@ const TOUR_STEPS=[
  {emoji:'🎤',title:'Pedir música no karaokê',
   body:'Na aba Karaokê, toca em “Adicionar música” e escreve o nome — pode escrever com erro que ele entende. Só aparecem versões de karaokê com letra. Sua música entra na fila e toca no telão.'},
  {emoji:'🪙',title:'Delfins: a moeda da festa',
-  body:'Você já ganhou 100 delfins ao entrar. Ganha mais votando, acertando o quiz, cumprindo missão e confirmando o prato da ceia. Seu saldo fica na aba Delfins.'},
+  body:'Você já ganhou 100 delfins ao entrar. Delfins novos só vêm das missões secretas que o anfitrião lançar 👀. Seu saldo fica na aba Delfins.'},
  {emoji:'🔨',title:'Gastar delfins',
   body:'No Leilão, você oferta nos presentes misteriosos — quem oferta mais fica no topo, e só quem vence paga. Também dá pra furar a fila do karaokê, comprar na lojinha e mandar delfins pra alguém pelo Pix da festa.'},
  {emoji:'👀',title:'Fica de olho no celular',
@@ -2194,14 +2243,14 @@ function renderWelcome(){
     <input id="welcomeDish" placeholder="Ex.: salpicão" autocomplete="off">
     <button class="big" onclick="confirmMyDish('add')"><span>Vou levar isso</span></button>
     <button class="secondary" onclick="confirmMyDish('none')">Não vou trazer nada</button>`}
-   <div class="reward-line">Confirmar aqui vale +10 delfins 🪙</div>`;
+   `;
  } else {
   const step=TOUR_STEPS[tourIdx], last=tourIdx===TOUR_STEPS.length-1;
   card.innerHTML=`
    <div class="tour-emoji" aria-hidden="true">${step.emoji}</div>
    <h2 id="welcomeTitle">${esc(step.title)}</h2>
    <p>${esc(step.body)}</p>
-   ${last&&!ob.tourDone?'<div class="reward-line">Terminar o tour vale +10 delfins 🪙</div>':''}
+   
    <button class="big" onclick="${last?'finishTour()':'nextTourStep()'}"><span>${last?(ob.tourDone?'Fechar':'Concluir e ganhar 10 delfins'):'Entendi, próximo'}</span></button>
    ${tourIdx>0?'<button class="secondary" onclick="prevTourStep()">Voltar</button>':''}
    ${!ob.tourDone?'<button class="secondary" onclick="skipTour()">Pular o tour</button>':''}
@@ -2355,7 +2404,7 @@ const ecoOn=()=>!!(S&&S.economy&&S.economy.enabled);
 const shopItems=()=>((S&&S.shop&&S.shop.items)||[]);
 const karaokeState=()=>((S&&S.karaoke)||{queue:[],current:null,history:[],catalog:[]});
 const musicState=()=>((S&&S.music)||{queue:[],current:null,playlist:[],limitPerPerson:3});
-let musicAddOpen=false, musicQuery='', musicResults=null, musicSearching=false, musicSearchError='';
+let musicAddOpen=false, musicQuery='', musicResults=null, musicSearching=false, musicSearchError='', musicCorrected='';
 const fmtAvg=a=>String(Math.round((Number(a)||0)*10)/10).replace('.',',');
 const hasNfc=()=>'NDEFReader' in window;
 function applyPendingPix(){
@@ -2446,7 +2495,7 @@ function walletHtml(){
  <span class="delta ${e.delta>=0?'pos':'neg'}">${amt}</span></div>`;}).join('');
  return `<div class="card"><h2>Meus Delfins</h2>
  <div class="wallet-balance">${w.balance} <small>delfins${w.cents?' e '+w.cents+' centavos':''}</small></div>
- <p class="muted">Use no leilão, pra furar a fila do karaokê e na lojinha. Centavos vêm do karaokê: a cada 100, vira 1 delfin inteiro.</p>
+ <p class="muted">Use no leilão (+10/+20), pra furar a fila do karaokê (40) e na lojinha. Delfins novos só vêm das missões secretas 👀</p>
  <h3>Extrato</h3>${entries||'<p class="muted">Nenhuma movimentação ainda.</p>'}
  </div>
  <details class="mais" ${(pixOpen||receiveOpen)?'open':''}>
@@ -2518,7 +2567,7 @@ function auctionBidsHtml(a,limit){
   const when=b.at?new Date(b.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
   const mine=S.me&&b.personId===S.me.id;
   return `<div class="bid-row ${i===0?'top':''} ${mine?'mine':''}" data-bid-seq="${b.seq}">
-   <span class="who-line">${avatarHtml(b.personId,b.personName,40)}<span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b>${mine?' (você)':''}</span></span>
+   <span class="who-line">${avatarHtml(b.personId,b.personName,40)}<span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b>${b.delta?'<span class="bid-delta">+'+b.delta+'</span>':''} <b>${b.amount} delfins</b>${mine?' (você)':''}</span></span>
    <span class="when">${when}</span></div>`;}).join('')+'</div>';
 }
 function auctionHtml(){
@@ -2537,22 +2586,25 @@ function auctionHtml(){
   <p class="muted">Ninguém pagou nada. O item pode voltar depois.</p></div>`;
  const balance=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
  const next=a.nextBid||a.minPrice;
- const quick=[0,4,9,19].map(d=>next+d).filter(v=>v<=balance);
+ const base=a.currentBid||a.minPrice;
+ const quickBtn=(inc)=>{const total=base+inc;const off=total>balance;
+  return `<button type="button" class="quick-bid ${inc===20?'plus20':''}" ${off?'disabled':''} onclick="quickBid(${inc})" aria-label="Dar lance de mais ${inc}, vai pra ${total} delfins">+${inc}<small>vai pra ${total} delfins${off?' · saldo '+balance:''}</small></button>`;};
  return `<div class="card auction-card"><h2>🔨 Leilão ao vivo</h2>${photo}
  <p class="auction-joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
  ${a.currentBid
-  ?`<div class="auction-current"><span class="amt">${a.currentBid}</span>
+  ?`<div class="auction-current"><span class="amt" data-bid-amt="${a.currentBid}">${a.currentBid}</span>
      <span class="auction-leader">delfins<br>${a.iAmLeader?'👑 Você está ganhando!':'👑 '+esc(a.leaderName||'')+' está ganhando'}</span>${a.leaderId?avatarHtml(a.leaderId,a.leaderName,56):''}</div>`
-  :`<p class="moment-big">Lances a partir de <b>${a.minPrice} delfins</b>. Quem abre?</p>`}
+  :`<p class="moment-big">Lances a partir de <b>${a.minPrice} delfins</b>. Quem abre? Toca em +10 ou +20!</p>`}
  <p>Seu saldo: <b>${balance} delfins</b>${a.myBid&&!a.iAmLeader?' · seu maior lance: <b>'+a.myBid+'</b> (coberto!)':''}</p>
  ${!ecoOn()?'<p class="muted">A economia Delfins está desligada agora.</p>'
-  :a.iAmLeader?'<p class="okmsg">Você está no topo. Se ninguém cobrir, o anfitrião bate o martelo e debita '+a.currentBid+' delfins do seu saldo.</p>'
-  :balance<next?`<p class="warn">O próximo lance é ${next} delfins e você tem ${balance}. Ganhe mais delfins nos jogos ou peça um Pix da festa!</p>`
-  :`<label for="auctionBidAmount">Seu lance (mínimo ${next} delfins)</label>
-   <div class="chip-row">${quick.map(v=>`<button type="button" class="secondary" onclick="setAuctionBid(${v})">${v}</button>`).join('')}</div>
+  :a.iAmLeader?'<p class="okmsg">👑 Você está no topo com '+a.currentBid+' delfins. Se ninguém cobrir, o anfitrião bate o martelo e debita do seu saldo.</p>'
+  :balance<base+10?`<p class="warn">O próximo lance é ${base+10} delfins e você tem ${balance}. Delfins novos só vêm das missões secretas 👀</p>`
+  :`<div class="quick-bid-row">${quickBtn(10)}${quickBtn(20)}</div>
+   <p class="muted">Um toque e pronto: seu nome aparece no telão na hora. Só quem vence paga, no VENDIDO. Quem perde não paga nada.</p>
+   <details class="mais"><summary>Outro valor (digitar)</summary>
+   <label for="auctionBidAmount">Seu lance (mínimo ${next} delfins)</label>
    <input id="auctionBidAmount" type="number" inputmode="numeric" min="${next}" max="${balance}" placeholder="Mínimo ${next}">
-   <button type="button" class="big auction-offer" style="justify-content:center" onclick="submitBid()"><span>🔨 Ofertar</span></button>
-   <p class="muted">Lance é compromisso: se você vencer, o valor sai do seu saldo na hora do VENDIDO. Quem perde não paga nada.</p>`}
+   <button type="button" class="big auction-offer" style="justify-content:center" onclick="submitBid()"><span>🔨 Ofertar</span></button></details>`}
  <h3>Lances</h3>${auctionBidsHtml(a,12)}
  </div>`;
 }
@@ -2570,6 +2622,53 @@ async function submitBid(){
  const r=await partAction('auctionBid',{amount});
  if(r) msg('Lance registrado: '+amount+' delfins. Você está ganhando! 👑');
 }
+/* Lance rápido +10/+20: um toque, sem confirmação. Otimista no celular
+ (mostra na hora) e o servidor serializa somando sobre o valor vigente;
+ se recusar, avisa e a tela reconcilia com o estado real. */
+let quickBidBusy=false;
+async function quickBid(inc){
+ const a=S.auction; if(!a||a.status!=='open'||quickBidBusy) return;
+ const balance=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
+ const total=(a.currentBid||a.minPrice)+inc;
+ if(a.iAmLeader){ msg('Você já está ganhando com '+a.currentBid+' delfins 👑','warn'); return; }
+ if(total>balance){ msg('Vai pra '+total+' e você tem '+balance+' delfins.','warn'); return; }
+ quickBidBusy=true;
+ const prevAuction=JSON.parse(JSON.stringify(a));
+ a.bids=[...(a.bids||[]),{personId:S.me.id,personName:S.me.name,amount:total,delta:inc,at:Date.now(),seq:(a.bids&&a.bids.length?a.bids[a.bids.length-1].seq:0)+1}];
+ a.currentBid=total; a.leaderId=S.me.id; a.leaderName=S.me.name; a.iAmLeader=true; a.myBid=total;
+ a.nextBid=total+1; a.bidCount=(a.bidCount||0)+1;
+ a.lastBid=a.bids[a.bids.length-1];
+ preserveRender(renderParticipant);
+ try{
+  const r=await post('/api/participant/action',{action:'auctionBid',opId:opId(),increment:inc},partToken);
+  if(r&&r.auction) S.auction=r.auction;
+  msg('BUM! +'+inc+' — você está ganhando com '+(r.currentBid||total)+' delfins! 👑');
+  preserveRender(renderParticipant);
+ }catch(e){
+  S.auction=prevAuction; preserveRender(renderParticipant);
+  msg('Não deu: '+e.message,'err'); refresh(true);
+ }finally{ quickBidBusy=false; }
+}
+/* Poll leve do leilão: durante leilão aberto, telão/celular/anfitrião
+ buscam só o leilão a cada ~300ms — clicou, apareceu. O polling geral
+ de 1s continua cuidando do resto. */
+let auctionLiveTimer=null, auctionLiveBusy=false;
+async function auctionLiveTick(){
+ if(auctionLiveBusy||!S||!S.auction||S.auction.status!=='open') return;
+ auctionLiveBusy=true;
+ try{
+  const token=view==='host'?hostToken:view==='participant'?partToken:'';
+  const d=await api('/api/auction-live',{},token||undefined);
+  if(d&&d.auction&&JSON.stringify(d.auction)!==JSON.stringify(S.auction)){
+   S.auction=d.auction;
+   if(view==='telao') renderTelao();
+   else if(view==='participant') preserveRender(renderParticipant);
+   else if(view==='host') preserveRender(renderHost);
+  }
+ }catch(e){/* polling geral cobre */}
+ finally{ auctionLiveBusy=false; }
+}
+setInterval(auctionLiveTick,300);
 /* Busca tolerante também no catálogo local: acento, ordem das palavras
  e erro comum de ortografia (evidensias, xeia, perdiddo) não escondem
  a música certa. A busca completa, com opções do YouTube conferidas,
@@ -2687,8 +2786,7 @@ setInterval(()=>{ document.querySelectorAll('[data-countdown]').forEach(el=>{
  el.textContent=countdownText(+el.dataset.countdown); }); },250);
 async function voteKaraoke(stars){
  const r=await partAction('karaokeVote',{stars});
- if(r) msg(r.earnedCents?'Nota '+stars+' registrada! Você ganhou +'+r.earnedCents+' centavos de delfin.'
- :'Nota '+stars+' registrada!');
+ if(r) msg('Nota '+stars+' registrada!');
 }
 function karaokeHtml(){
  const k=karaokeState(), cur=k.current, me=S.me;
@@ -2704,7 +2802,7 @@ function karaokeHtml(){
  <p class="muted">A família está votando (${cur.voteCount||0} de ${cur.eligibleVoters||0}). Cantor não vota em si mesmo. Fecha no tempo ou quando a maioria votar.</p>`;
  else now=`<p class="moment-big">Nota de 0 a 5 para <b>${esc(cur.personName)}</b></p>
  <div class="vote-countdown" data-countdown="${cur.votingEndsAt||0}">${countdownText(cur.votingEndsAt)}</div>
- <p class="muted">${esc(cur.title)}${cur.artist?' — '+esc(cur.artist):''} · ${cur.voteCount||0} de ${cur.eligibleVoters||0} já votaram${ecoOn()?' · votar ganha <b>+5 centavos de delfin</b>':''}</p>
+ <p class="muted">${esc(cur.title)}${cur.artist?' — '+esc(cur.artist):''} · ${cur.voteCount||0} de ${cur.eligibleVoters||0} já votaram</p>
  <div class="vote-grid" role="group" aria-label="Votar nota de 0 a 5">${[0,1,2,3,4,5].map(n=>
  `<button type="button" class="${cur.myVote===n?'on':''}" aria-label="Nota ${n}" onclick="voteKaraoke(${n})">${n}<small>${'★'.repeat(n)||'sem estrela'}</small></button>`).join('')}</div>
  ${cur.myVote!==null&&cur.myVote!==undefined?`<p class="muted">Sua nota: ${cur.myVote}. Pode trocar até fechar.</p>`:''}`;
@@ -2718,7 +2816,7 @@ function karaokeHtml(){
  <span class="muted">${esc(q.personName)}${q.personId===me.id?' (você)':''}${q.skipPaid?' · furou a fila':''}</span></span>
  ${q.personId===me.id?`<span class="queue-actions">${i>0&&ecoOn()?(me.karaokeSkipUsed
  ?`<button type="button" class="queue-skip" disabled>Furar fila<small>já usou (1x por pessoa)</small></button>`
- :`<button type="button" class="queue-skip" ${myBalance<30?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>30 delfins · 1x por pessoa${myBalance<30?' · saldo '+myBalance:''}</small></button>`):''}<button type="button" class="secondary queue-remove" onclick="removeOwnKaraoke('${q.id}')">Tirar da fila</button></span>`:''}</div>`).join('')
+ :`<button type="button" class="queue-skip" ${myBalance<40?'disabled':''} onclick="skipKaraokeQueue('${q.id}',${i+1})">Furar fila<small>40 delfins · 1x por pessoa${myBalance<40?' · saldo '+myBalance:''}</small></button>`):''}<button type="button" class="secondary queue-remove" onclick="removeOwnKaraoke('${q.id}')">Tirar da fila</button></span>`:''}</div>`).join('')
  :'<p class="muted">Fila vazia. Peça a primeira música!</p>';
  const mySongs=k.queue.map((q,i)=>({...q,pos:i+1})).filter(q=>q.personId===me.id);
  const addLabel=mySongs.length>=2?'Fila cheia pra você (2 pedidos)':'Adicionar música';
@@ -2763,15 +2861,15 @@ async function removeOwnKaraoke(queueId){
  const q=karaokeState().queue.find(x=>x.id===queueId);
  if(!q){ msg('Essa música já saiu da fila.','warn'); refresh(true); return; }
  if(!await askConfirm({title:'Tirar "'+q.title+'" da fila?',
-  body:'Só sai o seu pedido. '+(q.skipPaid?'Os 30 delfins do furo de fila não voltam.':'Nenhum delfin é cobrado.'),
+  body:'Só sai o seu pedido. '+(q.skipPaid?'Os 40 delfins do furo de fila não voltam.':'Nenhum delfin é cobrado.'),
   okLabel:'Tirar da fila',danger:true})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
  const r=await partAction('karaokeRemoveOwn',{queueId});
  if(r) msg('Música tirada da fila.');
 }
 async function skipKaraokeQueue(queueId,pos){
  const bal=(S.me&&S.me.wallet&&S.me.wallet.balance)||0;
- if(bal<30){ msg('Furar a fila custa 30 delfins e você tem '+bal+'.','warn'); return; }
- if(!await askConfirm({title:'Furar a fila por 30 delfins?',body:'Essa música sai da posição '+pos+' e vai pra nº 1. Seu saldo: '+bal+' delfins. É 1 furo por pessoa na festa.',okLabel:'Furar por 30'})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
+ if(bal<40){ msg('Furar a fila custa 40 delfins e você tem '+bal+'.','warn'); return; }
+ if(!await askConfirm({title:'Furar a fila por 40 delfins?',body:'Essa música sai da posição '+pos+' e vai pra nº 1. Seu saldo: '+bal+' delfins. É 1 furo por pessoa na festa.',okLabel:'Furar por 40'})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
  await partAction('karaokeSkipQueue',{queueId});
 }
 /* ---------- fila de músicas do participante (grátis, sem delfins) ---------- */
@@ -2790,6 +2888,7 @@ async function searchMusicOptions(){
  try{
   const r=await post('/api/participant/music-search',{query},partToken);
   musicResults=Array.isArray(r.options)?r.options:[];
+  musicCorrected=(r.correctedQuery&&r.correctedQuery.toLowerCase()!==query.toLowerCase())?r.correctedQuery:'';
  }catch(e){ musicResults=[]; musicSearchError=e.message||'Não consegui buscar agora.'; }
  musicSearching=false; preserveRender(renderParticipant);
  setTimeout(()=>{ const el=$('musicResults'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60);
@@ -2816,10 +2915,11 @@ function musicResultsHtml(){
  if(musicSearchError) return `<div class="warn" id="musicResults">${esc(musicSearchError)}</div>`;
  if(musicResults===null) return '';
  if(musicResults.length) return `<div id="musicResults"><h3>Escolhe a música</h3>
+ ${musicCorrected?`<p class="muted">Entendi como <b>${esc(musicCorrected)}</b> — pode errar a ortografia que eu acho. 😉</p>`:''}
  <div class="catalog-list">${musicResults.map((o,i)=>`<button type="button" class="guest" onclick="requestMusicOption(${i})">
  <span class="who"><b>${esc(o.title)}</b><small>${esc(o.artist||o.channel||'')}</small></span>
  <span class="st">adicionar</span></button>`).join('')}</div></div>`;
- return `<div id="musicResults"><div class="warn">Não achei essa música tocável no telão. Confere a escrita, tenta título + artista, escolhe da playlist de pagode ou cola um link.</div></div>`;
+ return `<div id="musicResults"><div class="warn">Não achei essa música tocável no telão${musicCorrected?' (entendi como '+esc(musicCorrected)+')':''}. Tenta título + artista, escolhe da playlist de pagode ou cola um link.</div></div>`;
 }
 async function removeOwnMusic(queueId){
  const q=musicState().queue.find(x=>x.id===queueId);
@@ -2833,8 +2933,10 @@ async function removeOwnMusic(queueId){
 function musicHtml(){
  const m=musicState(), cur=m.current, me=S.me, limit=m.limitPerPerson||3;
  const mySongs=m.queue.map((q,i)=>({...q,pos:i+1})).filter(q=>q.personId===me.id);
+ const nextSong=m.queue[0]||null;
  const now=cur?`<p class="moment-big">🎵 Tocando agora no telão:<br><b>${esc(cur.title)}</b>${cur.artist?' — '+esc(cur.artist):''}</p>
- <p class="muted">${cur.personId?'Pedido de '+esc(cur.personName)+(cur.personId===me.id?' (você)':''):'Da playlist de pagode da festa'} · a próxima entra sozinha quando acabar.</p>`
+ <p class="muted">${cur.personId?'Pedido de '+esc(cur.personName)+(cur.personId===me.id?' (você)':''):'Da playlist de pagode da festa'} · a próxima entra sozinha quando acabar.</p>
+ ${nextSong?`<p><span class="next-up-pill">⏭ A seguir: ${esc(nextSong.title)}${nextSong.artist?' — '+esc(nextSong.artist):''}</span></p>`:''}`
  :'<p class="muted">Nada tocando agora. O anfitrião aperta o play na página Músicas do telão — a fila abaixo é a ordem que vai tocar.</p>';
  const queueHtml=m.queue.length?m.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
  ${q.personId?avatarHtml(q.personId,q.personName,44):''}
@@ -2842,8 +2944,11 @@ function musicHtml(){
  <span class="muted">${q.seed?'Playlist de pagode da festa':esc(q.personName)+(q.personId===me.id?' (você)':'')}</span></span>
  ${q.personId===me.id?`<span class="queue-actions"><button type="button" class="secondary queue-remove" onclick="removeOwnMusic('${q.id}')">Tirar da fila</button></span>`:''}</div>`).join('')
  :'<p class="muted">Fila vazia. Adiciona a primeira música!</p>';
- const addLabel=mySongs.length>=limit?`Fila cheia pra você (${limit} pedidos)`:'Adicionar música';
- const addSub=mySongs.length>=limit
+ const unlimited=!!(me&&me.musicUnlimited);
+ const addLabel=!unlimited&&mySongs.length>=limit?`Fila cheia pra você (${limit} pedidos)`:'Adicionar música';
+ const addSub=unlimited
+  ?`Grátis, sem custar delfins · pra você não tem limite: adiciona quantas quiser 🎵${mySongs.length?' (você tem '+mySongs.length+' na fila)':''}`
+  :mySongs.length>=limit
   ?`Limite de ${limit} por pessoa: as suas estão em ${mySongs.map(q=>'nº '+q.pos).join(', ')}. Quando uma tocar, pode pedir outra.`
   :`Grátis, sem custar delfins · máx. ${limit} por pessoa na fila`;
  const addButton=`<button type="button" class="karaoke-add" id="musicAddBtn"
@@ -2952,7 +3057,7 @@ function hostMusicHtml(){
  <button class="danger" onclick="hostAction('musicRemove',{queueId:'${q.id}'})">Remover</button></div>`).join('')
  :'<p class="muted">Fila vazia.</p>'}
  ${m.queue.length?'<button class="secondary" onclick="confirmHostAction(\'Limpar toda a fila de músicas?\',\'musicClearQueue\')">Limpar fila</button>':''}
- <p class="muted">Fila de reprodução ambiente, separada do karaokê: convidado adiciona grátis pela aba Músicas (máx. ${m.limitPerPerson||3} por pessoa), sem custar delfins.</p>`;
+ <p class="muted">Fila de reprodução ambiente, separada do karaokê: convidado adiciona grátis pela aba Músicas (máx. ${m.limitPerPerson||3} por pessoa; Alexander sem limite), sem custar delfins.</p>`;
 }
 function adjustCoinsHost(){
  const personId=($('adjustPerson')||{}).value;
@@ -3245,7 +3350,7 @@ function telaoAuctionPageHtml(){
   <p class="muted" style="font-size:22px">O item voltou pra lista do anfitrião.</p></div>`;
  const lastSeq=a.bids&&a.bids.length?a.bids[a.bids.length-1].seq:null;
  const bids=[...(a.bids||[])].reverse().slice(0,6).map((b,i)=>
-  `<div class="bid-row ${i===0?'top':''} ${b.seq===lastSeq?'new':''}"><span class="who-line">${avatarHtml(b.personId,b.personName,44)}<span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b> ofertou <b>${b.amount} delfins</b></span></span>
+  `<div class="bid-row ${i===0?'top':''} ${b.seq===lastSeq?'new':''}"><span class="who-line">${avatarHtml(b.personId,b.personName,44)}<span>${i===0?'👑 ':''}<b>${esc(b.personName)}</b>${b.delta?'<span class="bid-delta">+'+b.delta+'</span>':''} <b>${b.amount} delfins</b></span></span>
    <span class="when">${b.at?new Date(b.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</span></div>`).join('');
  const confirmHtml=pendingAuctionSold
   ?`<div class="queue-confirm" role="alertdialog" aria-label="Confirmar vendido">
@@ -3265,7 +3370,9 @@ function telaoAuctionPageHtml(){
      <button type="button" id="auctionCancelBtn" class="secondary" style="font-size:22px"
       onclick="pendingAuctionCancel=true;renderTelao()">Cancelar leilão</button></div>
     ${a.currentBid?'':'<p class="muted" style="font-size:21px">Sem lance ainda: o VENDIDO só fecha depois do primeiro lance.</p>'}`;
- return `<div class="card"><h2>🔨 Leilão ao vivo</h2>
+ const lb=a.lastBid;
+ const bum=lb?`<div class="bum-banner ${Date.now()-(lb.at||0)<4000?'bum':''}" role="status">${avatarHtml(lb.personId,lb.personName,84)}<span><b>${esc(lb.personName)}</b> deu lance!</span><span class="bum-delta">+${lb.delta||''}</span><span>→ ${lb.amount} delfins</span></div>`:'';
+ return `<div class="card"><h2>🔨 Leilão ao vivo</h2>${bum}
  <div class="telao-auction"><div>${photo}</div>
  <div><p class="joke"><b>${esc(a.item)}</b>${a.joke?' — '+esc(a.joke):''}</p>
  ${a.currentBid
@@ -3290,7 +3397,7 @@ function watchAuctionToasts(){
  const b=fresh[fresh.length-1];
  let el=document.getElementById('auctionToast');
  if(!el){ el=document.createElement('div'); el.id='auctionToast'; el.setAttribute('role','status'); document.body.appendChild(el); }
- el.innerHTML=avatarHtml(b.personId,b.personName,52)+'<span>🔨 <b>'+esc(b.personName)+'</b> ofertou <b>'+b.amount+' delfins</b> no leilão</span>';
+ el.innerHTML=avatarHtml(b.personId,b.personName,52)+'<span>🔨 <b>'+esc(b.personName)+'</b>'+(b.delta?' <b>+'+b.delta+'</b>':'')+' → <b>'+b.amount+' delfins</b> no leilão</span>';
  requestAnimationFrame(()=>el.classList.add('on'));
  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),4500);
 }
@@ -3887,7 +3994,7 @@ function renderParticipant(){
   <button class="secondary" onclick="openAvatarConfig()">Trocar</button></div>
   <div class="list-row"><span class="who"><b>Aparência</b><small>Claro, escuro ou seguir o aparelho. Fica salvo neste aparelho.</small></span></div>
   ${themePickerHtml()}
-  <div class="list-row"><span class="who"><b>Tour do Delfesta</b><small>${S.me.onboarding&&S.me.onboarding.tourDone?'Já visto — rever não dá delfins de novo.':'Veja até o fim e ganhe 10 delfins.'}</small></span>
+  <div class="list-row"><span class="who"><b>Tour do Delfesta</b><small>${S.me.onboarding&&S.me.onboarding.tourDone?'Já visto.':'Veja até o fim pra conhecer a festa.'}</small></span>
   <button class="secondary" onclick="startTour(true)">Ver tour</button></div>
  </div>
  <details class="mais"><summary>Mais: ceia e outras coisas</summary>
@@ -4020,6 +4127,37 @@ function ytPaintTime(){
  if(t) t.textContent=fmtTime(ytCur)+' / '+fmtTime(ytDur);
  if(bar&&!ytSeeking&&document.activeElement!==bar){
   bar.max=ytDur>0?Math.floor(ytDur):100; bar.value=Math.floor(ytCur); }
+ updateNextUpBanner();
+}
+/* "A seguir: {nome}" (pedido do Daniel, 24/12/2026): quando a música
+ da fila estiver quase acabando, o nome da próxima já aparece no
+ telão. Últimos 20s pelo tempo do player do YouTube; sem duração
+ conhecida depois de 25s tocando, mostra a próxima destacada assim
+ mesmo. Não rouba foco, não intercepta clique e some/troca quando a
+ próxima começa. */
+const NEXT_UP_SECONDS=20;
+function nextUpShouldShow(remaining,duration,elapsedSec,hasNext){
+ if(!hasNext) return false;
+ if(duration>0) return remaining>0&&remaining<=NEXT_UP_SECONDS;
+ return elapsedSec>=25;
+}
+let nextUpShownFor='';
+function updateNextUpBanner(){
+ let box=document.getElementById('nextUpBanner');
+ const m=(typeof musicState==='function')?musicState():{queue:[],current:null};
+ const cur=m.current, next=(m.queue||[])[0]||null;
+ const onMusicas=typeof view!=='undefined'&&view==='telao'&&typeof telaoView!=='undefined'&&telaoView==='musicas';
+ const elapsed=cur&&cur.startedAt?Math.max(0,(Date.now()-cur.startedAt)/1000):0;
+ const show=!!(onMusicas&&cur&&next&&
+  nextUpShouldShow(ytDur>0?ytDur-ytCur:0,ytDur,elapsed,true));
+ if(!show){ if(box) box.classList.remove('on'); nextUpShownFor=''; return; }
+ if(!box){ box=document.createElement('div'); box.id='nextUpBanner';
+  box.setAttribute('role','status'); box.setAttribute('aria-live','polite');
+  document.body.appendChild(box); }
+ const key=String(cur.id)+'->'+String(next.id);
+ if(nextUpShownFor!==key){ nextUpShownFor=key;
+  box.innerHTML='<small>⏭ A seguir</small>'+esc(next.title)+(next.artist?' — '+esc(next.artist):''); }
+ box.classList.add('on');
 }
 function ytRestart(){ ytCur=0; ytCmd('seekTo',[0,true]); ytCmd('playVideo'); ytPaintTime(); }
 function ytSkip(delta){ ytCur=Math.min(Math.max(0,ytCur+delta),ytDur||ytCur+delta);
@@ -4146,7 +4284,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-24-alerta-entrou';
+const APP_VERSION='2026-12-25-leilao-mais-10-20';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -4697,6 +4835,7 @@ function renderTelao(){
   setTimeout(()=>openOfficialYouTube(kcur.videoId),1200);
  }
  updateScrollHints();
+ updateNextUpBanner();
 }
 
 /* ===
@@ -5154,7 +5293,7 @@ function prepartyMissionHtml(){
  const mine=(S&&S.me&&S.me.prepartyMission)||null;
  if(mine&&!prepartyEditOpen){
   return `<div class="card preparty-mission"><h2>🎯 Missão pré-festa completa!</h2>
-  <p class="okmsg">✅ +10 delfins já caíram na sua carteira.</p>
+  <p class="okmsg">✅ Missão pré-festa registrada.</p>
   <p><b>🎵 Música:</b> ${esc(mine.song)}<br>
   <b>⏰ Vai atrasar:</b> ${esc(mine.lateName)}<br>
   <b>😂 Mico/frase:</b> ${esc(mine.story)}</p>
@@ -5163,13 +5302,13 @@ function prepartyMissionHtml(){
  }
  if(!mine&&prepartyDismissed()){
   return `<div class="card preparty-mission"><h2>🎯 Missão pré-festa</h2>
-  <p class="muted">Três respostas rápidas valendo <b>+10 delfins</b>. Sem pressa — faz quando quiser.</p>
-  <button class="big" style="width:100%;justify-content:center" onclick="reopenPrepartyMission()"><span>Fazer a missão (+10 delfins)</span></button></div>`;
+  <p class="muted">Três respostas rápidas. Sem pressa — faz quando quiser.</p>
+  <button class="big" style="width:100%;justify-content:center" onclick="reopenPrepartyMission()"><span>Fazer a missão</span></button></div>`;
  }
  const options=(S.prepartyLateOptions||[]).map(g=>
   `<option value="${esc(g.id)}" ${mine&&mine.lateRosterId===g.id?'selected':''}>${esc(g.name)} · Casa ${g.house}</option>`).join('');
  return `<div class="card preparty-mission"><h2>🎯 Missão pré-festa</h2>
- <p class="muted">Três respostas rápidas valendo <b>+10 delfins</b> uma única vez. Só o anfitrião vê o que você responder.</p>
+ <p class="muted">Três respostas rápidas. Só o anfitrião vê o que você responder.</p>
  <label for="prepartySong">🎵 Que música não pode faltar amanhã?</label>
  <input id="prepartySong" maxlength="120" placeholder="Ex.: Evidências" autocomplete="off" value="${mine?esc(mine.song):''}">
  <label for="prepartyLate">⏰ Quem da família vai chegar mais atrasado?</label>
@@ -5177,7 +5316,7 @@ function prepartyMissionHtml(){
  <label for="prepartyStory">😂 Conta um mico leve ou uma frase clássica da família</label>
  <textarea id="prepartyStory" maxlength="280" placeholder="Aquela história ou frase que todo mundo reconhece…">${mine?esc(mine.story):''}</textarea>
  <div class="notification-actions">
- <button class="big" style="justify-content:center" onclick="submitPrepartyMission()"><span>${mine?'Salvar respostas':'Completar missão (+10 delfins)'}</span></button>
+ <button class="big" style="justify-content:center" onclick="submitPrepartyMission()"><span>${mine?'Salvar respostas':'Completar missão'}</span></button>
  ${mine?'<button class="secondary" onclick="prepartyEditOpen=false;preserveRender(renderParticipant)">Voltar</button>'
        :'<button class="secondary" onclick="dismissPrepartyMission()">Deixar para depois</button>'}
  </div></div>`;
