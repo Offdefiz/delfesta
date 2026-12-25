@@ -89,6 +89,10 @@ function emptyState() {
     // aleatório de 40 a 70 delfins, uma única vez. O registro
     // persistido impede creditar de novo em restart/deploy.
     surpriseBonus20261225: null, // { at, total, awards:[{personId,rosterId,name,amount}] }
+    // Segundo bônus surpresa, mesma noite (25/12/2026): Daniel pediu
+    // "entre 200 a 270 delfins pra todos" — aleatório de 200 a 270
+    // por participante, uma única vez, separado do bônus de 40–70.
+    surpriseBonus2_20261225: null, // { at, total, awards:[{personId,rosterId,name,amount}] }
   };
 }
 let state = emptyState();
@@ -338,6 +342,24 @@ function normalizeState() {
     state.surpriseBonus20261225 = null;
   }
   const surpriseBonusApplied = applySurpriseBonus20261225();
+  // Segundo bônus surpresa 200–270 (25/12/2026): mesmo saneamento e
+  // mesma trava de idempotência, registro próprio.
+  if (state.surpriseBonus2_20261225 && typeof state.surpriseBonus2_20261225 === 'object') {
+    const b = state.surpriseBonus2_20261225;
+    const awards = (Array.isArray(b.awards) ? b.awards : [])
+      .filter((a) => a && a.personId && a.name && Number(a.amount) >= 200 && Number(a.amount) <= 270)
+      .map((a) => ({ personId: String(a.personId).slice(0, 80),
+        rosterId: a.rosterId ? String(a.rosterId).slice(0, 80) : null,
+        name: String(a.name).slice(0, 60), amount: Math.trunc(Number(a.amount)) }));
+    state.surpriseBonus2_20261225 = {
+      at: Math.max(0, Math.trunc(Number(b.at) || 0)) || null,
+      total: awards.reduce((sum, a) => sum + a.amount, 0),
+      awards,
+    };
+  } else {
+    state.surpriseBonus2_20261225 = null;
+  }
+  const surpriseBonus2Applied = applySurpriseBonus2_20261225();
   if (!state.shop || typeof state.shop !== 'object') state.shop = { items: [], seeded: [] };
   if (!Array.isArray(state.shop.items)) state.shop.items = [];
   state.shop.items = state.shop.items.filter((i) => i && i.id && i.name).map((i) => ({
@@ -522,7 +544,7 @@ function normalizeState() {
     state.party.codeVersion = 2;
     return true;
   }
-  return ceiaMigrated || musicSeeded || surpriseBonusApplied;
+  return ceiaMigrated || musicSeeded || surpriseBonusApplied || surpriseBonus2Applied;
 }
 async function load() {
   try {
@@ -1387,6 +1409,28 @@ function applySurpriseBonus20261225() {
   };
   return true;
 }
+// Segundo bônus surpresa (25/12/2026, festa rolando): Daniel pediu
+// "entre 200 a 270 delfins pra todos" — cada pessoa dentro do app
+// sorteia um inteiro de 200 a 270 delfins, creditado uma única vez
+// com origem no extrato, separado do bônus de 40–70. O registro em
+// state.surpriseBonus2_20261225 é a trava: restart/deploy não
+// credita de novo e quem entrar depois não recebe retroativo.
+function applySurpriseBonus2_20261225() {
+  if (state.surpriseBonus2_20261225) return false;
+  const awards = [];
+  for (const person of state.people || []) {
+    const amount = crypto.randomInt(200, 271); // 200..270 inclusive
+    credit(person.id, amount, 'Bônus surpresa do anfitrião');
+    awards.push({ personId: person.id, rosterId: person.rosterId || null,
+      name: person.name, amount });
+  }
+  state.surpriseBonus2_20261225 = {
+    at: Date.now(),
+    total: awards.reduce((sum, a) => sum + a.amount, 0),
+    awards,
+  };
+  return true;
+}
 // Nunca saldo negativo: sem saldo, retorna false e nada muda.
 // Boas-vindas: confirmar o prato da ceia (+10) e ver o tour até o fim
 // (+10), uma vez só por pessoa. A chave é o rosterId (ou nome, fora da
@@ -1907,6 +1951,12 @@ function publicState(role, personId) {
       awards: (s.surpriseBonus20261225.awards || [])
         .map((a) => ({ name: a.name, amount: a.amount })),
     } : null,
+    // Segundo bônus surpresa 200–270 (25/12/2026): idem, registro próprio.
+    surpriseBonus2: s.surpriseBonus2_20261225 ? {
+      at: s.surpriseBonus2_20261225.at, total: s.surpriseBonus2_20261225.total,
+      awards: (s.surpriseBonus2_20261225.awards || [])
+        .map((a) => ({ name: a.name, amount: a.amount })),
+    } : null,
     decisionPoll: decisionPollView(me, role),
     polls: (role === 'host' ? s.polls.slice(0, 5) : s.polls.filter((x) => s.moment && s.moment.kind === 'poll' && s.moment.id === x.id)).map((poll) => ({
       id: poll.id, question: poll.question, options: poll.options, status: poll.status,
@@ -2167,7 +2217,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-25-leilao-vendido-debita';
+const APP_VERSION = '2026-12-25-bonus-200-270';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
