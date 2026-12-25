@@ -768,7 +768,58 @@ const QUIZ_BANK = [
   ['Natal','Quantas renas puxam o trenó do Papai Noel na história clássica, contando o Rodolfo?',['6','7','8','9'],3],
   ['Brasil','Qual é a moeda oficial do Brasil?',['Peso','Real','Cruzeiro','Dólar'],1],
   ['Geografia','Qual é a montanha mais alta do mundo?',['K2','Monte Everest','Kilimanjaro','Aconcágua'],1],
-].map(([category, question, options, correctIndex], i) => ({ id: 'q' + (i + 1), category, question, options, correctIndex }));
+  // +50 de Daniel (25/12/2026): 25 médias + 25 difíceis, gabarito conferido.
+  ['Brasil','Qual é a capital de Minas Gerais?',['Ouro Preto','Belo Horizonte','Uberlândia','Contagem'],1,'médio'],
+  ['Geografia','Qual é a capital da Argentina?',['Santiago','Lima','Buenos Aires','Montevidéu'],2,'médio'],
+  ['Ciência','Qual é o maior planeta do Sistema Solar?',['Saturno','Júpiter','Netuno','Urano'],1,'médio'],
+  ['Ciência','Qual é o símbolo químico do ouro?',['Ag','Au','Fe','Pb'],1,'médio'],
+  ['História','Quem foi o primeiro presidente do Brasil?',['Getúlio Vargas','Deodoro da Fonseca','Prudente de Morais','Floriano Peixoto'],1,'médio'],
+  ['Brasil','Curitiba é a capital de qual estado?',['Santa Catarina','Paraná','Rio Grande do Sul','São Paulo'],1,'médio'],
+  ['Esporte','O torneio de Wimbledon é de qual esporte?',['Golfe','Tênis','Fórmula 1','Boxe'],1,'médio'],
+  ['Natureza','Quantos corações tem um polvo?',['1','2','3','4'],2,'médio'],
+  ['Cultura','Quem escreveu Dom Casmurro?',['José de Alencar','Machado de Assis','Clarice Lispector','Carlos Drummond de Andrade'],1,'médio'],
+  ['Geografia','Qual é a maior ilha do mundo?',['Madagascar','Bornéu','Groenlândia','Sumatra'],2,'médio'],
+  ['Ciência','Qual é o maior osso do corpo humano?',['Tíbia','Úmero','Fêmur','Rádio'],2,'médio'],
+  ['História','Em que ano foi proclamada a República no Brasil?',['1822','1888','1889','1930'],2,'médio'],
+  ['Geografia','Qual é a capital do Canadá?',['Toronto','Vancouver','Ottawa','Montreal'],2,'médio'],
+  ['Esporte','Qual país sediou a Copa do Mundo de 2014?',['África do Sul','Brasil','Rússia','Catar'],1,'médio'],
+  ['Natureza','Qual marsupial carrega o filhote numa bolsa na barriga?',['Coala','Canguru','Ornitorrinco','Equidna'],1,'médio'],
+  ['Ciência','Qual é a unidade de força no Sistema Internacional?',['Joule','Watt','Newton','Pascal'],2,'médio'],
+  ['Geografia','O rio Nilo fica em qual continente?',['Ásia','África','Europa','Oceania'],1,'médio'],
+  ['Artes','Quem pintou o quadro Guernica?',['Salvador Dalí','Pablo Picasso','Joan Miró','Francisco Goya'],1,'médio'],
+  ['Brasil','Qual é a maior planície inundável do Brasil?',['Amazônia','Cerrado','Pantanal','Caatinga'],2,'médio'],
+  ['Ciência','Qual é aproximadamente a velocidade da luz no vácuo?',['150 mil km/s','300 mil km/s','30 mil km/s','1 milhão de km/s'],1,'médio'],
+  ['Geografia','Qual é a moeda oficial do Japão?',['Won','Yuan','Iene','Ringgit'],2,'médio'],
+  ['Cultura','Quantas cordas tem um violão comum?',['4','5','6','7'],2,'médio'],
+  ['História','O avião 14-Bis foi construído por quem?',['Irmãos Wright','Santos Dumont','Louis Blériot','Charles Lindbergh'],1,'médio'],
+  ['Natureza','Qual é a maior ave do mundo, que não voa?',['Ema','Avestruz','Quivi','Pinguim-imperador'],1,'médio'],
+  ['Geografia','O Canal da Mancha separa o Reino Unido de qual país?',['Espanha','França','Bélgica','Holanda'],1,'médio'],
+  ['Geografia','Qual é a capital da Austrália?',['Sydney','Melbourne','Camberra','Perth'],2,'difícil'],
+  ['Geografia','Qual é a capital da Nova Zelândia?',['Auckland','Wellington','Christchurch','Hamilton'],1,'difícil'],
+  ['Ciência','O símbolo químico W representa qual elemento?',['Vanádio','Tungstênio','Zinco','Estanho'],1,'difícil'],
+  ['Ciência','Qual é o número atômico do carbono?',['4','6','8','12'],1,'difícil'],
+  ['Cultura','Quem escreveu Grande Sertão: Veredas?',['Jorge Amado','Guimarães Rosa','Graciliano Ramos','Érico Veríssimo'],1,'difícil'],
+  ['Geografia','Qual é o rio mais longo da Europa?',['Danúbio','Volga','Reno','Elba'],1,'difícil'],
+  ['Geografia','Qual é atualmente o país mais populoso do mundo?',['China','Índia','Estados Unidos','Indonésia'],1,'difícil'],
+  ['Geografia','Qual é o menor país do mundo?',['Mônaco','Vaticano','Malta','Liechtenstein'],1,'difícil'],
+  ['Geografia','Qual é a moeda oficial da Suíça?',['Euro','Franco suíço','Coroa','Libra'],1,'difícil'],
+  ['Geografia','Qual é o maior lago do mundo?',['Lago Vitória','Mar Cáspio','Lago Baikal','Grandes Lagos'],1,'difícil'],
+  ['Ciência','Qual elemento compõe a maior parte do Sol?',['Hélio','Hidrogênio','Oxigênio','Carbono'],1,'difícil'],
+  ['Ciência','Qual é aproximadamente a velocidade do som no ar?',['143 m/s','343 m/s','543 m/s','1.000 m/s'],1,'difícil'],
+  ['Geografia','Qual é a capital da Turquia?',['Istambul','Ancara','Esmirna','Antália'],1,'difícil'],
+  ['Brasil','Qual é o menor estado do Brasil em área?',['Alagoas','Sergipe','Amapá','Acre'],1,'difícil'],
+  ['Geografia','Qual rio atravessa o Grand Canyon, nos Estados Unidos?',['Rio Mississippi','Rio Colorado','Rio Missouri','Rio Columbia'],1,'difícil'],
+  ['Ciência','Qual órgão do corpo produz a insulina?',['Fígado','Pâncreas','Rim','Baço'],1,'difícil'],
+  ['Cultura','Quem escreveu Os Lusíadas?',['Fernando Pessoa','Luís de Camões','Eça de Queirós','Gil Vicente'],1,'difícil'],
+  ['Artes','Quem pintou A Noite Estrelada?',['Claude Monet','Vincent van Gogh','Paul Cézanne','Edgar Degas'],1,'difícil'],
+  ['Ciência','Qual é aproximadamente a distância da Terra à Lua?',['184 mil km','384 mil km','584 mil km','1 milhão de km'],1,'difícil'],
+  ['Geografia','Qual é a capital da Islândia?',['Oslo','Reiquiavique','Helsinque','Tallinn'],1,'difícil'],
+  ['Esporte','Em que ano foi disputada a primeira Copa do Mundo de futebol?',['1926','1930','1934','1950'],1,'difícil'],
+  ['Esporte','Qual país venceu a primeira Copa do Mundo de futebol?',['Brasil','Uruguai','Argentina','Itália'],1,'difícil'],
+  ['Geografia','Qual é a montanha mais alta da África?',['Monte Quênia','Kilimanjaro','Atlas','Monte Sinai'],1,'difícil'],
+  ['Geografia','Qual é a capital do Marrocos?',['Casablanca','Rabat','Marrakech','Fez'],1,'difícil'],
+  ['Ciência','Qual é o elemento mais abundante na crosta terrestre?',['Silício','Oxigênio','Alumínio','Ferro'],1,'difícil'],
+].map(([category, question, options, correctIndex, level], i) => ({ id: 'q' + (i + 1), category, question, options, correctIndex, level: level || 'fácil' }));
 function quizTeamCorrect(round) {
   const out = { vermelho: 0, verde: 0 };
   for (const [personId, optionId] of Object.entries(round.answers || {})) {
@@ -1824,7 +1875,7 @@ function publicState(role, personId) {
     })),
     // Banco de perguntas prontas: só o anfitrião recebe (tem gabarito).
     ...(role === 'host' ? { quizBank: QUIZ_BANK.map((q) => ({
-      id: q.id, category: q.category, question: q.question, options: q.options,
+      id: q.id, category: q.category, level: q.level, question: q.question, options: q.options,
       correctIndex: q.correctIndex, correctLabel: q.options[q.correctIndex],
       used: s.rounds.some((r) => r.bankId === q.id),
     })) } : {}),
@@ -2063,7 +2114,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-25-quiz-delfins-50-5';
+const APP_VERSION = '2026-12-25-quiz-74-perguntas';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };

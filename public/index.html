@@ -3566,7 +3566,7 @@ function renderHost(){
   <p class="muted">Escolhe uma pergunta pronta (ou sorteia): ela aparece no telão, o pessoal vota no celular e o grupo com mais acertos ganha <b>+10 pontos</b> e <b>50 delfins pra cada integrante</b>; quem acertar ganha <b>+5 delfins</b>. Empate: ninguém ganha os 50, mas o acerto individual segue valendo.</p>
   ${!(S.teams&&S.teams.drawnAt)?'<p class="warn">⚠️ Os grupos Vermelho × Verde ainda não foram sorteados — sorteia os grupos antes, senão ninguém pontua.</p>':''}
   <button class="big" style="justify-content:center" onclick="hostAction('launchQuizQuestion',{random:true})"><span>🎲 Sortear uma pergunta</span></button>
-  ${(S.quizBank||[]).map(q=>`<div class="quiz-bank-row ${q.used?'used':''}"><span><small class="muted">${esc(q.category)}${q.used?' · já usada':''}</small><br><b>${esc(q.question)}</b><br><small>✅ ${esc(q.correctLabel)}</small></span><button onclick="hostAction('launchQuizQuestion',{bankId:'${q.id}'})">Lançar</button></div>`).join('')}
+  ${(S.quizBank||[]).map(q=>`<div class="quiz-bank-row ${q.used?'used':''}"><span><small class="muted">${esc(q.category)}${q.level?' · nível '+esc(q.level):''}${q.used?' · já usada':''}</small><br><b>${esc(q.question)}</b><br><small>✅ ${esc(q.correctLabel)}</small></span><button onclick="hostAction('launchQuizQuestion',{bankId:'${q.id}'})">Lançar</button></div>`).join('')}
   <h3>Ou escreve a tua pergunta</h3>
   <label for="quizQ">Pergunta do quiz</label><input id="quizQ" placeholder="Ex.: Em que ano a família se mudou para BH?">
   <label for="quizOpts">Opções, uma por linha</label><textarea id="quizOpts" rows="4" placeholder="1998&#10;2005&#10;2012"></textarea>
@@ -4325,7 +4325,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-25-quiz-delfins-50-5';
+const APP_VERSION='2026-12-25-quiz-74-perguntas';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
