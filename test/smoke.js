@@ -358,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-25-votacao-presentes-leilao' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-25-quiz-conhecimento-geral' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -1048,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-25-votacao-presentes-leilao'") &&
+      home.includes("const APP_VERSION='2026-12-25-quiz-conhecimento-geral'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1067,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-25-votacao-presentes-leilao' &&
+      ver.version === '2026-12-25-quiz-conhecimento-geral' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1319,6 +1319,72 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       (await balOf(duda)) === 70 && (await balOf(rafa)) === 130);
     await req('POST', '/api/host/action', { action: 'closeRound', roundId: ecoRoundId }, host);
     check('delfins: refechar quiz não paga', (await balOf(duda)) === 70);
+
+    // quiz de conhecimento geral: banco só do anfitrião, time com mais
+    // acertos ganha +10, empate ninguém ganha, sem delfins
+    const hostBank = (await stateOf(host)).quizBank;
+    check('quiz geral: banco com 24 perguntas de 4 alternativas e gabarito pro anfitrião',
+      Array.isArray(hostBank) && hostBank.length === 24 &&
+      hostBank.every((q) => q.options.length === 4 && q.correctLabel === q.options[q.correctIndex]));
+    check('quiz geral: participante/telão não recebem o banco (gabarito não vaza)',
+      (await stateOf(duda)).quizBank === undefined &&
+      (await req('GET', '/api/state')).data.quizBank === undefined);
+    await req('POST', '/api/host/action', { action: 'drawTeams' }, host); // garante times p/ todos presentes
+    const quizToks = [[duda, dudaId], [rafa, rafaId], [gabi, gabiId]];
+    const quizTeams = {};
+    for (const [tok, pid] of quizToks) quizTeams[pid] = (await stateOf(tok)).me.team;
+    const balBeforeQuiz = await balOf(duda);
+    r = await req('POST', '/api/host/action', { action: 'launchQuizQuestion', bankId: 'q1' }, host);
+    const qRoundId = r.data.roundId;
+    const qRound = (await stateOf(duda)).rounds[0];
+    check('quiz geral: lançar do banco vira momento, sem gabarito/resultado pro participante',
+      r.status === 200 && qRound.question.includes('capital do Brasil') &&
+      qRound.correctOption === undefined && qRound.result === null && qRound.scoring === 'teamWinner');
+    const correctOpt = qRound.options[1]; // Brasília
+    const wrongOpt = qRound.options[0];
+    // um vermelho acerta, um verde erra: vermelho tem mais acertos e ganha
+    const redTok = quizToks.find(([, pid]) => quizTeams[pid] === 'vermelho')[0];
+    const greenTok = quizToks.find(([, pid]) => quizTeams[pid] === 'verde')[0];
+    await req('POST', '/api/participant/action', { action: 'answerRound', roundId: qRoundId, optionId: correctOpt.id }, redTok);
+    await req('POST', '/api/participant/action', { action: 'answerRound', roundId: qRoundId, optionId: wrongOpt.id }, greenTok);
+    const expCorrect = { vermelho: 1, verde: 0 };
+    const expWinner = expCorrect.vermelho === expCorrect.verde ? null
+      : (expCorrect.vermelho > expCorrect.verde ? 'vermelho' : 'verde');
+    const ptsBeforeQuiz = { ...(await req('GET', '/api/state')).data.teams.points };
+    await req('POST', '/api/host/action', { action: 'closeRound', roundId: qRoundId }, host);
+    const qClosed = (await stateOf(duda)).rounds[0];
+    const ptsAfterQuiz = (await req('GET', '/api/state')).data.teams.points;
+    check('quiz geral: revelação mostra acertos por time e vencedor',
+      qClosed.result && qClosed.result.vermelho === expCorrect.vermelho &&
+      qClosed.result.verde === expCorrect.verde && qClosed.result.winner === expWinner &&
+      qClosed.correctOption === correctOpt.id, JSON.stringify(qClosed.result));
+    check('quiz geral: time vencedor ganha +10, outro não ganha, sem delfins',
+      ptsAfterQuiz.vermelho === ptsBeforeQuiz.vermelho + (expWinner === 'vermelho' ? 10 : 0) &&
+      ptsAfterQuiz.verde === ptsBeforeQuiz.verde + (expWinner === 'verde' ? 10 : 0) &&
+      (await balOf(duda)) === balBeforeQuiz);
+    await req('POST', '/api/host/action', { action: 'closeRound', roundId: qRoundId }, host);
+    check('quiz geral: revelar de novo não duplica ponto',
+      JSON.stringify((await req('GET', '/api/state')).data.teams.points) === JSON.stringify(ptsAfterQuiz));
+    check('quiz geral: pergunta usada fica marcada no banco do anfitrião',
+      (await stateOf(host)).quizBank.find((q) => q.id === 'q1').used === true);
+    // empate: um de cada time acerta
+    r = await req('POST', '/api/host/action', { action: 'launchQuizQuestion', bankId: 'q5' }, host);
+    const tieRoundId = r.data.roundId;
+    const tieRound = (await stateOf(duda)).rounds[0];
+    const oneRed = quizToks.find(([, pid]) => quizTeams[pid] === 'vermelho');
+    const oneGreen = quizToks.find(([, pid]) => quizTeams[pid] === 'verde');
+    await req('POST', '/api/participant/action', { action: 'answerRound', roundId: tieRoundId, optionId: tieRound.options[2].id }, oneRed[0]); // Paris
+    await req('POST', '/api/participant/action', { action: 'answerRound', roundId: tieRoundId, optionId: tieRound.options[2].id }, oneGreen[0]);
+    await req('POST', '/api/host/action', { action: 'closeRound', roundId: tieRoundId }, host);
+    const tieClosed = (await stateOf(duda)).rounds[0];
+    check('quiz geral: empate 1x1 ninguém ganha ponto',
+      tieClosed.result.winner === null && tieClosed.result.points === 0 &&
+      JSON.stringify((await req('GET', '/api/state')).data.teams.points) === JSON.stringify(ptsAfterQuiz),
+      JSON.stringify(tieClosed.result));
+    r = await req('POST', '/api/host/action', { action: 'launchQuizQuestion', random: true }, host);
+    check('quiz geral: sortear lança pergunta ainda não usada',
+      r.status === 200 && !['q1', 'q5'].includes(r.data.bankId));
+    await req('POST', '/api/host/action', { action: 'closeRound', roundId: r.data.roundId }, host);
 
     // missão secreta cumprida: +30 na revelação, uma vez
     await req('POST', '/api/host/action', { action: 'startMissionWave' }, host);

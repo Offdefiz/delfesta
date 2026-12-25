@@ -134,6 +134,11 @@
  details.settings{margin-top:14px}
  details.settings>summary{cursor:pointer;font-weight:800;padding:14px 4px;font-size:17px}
  .moment-big{font-size:24px;line-height:1.35}
+ .quiz-opt{font-size:clamp(18px,2.2vw,30px);padding:14px 18px;margin:10px 0;border-radius:14px;border:2px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:center}
+ .quiz-opt.correct{border-color:#2e9e5b;background:rgba(46,158,91,.18);font-weight:900}
+ body[data-view="telao"] .moment-big{font-size:clamp(30px,4vw,52px)}
+ .quiz-bank-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ .quiz-bank-row.used{opacity:.55}
  .hidden{display:none!important}
  .bar{height:16px;background:var(--paper2);border-radius:9px;overflow:hidden}
  .bar i{display:block;height:100%;background:var(--terra);transition:width .5s var(--ease)}
@@ -1771,7 +1776,7 @@ async function confirmHostAction(message,action,payload={},okLabel='Sim, fazer i
 const opId=()=> (crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));
 let actionBusy=false;
 const HOST_FEEDBACK={
- createRound:' Quiz aberto no celular de todo mundo!', closeRound:' Quiz fechado e pontos lançados pra casa de quem acertou.',
+ createRound:' Quiz aberto no celular de todo mundo!', closeRound:' Quiz encerrado: resposta revelada e ponto do time lançado.', launchQuizQuestion:' Pergunta no telão! O pessoal já pode votar no celular.',
  createPoll:' Votação aberta! Resultado só quando você revelar.',
  closePoll:' Votação encerrada e resultado no telão.',
  addPoints:'⭐ Ponto registrado no placar.', distributeMissions:' Missões distribuídas em silêncio.',
@@ -2358,12 +2363,17 @@ function momentHtml(interactive){
  if(m.kind==='quiz'){
  const r=(S.rounds||[]).find(x=>x.id===m.id); if(!r) return '';
  const max=Math.max(1,...r.counts);
- return `<div class="card"><h2> Quiz da Família</h2>
+ const letters=['A','B','C','D','E','F'];
+ const res=r.result;
+ const resultHtml=r.status==='closed'&&res?`<p class="moment-big">${res.winner?(res.winner==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde')+' ganhou +'+res.points+' pontos! 🏆':'Empate nos acertos — ninguém ganhou ponto nessa.'}</p>
+ <p class="muted">Acertos: 🔴 Vermelho ${res.vermelho} × 🟢 Verde ${res.verde}${interactive&&r.myAnswer?(r.myAnswer===r.correctOption?' · Você acertou! 🎉':' · Você errou dessa vez.') :''}</p>`:'';
+ return `<div class="card"><h2>🧠 ${esc(r.title||'Quiz da Família')}</h2>
  <p class="moment-big">${esc(r.question||r.title)}</p>
- <p class="muted">${r.status==='open'?'Toque na sua resposta':r.status==='closed'?'Resultado':'Quiz'} · ${r.totalAnswers} resposta(s)${r.status==='open'?'':' · vale '+r.points+' ponto(s) por acerto, pro seu grupo'}</p>
+ <p class="muted">${r.status==='open'?(interactive?'Toque na sua resposta — pode trocar até fechar. O time com mais acertos ganha +10 pontos!':'Votem no celular! O time com mais acertos ganha +10 pontos.'):'Resultado'} · ${r.totalAnswers} voto(s)</p>
+ ${resultHtml}
  ${r.options.map((o,i)=> interactive&&r.status==='open'
- ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})">${esc(o.label)}</button>`
- :`<div style="margin:8px 0"><b>${esc(o.label)}</b>${r.correctOption===o.id?' ':''} — ${r.counts[i]}<div class="bar" role="progressbar" aria-valuenow="${r.counts[i]}" aria-valuemin="0" aria-valuemax="${r.totalAnswers||1}"><i style="width:${r.counts[i]/max*100}%"></i></div></div>`).join('')}
+ ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})"><b>${letters[i]})</b> ${esc(o.label)} <span class="muted">· ${r.counts[i]} voto(s)</span></button>`
+ :`<div class="quiz-opt ${r.status==='closed'&&r.correctOption===o.id?'correct':''}"><span><b>${letters[i]})</b> ${esc(o.label)}${r.status==='closed'&&r.correctOption===o.id?' ✅':''}</span><b>${r.counts[i]} voto(s)</b></div><div class="bar" role="progressbar" aria-valuenow="${r.counts[i]}" aria-valuemin="0" aria-valuemax="${r.totalAnswers||1}"><i style="width:${r.counts[i]/max*100}%"></i></div>`).join('')}
  </div>`;
  }
  if(m.kind==='bugiganga'&&S.bugiganga&&(S.bugiganga.started||S.bugiganga.gifts.length)){
@@ -3551,7 +3561,12 @@ function renderHost(){
   <div class="row"><input id="dishWho" placeholder="Quem leva"><input id="dishWhat" placeholder="Prato">
   <input id="dishHouse" type="number" min="1" max="99" placeholder="Casa" aria-label="Casa"></div>
   <button onclick="addDishHost()">Adicionar prato</button></div>`
- : hostPanel==='quiz' ? `<div class="card host-section span2" id="host-panel"><h2>🧠 Abrir quiz</h2>
+ : hostPanel==='quiz' ? `<div class="card host-section span2" id="host-panel"><h2>🧠 Quiz de Conhecimento Geral</h2>
+  <p class="muted">Escolhe uma pergunta pronta (ou sorteia): ela aparece no telão, o pessoal vota no celular e o time com mais acertos ganha <b>+10 pontos</b>. Empate, ninguém ganha. Sem delfins.</p>
+  ${!(S.teams&&S.teams.drawnAt)?'<p class="warn">⚠️ Os grupos Vermelho × Verde ainda não foram sorteados — sorteia os grupos antes, senão ninguém pontua.</p>':''}
+  <button class="big" style="justify-content:center" onclick="hostAction('launchQuizQuestion',{random:true})"><span>🎲 Sortear uma pergunta</span></button>
+  ${(S.quizBank||[]).map(q=>`<div class="quiz-bank-row ${q.used?'used':''}"><span><small class="muted">${esc(q.category)}${q.used?' · já usada':''}</small><br><b>${esc(q.question)}</b><br><small>✅ ${esc(q.correctLabel)}</small></span><button onclick="hostAction('launchQuizQuestion',{bankId:'${q.id}'})">Lançar</button></div>`).join('')}
+  <h3>Ou escreve a tua pergunta</h3>
   <label for="quizQ">Pergunta do quiz</label><input id="quizQ" placeholder="Ex.: Em que ano a família se mudou para BH?">
   <label for="quizOpts">Opções, uma por linha</label><textarea id="quizOpts" rows="4" placeholder="1998&#10;2005&#10;2012"></textarea>
   <div class="row"><input id="quizCorrect" type="number" min="1" placeholder="Nº da opção certa (1, 2, 3...)" aria-label="Número da opção certa">
@@ -4309,7 +4324,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-25-votacao-presentes-leilao';
+const APP_VERSION='2026-12-25-quiz-conhecimento-geral';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->

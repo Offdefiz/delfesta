@@ -736,6 +736,47 @@ const MISSION_POOL = [
 ];
 
 const TEAM_LABEL = { vermelho: 'Grupo Vermelho 🔴', verde: 'Grupo Verde 🟢' };
+// Banco de sugestões do Quiz de Conhecimento Geral (25/12/2026, pedido de
+// Daniel com a festa rolando): o anfitrião só seleciona/sorteia, a pergunta
+// aparece no telão, o pessoal vota no celular e o time (Vermelho x Verde)
+// com mais votos na resposta certa ganha +10 pontos. Gabarito só sai para
+// o anfitrião (quizBank no estado) — telão/participante nunca veem.
+const QUIZ_BANK = [
+  ['Brasil','Qual é a capital do Brasil?',['Rio de Janeiro','Brasília','São Paulo','Salvador'],1],
+  ['Brasil','Qual é o maior estado do Brasil em área?',['Pará','Mato Grosso','Amazonas','Minas Gerais'],2],
+  ['Brasil','Em que ano o Brasil foi campeão da Copa do Mundo pela primeira vez?',['1950','1958','1962','1970'],1],
+  ['Brasil','Qual rio é considerado o maior do Brasil?',['Rio São Francisco','Rio Paraná','Rio Amazonas','Rio Tocantins'],2],
+  ['Geografia','Qual é a capital da França?',['Londres','Roma','Paris','Madri'],2],
+  ['Geografia','Qual é o maior oceano do planeta?',['Atlântico','Índico','Ártico','Pacífico'],3],
+  ['Geografia','O deserto do Saara fica em qual continente?',['Ásia','África','Oceania','América do Sul'],1],
+  ['Geografia','Qual país tem formato de bota no mapa?',['Espanha','Grécia','Itália','Portugal'],2],
+  ['História','Em que ano o homem pisou na Lua pela primeira vez?',['1959','1965','1969','1975'],2],
+  ['História','Quem pintou a Mona Lisa?',['Michelangelo','Leonardo da Vinci','Rafael','Rembrandt'],1],
+  ['História','A independência do Brasil foi proclamada em que ano?',['1808','1822','1889','1500'],1],
+  ['Ciência','Qual planeta é conhecido como planeta vermelho?',['Vênus','Júpiter','Marte','Saturno'],2],
+  ['Ciência','Quantos lados tem um hexágono?',['5','6','7','8'],1],
+  ['Ciência','Qual é o símbolo químico da água?',['CO2','O2','H2O','NaCl'],2],
+  ['Ciência','Qual animal é conhecido como o maior mamífero do mundo?',['Elefante africano','Baleia-azul','Girafa','Hipopótamo'],1],
+  ['Esporte','Quantos jogadores de cada time entram em campo no futebol?',['9','10','11','12'],2],
+  ['Esporte','De quantos em quantos anos acontecem os Jogos Olímpicos de verão?',['2 anos','3 anos','4 anos','5 anos'],2],
+  ['Esporte','Qual país ganhou mais Copas do Mundo de futebol?',['Alemanha','Argentina','Itália','Brasil'],3],
+  ['Cultura pop','Quem canta a música "Evidências" na versão mais famosa?',['Leandro & Leonardo','Chitãozinho & Xororó','Zezé Di Camargo & Luciano','Bruno & Marrone'],1],
+  ['Cultura pop','Qual instrumento tem 88 teclas na versão completa?',['Violão','Piano','Violino','Flauta'],1],
+  ['Natal','Em que dia se comemora o Natal?',['24 de dezembro','25 de dezembro','31 de dezembro','1º de janeiro'],1],
+  ['Natal','Quantas renas puxam o trenó do Papai Noel na história clássica, contando o Rodolfo?',['6','7','8','9'],3],
+  ['Brasil','Qual é a moeda oficial do Brasil?',['Peso','Real','Cruzeiro','Dólar'],1],
+  ['Geografia','Qual é a montanha mais alta do mundo?',['K2','Monte Everest','Kilimanjaro','Aconcágua'],1],
+].map(([category, question, options, correctIndex], i) => ({ id: 'q' + (i + 1), category, question, options, correctIndex }));
+function quizTeamCorrect(round) {
+  const out = { vermelho: 0, verde: 0 };
+  for (const [personId, optionId] of Object.entries(round.answers || {})) {
+    if (optionId !== round.correctOption) continue;
+    const team = state.teams?.assignments?.[personId];
+    if (team === 'vermelho' || team === 'verde') out[team]++;
+  }
+  return out;
+}
+
 function teamOf(person) { return person && state.teams ? state.teams.assignments[person.id] || null : null; }
 function awardTeamPoints(team, points, reason, origin, opts = {}) {
   if (!state.teams.points) state.teams.points = { vermelho: 0, verde: 0 };
@@ -1770,11 +1811,21 @@ function publicState(role, personId) {
     })),
     rounds: (role === 'host' ? s.rounds.slice(0, 5) : s.rounds.filter((x) => s.moment && s.moment.kind === 'quiz' && s.moment.id === x.id)).map((r) => ({
       id: r.id, type: r.type, title: r.title, question: r.question, options: r.options,
-      status: r.status, totalAnswers: Object.keys(r.answers).length,
+      status: r.status, totalAnswers: Object.keys(r.answers).length, points: r.points,
+      scoring: r.scoring || 'perPerson', bankId: r.bankId || null,
       myAnswer: me ? r.answers[me.id] || null : null,
       correctOption: r.status === 'closed' || role === 'host' ? r.correctOption : undefined,
       counts: r.options.map((o) => Object.values(r.answers).filter((v) => v === o.id).length),
+      // Acertos por time e vencedor só na revelação (ou pro anfitrião):
+      // durante a votação o telão mostra votos, nunca quem está ganhando.
+      result: r.status === 'closed' || role === 'host' ? (r.result || null) : null,
     })),
+    // Banco de perguntas prontas: só o anfitrião recebe (tem gabarito).
+    ...(role === 'host' ? { quizBank: QUIZ_BANK.map((q) => ({
+      id: q.id, category: q.category, question: q.question, options: q.options,
+      correctIndex: q.correctIndex, correctLabel: q.options[q.correctIndex],
+      used: s.rounds.some((r) => r.bankId === q.id),
+    })) } : {}),
     bugiganga: {
       started: s.bugiganga.started,
       gifts: s.bugiganga.gifts.map((g) => ({
@@ -2010,7 +2061,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-25-votacao-presentes-leilao';
+const APP_VERSION = '2026-12-25-quiz-conhecimento-geral';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -3089,6 +3140,31 @@ app.post('/api/host/action', async (req, res) => {
       pushToAll({ title: 'Delfesta: quiz aberto 🧠', body: round.question, url: '/' }).catch(() => {});
       return done({ roundId: round.id });
     }
+    case 'launchQuizQuestion': {
+      // Quiz de Conhecimento Geral: anfitrião seleciona do banco (ou sorteia
+      // uma ainda não usada); time com mais acertos ganha +10 na revelação.
+      let q = QUIZ_BANK.find((x) => x.id === p.bankId);
+      if (!q && p.random) {
+        const fresh = QUIZ_BANK.filter((x) => !state.rounds.some((r) => r.bankId === x.id));
+        const pool = fresh.length ? fresh : QUIZ_BANK;
+        q = pool[Math.floor(Math.random() * pool.length)];
+      }
+      if (!q) return fail('Pergunta do banco não encontrada.');
+      closeOpenMoment();
+      const round = {
+        id: id(), type: 'quiz', title: 'Quiz de Conhecimento Geral', bankId: q.id,
+        category: q.category, question: q.question,
+        options: q.options.map((label) => ({ id: id(), label })),
+        correctOption: null, status: 'open', answers: {}, scored: false,
+        points: 10, scoring: 'teamWinner', result: null,
+      };
+      round.correctOption = round.options[q.correctIndex].id;
+      state.rounds.unshift(round);
+      state.moment = { kind: 'quiz', id: round.id };
+      feed(`🧠 Quiz de Conhecimento Geral: ${round.question}`);
+      pushToAll({ title: 'Delfesta: quiz aberto 🧠', body: round.question, url: '/' }).catch(() => {});
+      return done({ roundId: round.id, bankId: q.id });
+    }
     case 'closeRound': {
       const round = state.rounds.find((x) => x.id === p.roundId);
       if (!round) return fail('Rodada não encontrada.');
@@ -3098,7 +3174,20 @@ app.post('/api/host/action', async (req, res) => {
       }
       round.status = 'closed';
       const results = [];
-      if (round.type === 'quiz' && round.correctOption && !round.scored) {
+      if (round.type === 'quiz' && round.scoring === 'teamWinner' && round.correctOption && !round.scored) {
+        round.scored = true;
+        const correct = quizTeamCorrect(round);
+        const winner = correct.vermelho === correct.verde ? null
+          : (correct.vermelho > correct.verde ? 'vermelho' : 'verde');
+        round.result = { vermelho: correct.vermelho, verde: correct.verde, winner, points: winner ? round.points : 0 };
+        if (winner) {
+          awardTeamPoints(winner, round.points, 'Quiz de Conhecimento Geral', 'anfitriao');
+          feed(`🧠 Quiz: ${TEAM_LABEL[winner]} teve mais acertos (${correct[winner]} × ${correct[winner === 'vermelho' ? 'verde' : 'vermelho']}) e ganhou ${round.points} pontos!`);
+        } else {
+          feed(`🧠 Quiz: empate nos acertos (${correct.vermelho} × ${correct.verde}) — ninguém ganhou ponto nessa.`);
+        }
+        results.push({ teamWinner: winner, ...round.result });
+      } else if (round.type === 'quiz' && round.correctOption && !round.scored) {
         round.scored = true;
         for (const [personId, optionId] of Object.entries(round.answers)) {
           if (optionId === round.correctOption) {
