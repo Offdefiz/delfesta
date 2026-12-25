@@ -358,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-25-quiz-74-perguntas' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-25-bonus-surpresa-40-70' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -1048,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-25-quiz-74-perguntas'") &&
+      home.includes("const APP_VERSION='2026-12-25-bonus-surpresa-40-70'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1067,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-25-quiz-74-perguntas' &&
+      ver.version === '2026-12-25-bonus-surpresa-40-70' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -2320,6 +2320,49 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeDp.includes('decisionPollHtml(false)') &&
       homeDp.includes('Votação: presentes ou leilão primeiro?') &&
       homeDp.includes('Encerrar votação'));
+
+    // bônus surpresa 40–70 (25/12/2026): migração única na carga credita
+    // cada participante dentro do app com inteiro aleatório de 40 a 70,
+    // extrato com origem, e restart não credita de novo.
+    const bonusHostBefore = await stateOf(host);
+    const bonusPeople = bonusHostBefore.people.length;
+    const bonusCircBefore = bonusHostBefore.stats.delfins.circulation;
+    const bonusBalBefore = Object.fromEntries(
+      bonusHostBefore.wallets.map((w) => [w.name, w.balance]));
+    server.kill(); await sleep(300);
+    saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    delete saved.surpriseBonus20261225; // estado anterior a esta versão
+    fs.writeFileSync(dataFile, JSON.stringify(saved));
+    await startServer();
+    const bonusState = (await req('GET', '/api/state')).data;
+    const bonus = bonusState.surpriseBonus;
+    check('bônus surpresa: todo mundo dentro ganhou inteiro de 40 a 70',
+      !!bonus && bonus.awards.length === bonusPeople && bonusPeople > 0 &&
+      bonus.awards.every((a) => Number.isInteger(a.amount) && a.amount >= 40 && a.amount <= 70) &&
+      bonus.total === bonus.awards.reduce((s, a) => s + a.amount, 0),
+      JSON.stringify(bonus));
+    check('bônus surpresa: circulação subiu exatamente o total sorteado',
+      bonusState.stats.delfins.circulation === bonusCircBefore + bonus.total,
+      `${bonusCircBefore} -> ${bonusState.stats.delfins.circulation}, total ${bonus.total}`);
+    const bonusHostAfter = await stateOf(host);
+    check('bônus surpresa: saldo de cada um subiu o valor sorteado pra ele',
+      bonus.awards.every((a) => {
+        const w = bonusHostAfter.wallets.find((x) => x.name === a.name);
+        return w && w.balance === (bonusBalBefore[a.name] || 0) + a.amount;
+      }),
+      JSON.stringify(bonusHostAfter.wallets));
+    const dudaBonusEntry = (await stateOf(duda)).me.wallet.entries
+      .find((e) => e.reason === 'Bônus surpresa do anfitrião');
+    check('bônus surpresa: extrato mostra a origem e o valor sorteado',
+      !!dudaBonusEntry && dudaBonusEntry.delta ===
+        bonus.awards.find((a) => a.name === 'Duda').amount,
+      JSON.stringify(dudaBonusEntry));
+    server.kill(); await sleep(300); await startServer();
+    const bonusRestart = (await req('GET', '/api/state')).data;
+    check('bônus surpresa: restart não credita de novo (idempotente)',
+      bonusRestart.surpriseBonus.total === bonus.total &&
+      JSON.stringify(bonusRestart.surpriseBonus.awards) === JSON.stringify(bonus.awards) &&
+      bonusRestart.stats.delfins.circulation === bonusState.stats.delfins.circulation);
 
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
