@@ -50,6 +50,12 @@ function emptyState() {
     // playlist inicial de pagode semeada uma única vez (seeded).
     music: { queue: [], current: null, seeded: false },
     feed: [], // eventos públicos para o telão
+    // Alerta de entrada (24/12/2026, festa rolando, pedido do Daniel):
+    // primeira entrada de cada pessoa com o app liberado vira evento
+    // aqui — telão mostra "(nome) entrou!" e o anfitrião recebe no
+    // painel. Quem já estava dentro antes desta versão não gera
+    // alerta retroativo; reabrir o app não redispara.
+    entryAlerts: [], // { id, personId, rosterId, name, at } recentes primeiro, teto 20
     // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
     // (só a contagem, e só para o anfitrião). Persiste junto do estado
     // (Supabase), então a chave não troca a cada restart/deploy.
@@ -253,6 +259,14 @@ function normalizeState() {
   for (const k of ['people','scoreEntries','pendingPoints','missions','polls','rounds','feed']) {
     if (!Array.isArray(state[k])) state[k] = [];
   }
+  // Alertas de entrada: estado antigo não tem o campo (ninguém que já
+  // estava dentro ganha alerta retroativo); saneia e limita a 20.
+  state.entryAlerts = (Array.isArray(state.entryAlerts) ? state.entryAlerts : [])
+    .filter((a) => a && a.id && a.personId && a.name)
+    .map((a) => ({ id: String(a.id).slice(0, 80), personId: String(a.personId).slice(0, 80),
+      rosterId: a.rosterId ? String(a.rosterId).slice(0, 80) : null,
+      name: String(a.name).slice(0, 60), at: Math.max(0, Math.trunc(Number(a.at) || 0)) || null }))
+    .slice(0, 20);
   if (!state.housePoints || typeof state.housePoints !== 'object') state.housePoints = {};
   if (!state.processedOps || typeof state.processedOps !== 'object') state.processedOps = {};
   if (state.hostUndo !== null && typeof state.hostUndo !== 'object') state.hostUndo = null;
@@ -496,6 +510,20 @@ function hashPin(pin, salt) {
 function feed(text, audience = 'public', personId = null) {
   state.feed.unshift({ id: id(), text, at: Date.now(), audience, ...(personId ? { personId } : {}) });
   state.feed = state.feed.slice(0, 30);
+}
+// Alerta de entrada: só na PRIMEIRA entrada da pessoa (criação dela no
+// join) e só com o app liberado para ela — cadastro no pré-lançamento
+// bloqueado não é "entrou na festa". Idempotente por personId: reenvio,
+// polling e restart não duplicam; se o nome for liberado e outra pessoa
+// entrar, é uma pessoa nova e dispara de novo.
+function recordEntryAlert(person) {
+  if (!Array.isArray(state.entryAlerts)) state.entryAlerts = [];
+  if (state.entryAlerts.some((a) => a && a.personId === person.id)) return null;
+  const alert = { id: id(), personId: person.id, rosterId: person.rosterId || null,
+    name: person.name, at: Date.now() };
+  state.entryAlerts.unshift(alert);
+  state.entryAlerts = state.entryAlerts.slice(0, 20);
+  return alert;
 }
 const SECRET_RE = /miss[aã]o secreta/i;
 const personById = (pid) => state.people.find((p) => p.id === pid);
@@ -1636,6 +1664,10 @@ function publicState(role, personId) {
     // Feed: evento 'host' e qualquer texto legado de missão secreta só
     // aparecem para o anfitrião autenticado.
     feed: s.feed.filter((f) => role === 'host' || (f.audience !== 'host' && !SECRET_RE.test(f.text || ''))),
+    // Alerta de entrada: nome de quem entrou é público na festa —
+    // telão e anfitrião mostram "(nome) entrou!"; participante comum
+    // também recebe a lista (sem nada privado nela).
+    entryAlerts: (s.entryAlerts || []).slice(0, 20),
     polls: (role === 'host' ? s.polls.slice(0, 5) : s.polls.filter((x) => s.moment && s.moment.kind === 'poll' && s.moment.id === x.id)).map((poll) => ({
       id: poll.id, question: poll.question, options: poll.options, status: poll.status,
       counts: poll.options.map((o) => Object.values(poll.votes).filter((v) => v === o.id).length),
@@ -1883,7 +1915,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-24-fila-musicas-pagode';
+const APP_VERSION = '2026-12-24-alerta-entrou';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2380,6 +2412,7 @@ app.post('/api/join', async (req, res) => {
   let person = guest
     ? personByRoster(guest.id)
     : state.people.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+  const isNewPerson = !person;
   if (person) {
     // Nome já entrou: entra de novo só com o código da festa (decisão do
     // Daniel em 23/12/2026 — participante não tem código pessoal). Se
@@ -2407,6 +2440,10 @@ app.post('/api/join', async (req, res) => {
       : `${person.name} entrou na festa 🎉`, 'public', person.id);
   }
   person.present = true;
+  // Alerta "(nome) entrou!" no telão + painel do anfitrião: só pessoa
+  // nova e com o app liberado para ela. Quem já estava dentro (ou só
+  // reabre o app / lê o QR de novo) não redispara.
+  if (isNewPerson && !appLockedFor(person)) recordEntryAlert(person);
   // Avatar/contribuição sobrevivem a reset e a troca de aparelho:
   // religam à pessoa atual pela chave da lista oficial.
   const aKey = avatarKey(person);

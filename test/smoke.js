@@ -358,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-24-fila-musicas-pagode' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-24-alerta-entrou' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -1048,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-24-fila-musicas-pagode'") &&
+      home.includes("const APP_VERSION='2026-12-24-alerta-entrou'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1067,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-24-fila-musicas-pagode' &&
+      ver.version === '2026-12-24-alerta-entrou' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -2002,6 +2002,48 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeMusic.includes('Não custa nenhum delfin') &&
       homeMusic.includes('/api/telao/music-ended') &&
       homeMusic.includes('function stopMusicForPageChange'));
+
+    // ---------- alerta de entrada "(nome) entrou!" (24/12/2026) ----------
+    const alertsBefore = (await req('GET', '/api/state')).data.entryAlerts || [];
+    check('alerta entrou: estado expõe entryAlerts (telão)', Array.isArray(alertsBefore));
+    const entrou1 = (await req('POST', '/api/join', { name: 'Entrou Teste' })).data;
+    let alertsNow = (await req('GET', '/api/state')).data.entryAlerts;
+    check('alerta entrou: primeira entrada dispara uma vez no telão',
+      alertsNow.length === alertsBefore.length + 1 && alertsNow[0].name === 'Entrou Teste' &&
+      alertsNow[0].personId === entrou1.personId && !!alertsNow[0].at,
+      JSON.stringify(alertsNow[0]));
+    const entrouAlertId = alertsNow[0].id;
+    await req('POST', '/api/join', { name: 'Entrou Teste' }); // reabrir / ler QR de novo
+    alertsNow = (await req('GET', '/api/state')).data.entryAlerts;
+    check('alerta entrou: reabertura não redispara',
+      alertsNow.length === alertsBefore.length + 1 && alertsNow[0].id === entrouAlertId);
+    const hostAlerts = (await stateOf(host)).entryAlerts;
+    check('alerta entrou: anfitrião recebe o mesmo alerta',
+      hostAlerts[0].id === entrouAlertId && hostAlerts[0].name === 'Entrou Teste');
+    const partAlerts = (await stateOf(entrou1.token)).entryAlerts;
+    check('alerta entrou: participante só vê nome/horário, nada privado',
+      partAlerts[0].name === 'Entrou Teste' &&
+      Object.keys(partAlerts[0]).sort().join(',') === 'at,id,name,personId,rosterId');
+    await req('POST', '/api/join', { name: 'Entrou Teste Dois' });
+    alertsNow = (await req('GET', '/api/state')).data.entryAlerts;
+    check('alerta entrou: segunda pessoa gera segundo alerta (fila no front)',
+      alertsNow.length === alertsBefore.length + 2 && alertsNow[0].name === 'Entrou Teste Dois' &&
+      alertsNow[1].name === 'Entrou Teste');
+    server.kill(); await sleep(300); await startServer();
+    alertsNow = (await req('GET', '/api/state')).data.entryAlerts;
+    check('alerta entrou: restart não duplica nem apaga',
+      alertsNow.length === alertsBefore.length + 2 && alertsNow[1].id === entrouAlertId);
+    await req('POST', '/api/join', { name: 'Entrou Teste' });
+    alertsNow = (await req('GET', '/api/state')).data.entryAlerts;
+    check('alerta entrou: reentrar depois do restart segue sem duplicar',
+      alertsNow.length === alertsBefore.length + 2);
+    const homeEntry = await (await fetch(BASE + '/')).text();
+    check('alerta entrou front: telão grande, anfitrião e lista de últimas entradas',
+      homeEntry.includes('id="entryAlert"') && homeEntry.includes('function handleEntryAlerts') &&
+      homeEntry.includes('function pumpEntryAlerts') && homeEntry.includes('entrou! 🎉') &&
+      homeEntry.includes('function entryAlertsHostHtml') && homeEntry.includes('Últimas entradas') &&
+      homeEntry.includes('body[data-view="telao"] #entryAlert') &&
+      homeEntry.includes('body[data-view="host"] #entryAlert'));
 
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);

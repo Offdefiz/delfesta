@@ -1015,6 +1015,25 @@
  no centro da tela; contraste explícito nos cartões claros. */
  button,input,select,textarea,details.mais,.card{scroll-margin-top:170px;scroll-margin-bottom:150px}
  #msg{pointer-events:none}
+ /* Alerta de entrada (24/12/2026): "(nome) entrou!" — camada fixa por
+ cima de tudo, sem interceptar clique/foco e sem parar música, karaokê
+ ou leilão. Telão: faixa grande embaixo (não cobre a letra no centro).
+ Anfitrião: banner no topo do painel. Participante não vê o alerta. */
+ #entryAlert{position:fixed;left:50%;transform:translate(-50%,24px);z-index:300;
+  pointer-events:none;opacity:0;transition:opacity .35s ease,transform .35s ease;
+  display:flex;align-items:center;gap:18px;max-width:min(92vw,980px);
+  background:linear-gradient(135deg,#1f5c4d,#14532d);color:#fff;
+  border:3px solid rgba(255,255,255,.85);border-radius:28px;
+  padding:18px 34px 18px 22px;box-shadow:0 24px 60px rgba(0,0,0,.45);
+  font-weight:900;line-height:1.15;text-align:left}
+ #entryAlert.on{opacity:1;transform:translate(-50%,0)}
+ #entryAlert .avatar-img,#entryAlert .avatar-initials{border-radius:50%;flex:none;
+  border:3px solid rgba(255,255,255,.9)}
+ #entryAlert .entry-when{display:block;font-size:.42em;font-weight:700;opacity:.85;margin-top:4px}
+ body[data-view="telao"] #entryAlert{bottom:5vh;font-size:clamp(38px,5.2vw,76px)}
+ body[data-view="host"] #entryAlert{top:86px;bottom:auto;font-size:26px;padding:14px 26px 14px 16px}
+ body:not([data-view="telao"]):not([data-view="host"]) #entryAlert{display:none}
+ @media (prefers-reduced-motion: reduce){#entryAlert{transition:none}}
  .confirm-overlay{align-items:center;overflow-y:auto}
  .confirm-card{margin:auto 0}
  body.confirm-open{overflow:hidden}
@@ -1233,6 +1252,7 @@
 <main>
  <div id="connBanner" class="conn-banner warn" role="status"> Sem conexão com o servidor — mostrando a última tela conhecida e tentando de novo automaticamente.</div>
  <div id="msg" aria-live="polite"></div>
+ <div id="entryAlert" role="status" aria-live="polite" aria-hidden="true"></div>
  <!-- Nunca tela branca: se o script principal demorar ou falhar
       (WebView antigo, rede lenta), isto aparece com saída. Script
       em ES5 de propósito, para rodar até em WebView velho. -->
@@ -1419,6 +1439,44 @@ let S=null, gameState={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(text,kind='okmsg'){ $('msg').innerHTML=text?`<div class="${kind}">${esc(text)}</div>`:''; if(text) setTimeout(()=>{if($('msg').textContent===text)$('msg').innerHTML=''},7000); }
+/* Alerta de entrada (24/12/2026): servidor registra a primeira entrada
+ de cada pessoa; aqui telão e anfitrião mostram "(nome) entrou!" um de
+ cada vez, 5 segundos, sem roubar foco nem parar o que está rolando.
+ Na primeira carga só alerta bem recente (último minuto) aparece —
+ nada de retroativo para quem já estava dentro. */
+let entryAlertSeen=null, entryAlertQueue=[], entryAlertShowing=false;
+function handleEntryAlerts(fresh){
+ if(view!=='telao'&&view!=='host') return;
+ const alerts=(fresh.entryAlerts||[]).slice().reverse(); // mais antigo primeiro
+ if(entryAlertSeen===null){
+  entryAlertSeen=new Set();
+  const cutoff=Date.now()-60000;
+  for(const a of alerts){ entryAlertSeen.add(a.id); if(a.at&&a.at>=cutoff) entryAlertQueue.push(a); }
+ } else {
+  for(const a of alerts) if(!entryAlertSeen.has(a.id)){ entryAlertSeen.add(a.id); entryAlertQueue.push(a); }
+ }
+ pumpEntryAlerts();
+}
+function pumpEntryAlerts(){
+ if(entryAlertShowing||!entryAlertQueue.length) return;
+ const a=entryAlertQueue.shift(); entryAlertShowing=true;
+ const box=$('entryAlert'); if(!box){ entryAlertShowing=false; return; }
+ const when=a.at?new Date(a.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+ box.innerHTML=avatarHtml(a.personId,a.name,view==='telao'?96:56)+
+  `<span>${esc(a.name)} entrou! 🎉${when?`<span class="entry-when">às ${esc(when)}</span>`:''}</span>`;
+ box.classList.add('on'); box.setAttribute('aria-hidden','false');
+ setTimeout(()=>{
+  box.classList.remove('on'); box.setAttribute('aria-hidden','true');
+  setTimeout(()=>{ entryAlertShowing=false; pumpEntryAlerts(); },400);
+ },5000);
+}
+function entryAlertsHostHtml(){
+ const list=(S.entryAlerts||[]).slice(0,8);
+ if(!list.length) return '';
+ return `<div class="card host-section span2" id="host-entradas"><h2>🚪 Últimas entradas</h2>`+
+  list.map(a=>`<div class="feed-row">${avatarHtml(a.personId,a.name,36)}<span><b>${esc(a.name)}</b> entrou!${a.at?' <small class="muted">às '+esc(new Date(a.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))+'</small>':''}</span></div>`).join('')+
+  `</div>`;
+}
 function show(v){ view=v; document.body.dataset.view=v; ['installGate','hostAuth','host','join','participant','telao'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); document.body.classList.toggle('has-tabbar',v==='participant'); $('tabbar').classList.toggle('hidden',v!=='participant'); refresh(true); }
 const ROUTE=location.pathname.replace(/\/+$/,'').split('/').pop();
 const IS_HOST_ROUTE=ROUTE==='anfitriao';
@@ -1468,6 +1526,7 @@ async function refresh(force){
  const changed=force||json!==lastStateJson;
  const prevHouses={}; if(S&&S.houses) S.houses.forEach(h=>{ prevHouses[h.house]=h.points; });
  S=fresh; lastStateJson=json;
+ handleEntryAlerts(fresh);
  if(view==='host'&&S.party&&!S.roster){ hostToken=''; localStorage.removeItem('delfesta_host'); show('hostAuth'); msg('Sessão de anfitrião expirada. Digite seu código de novo.','warn'); }
  if(view==='telao'&&typeof handleVersionInfo==='function') handleVersionInfo(fresh);
  $('partyName').textContent=S.party?S.party.name:'';
@@ -3444,6 +3503,7 @@ function renderHost(){
  <div style="margin:0 0 10px"><button type="button" class="secondary" onclick="backToParty()">← Voltar à festa</button></div>
  <div class="host-grid">
  <div class="span2">${hostCockpitHtml()}</div>
+ ${entryAlertsHostHtml()}
  <nav class="host-nav span2" aria-label="Seções do anfitrião">
   <button type="button" onclick="hostScrollTo('host-inicio')">Início</button>
   <button type="button" onclick="hostScrollTo('host-conduzir')">Conduzir</button>
@@ -4086,7 +4146,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-24-fila-musicas-pagode';
+const APP_VERSION='2026-12-24-alerta-entrou';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
