@@ -1591,7 +1591,7 @@ function sellAuction() {
   if (!leader) return { annulled: annulled.length, auction: auctionView(null),
     warning: 'Todos os lances foram anulados por saldo insuficiente. Leilão segue aberto, sem lance.' };
   const person = personById(leader.personId);
-  if (!person || !debit(leader.personId, leader.amount, `Leilão: ${a.item}`)) {
+  if (!person || !debit(leader.personId, leader.amount, `Leilão: comprou ${a.item}`)) {
     return { error: 'Não consegui debitar o vencedor agora. Tente de novo.' };
   }
   a.status = 'sold';
@@ -2167,7 +2167,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-25-bonus-surpresa-40-70';
+const APP_VERSION = '2026-12-25-leilao-vendido-debita';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -3605,10 +3605,17 @@ app.post('/api/host/action', async (req, res) => {
       ensureEconomyShapes();
       const before = state.auction && state.auction.status === 'open'
         ? { auctionId: state.auction.id, itemId: state.auction.itemId } : null;
-      if (p.expectedBid != null && state.auction &&
-          (Number(p.expectedBid) !== state.auction.currentBid ||
-           (p.expectedLeaderId && p.expectedLeaderId !== state.auction.leaderId))) {
-        return fail('Entrou lance novo enquanto você confirmava. Confira o líder atual e toque em VENDIDO de novo.');
+      // currentBid/leaderId são campos da VIEW (auctionView), não do
+      // estado guardado — comparar com state.auction.currentBid
+      // (undefined) fazia todo VENDIDO pelo painel falhar sem debitar
+      // (bug reportado por Daniel em 25/12/2026, festa rolando).
+      // A conferência certa é contra o líder calculado dos lances.
+      if (p.expectedBid != null && state.auction && state.auction.status === 'open') {
+        const leader = auctionLeader(state.auction);
+        if (!leader || Number(p.expectedBid) !== leader.amount ||
+            (p.expectedLeaderId && p.expectedLeaderId !== leader.personId)) {
+          return fail('Entrou lance novo enquanto você confirmava. Confira o líder atual e toque em VENDIDO de novo.');
+        }
       }
       const r = sellAuction();
       if (r.error) return fail(r.error);

@@ -358,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-25-bonus-surpresa-40-70' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-25-leilao-vendido-debita' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -1048,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-25-bonus-surpresa-40-70'") &&
+      home.includes("const APP_VERSION='2026-12-25-leilao-vendido-debita'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1067,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-25-bonus-surpresa-40-70' &&
+      ver.version === '2026-12-25-leilao-vendido-debita' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1979,6 +1979,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ux desfazer: VENDIDO reabre e credita o vencedor de volta',
       r.status === 200 && (await balOf(duda)) === dudaMusicBalBefore &&
       (await req('GET', '/api/state')).data.auction.status === 'open');
+    // Bug 25/12/2026 (Daniel, festa rolando): o painel manda
+    // expectedBid/expectedLeaderId e o servidor comparava com campos
+    // que só existem na view — todo VENDIDO pelo painel falhava e
+    // ninguém era debitado. Conferência é contra o líder dos lances.
+    const uxLeader = (await req('GET', '/api/state')).data.auction;
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionSold', expectedBid: 999, expectedLeaderId: uxLeader.leaderId }, host);
+    check('leilão VENDIDO painel: expectedBid divergente recusa sem debitar',
+      r.status === 400 && (await balOf(duda)) === dudaMusicBalBefore &&
+      (await req('GET', '/api/state')).data.auction.status === 'open',
+      JSON.stringify(r.data));
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionSold', expectedBid: uxLeader.currentBid, expectedLeaderId: uxLeader.leaderId }, host);
+    check('leilão VENDIDO painel: com expectedBid do líder debita o vencedor (revenda pós-desfazer)',
+      r.status === 200 && r.data.result.paid === 10 &&
+      (await balOf(duda)) === dudaMusicBalBefore - 10, JSON.stringify(r.data));
+    r = await req('POST', '/api/host/action',
+      { action: 'auctionSold', expectedBid: uxLeader.currentBid, expectedLeaderId: uxLeader.leaderId }, host);
+    check('leilão VENDIDO painel: repetir não debita duas vezes',
+      r.status === 400 && (await balOf(duda)) === dudaMusicBalBefore - 10);
+    const dudaEntries = (await stateOf(duda)).me.wallet.entries || [];
+    check('leilão VENDIDO: extrato do vencedor mostra a compra',
+      dudaEntries.some((e) => e.delta === -10 && /^Leilão: comprou /.test(e.reason || '')),
+      JSON.stringify(dudaEntries.slice(0, 3)));
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('ux desfazer: revenda desfeita credita de volta para cancelar limpo',
+      r.status === 200 && (await balOf(duda)) === dudaMusicBalBefore);
     await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
     r = await req('POST', '/api/host/action', { action: 'auctionItemRemove', itemId: uxItemId }, host);
     check('ux leilão: remover item de teste funciona',
