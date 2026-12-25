@@ -837,13 +837,16 @@
  body[data-view="telao"] #partyName{display:none}
  body[data-view="telao"][data-telao-view="dashboard"] header,
  body[data-view="telao"][data-telao-view="karaoke"] header,
- body[data-view="telao"][data-telao-view="catalog"] header{top:12px;left:14px;padding:4px 12px 4px 6px;opacity:.88}
+ body[data-view="telao"][data-telao-view="catalog"] header,
+ body[data-view="telao"][data-telao-view="musicas"] header{top:12px;left:14px;padding:4px 12px 4px 6px;opacity:.88}
  body[data-view="telao"][data-telao-view="dashboard"] .brand,
  body[data-view="telao"][data-telao-view="karaoke"] .brand,
- body[data-view="telao"][data-telao-view="catalog"] .brand{font-size:17px}
+ body[data-view="telao"][data-telao-view="catalog"] .brand,
+ body[data-view="telao"][data-telao-view="musicas"] .brand{font-size:17px}
  body[data-view="telao"][data-telao-view="dashboard"] .brand .mark,
  body[data-view="telao"][data-telao-view="karaoke"] .brand .mark,
- body[data-view="telao"][data-telao-view="catalog"] .brand .mark{width:25px;height:25px;border-radius:7px}
+ body[data-view="telao"][data-telao-view="catalog"] .brand .mark,
+ body[data-view="telao"][data-telao-view="musicas"] .brand .mark{width:25px;height:25px;border-radius:7px}
  body[data-view="telao"] main{max-width:1740px;padding:64px 36px 36px}
  body[data-view="telao"] .card{padding:20px 24px;margin:12px 0;border-radius:22px}
  body[data-view="telao"] #telao h2{font-size:30px;margin:2px 0 12px}
@@ -1693,6 +1696,8 @@ const HOST_FEEDBACK={
  karaokeNext:'Karaokê tocando no telão!', karaokeFinish:'Música encerrada — votação aberta nos celulares!',
  karaokeCloseVoting:'Votação do karaokê fechada!', karaokeRemove:'Pedido removido da fila.',
  karaokeClearQueue:'Fila do karaokê limpa.',
+ musicNext:'', musicStart:'', musicStop:'', musicRemove:'Música removida da fila.',
+ musicClearQueue:'Fila de músicas limpa.',
 };
 async function guardedAction(fn){
  if(actionBusy){ msg('Aguarde um instante — a ação anterior ainda está terminando.','warn'); return null; }
@@ -1714,7 +1719,8 @@ const PART_FEEDBACK={vote:' Voto registrado! Pode trocar até fechar.',answerRou
  transfer:'', buyShopItem:'', karaokeVote:'',
  auctionBid:'',
  confirmDish:'', completeTour:'', setAvatar:'', declareContribution:'', skipContribution:'',
- karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.'};
+ karaokeRequest:'Pedido na fila do karaokê!', karaokeSkipQueue:'Você furou a fila e é o próximo!', karaokeRemoveOwn:'Música tirada da fila.',
+ musicRequest:'', musicRemoveOwn:'Música tirada da fila.'};
 async function partAction(action,payload={}){
  return guardedAction(async()=>{
  try{ const r=await post('/api/participant/action',{action,opId:opId(),...payload},partToken); /* campos preservados: ação não apaga o que estava digitado */
@@ -2289,6 +2295,8 @@ let ytKey=''; /* videoId do iframe já montado no telão: polling NÃO recarrega
 const ecoOn=()=>!!(S&&S.economy&&S.economy.enabled);
 const shopItems=()=>((S&&S.shop&&S.shop.items)||[]);
 const karaokeState=()=>((S&&S.karaoke)||{queue:[],current:null,history:[],catalog:[]});
+const musicState=()=>((S&&S.music)||{queue:[],current:null,playlist:[],limitPerPerson:3});
+let musicAddOpen=false, musicQuery='', musicResults=null, musicSearching=false, musicSearchError='';
 const fmtAvg=a=>String(Math.round((Number(a)||0)*10)/10).replace('.',',');
 const hasNfc=()=>'NDEFReader' in window;
 function applyPendingPix(){
@@ -2707,6 +2715,107 @@ async function skipKaraokeQueue(queueId,pos){
  if(!await askConfirm({title:'Furar a fila por 30 delfins?',body:'Essa música sai da posição '+pos+' e vai pra nº 1. Seu saldo: '+bal+' delfins. É 1 furo por pessoa na festa.',okLabel:'Furar por 30'})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
  await partAction('karaokeSkipQueue',{queueId});
 }
+/* ---------- fila de músicas do participante (grátis, sem delfins) ---------- */
+function toggleMusicAdd(force){
+ musicAddOpen=typeof force==='boolean'?force:!musicAddOpen;
+ preserveRender(renderParticipant);
+ const target=musicAddOpen?$('musicAddPanel'):$('musicAddBtn');
+ if(target) setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),60);
+}
+async function searchMusicOptions(){
+ const query=(($('musicQuery')||{}).value||musicQuery||'').trim();
+ musicQuery=query;
+ if(query.length<2){ msg('Escreve o nome da música para buscar.','warn'); return; }
+ musicSearching=true; musicSearchError=''; musicResults=null;
+ preserveRender(renderParticipant);
+ try{
+  const r=await post('/api/participant/music-search',{query},partToken);
+  musicResults=Array.isArray(r.options)?r.options:[];
+ }catch(e){ musicResults=[]; musicSearchError=e.message||'Não consegui buscar agora.'; }
+ musicSearching=false; preserveRender(renderParticipant);
+ setTimeout(()=>{ const el=$('musicResults'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60);
+}
+async function requestMusicOption(index){
+ const option=(musicResults||[])[index]; if(!option) return;
+ const r=option.playlistIndex!==null&&option.playlistIndex!==undefined
+  ?await partAction('musicRequest',{playlistIndex:option.playlistIndex})
+  :await partAction('musicRequest',{videoId:option.videoId,title:option.title,artist:option.artist||'',channel:option.channel||''});
+ if(r){ musicAddOpen=false; musicResults=null; preserveRender(renderParticipant); }
+}
+async function requestMusicPlaylist(index){
+ const r=await partAction('musicRequest',{playlistIndex:index});
+ if(r){ musicAddOpen=false; preserveRender(renderParticipant); }
+}
+async function requestMusicLink(){
+ const url=(($('musicUrl')||{}).value||'').trim();
+ if(!url){ msg('Cola o link do YouTube primeiro.','warn'); return; }
+ const r=await partAction('musicRequest',{url});
+ if(r){ musicAddOpen=false; preserveRender(renderParticipant); }
+}
+function musicResultsHtml(){
+ if(musicSearching) return '<p class="muted" id="musicResults">Procurando músicas que toquem no telão…</p>';
+ if(musicSearchError) return `<div class="warn" id="musicResults">${esc(musicSearchError)}</div>`;
+ if(musicResults===null) return '';
+ if(musicResults.length) return `<div id="musicResults"><h3>Escolhe a música</h3>
+ <div class="catalog-list">${musicResults.map((o,i)=>`<button type="button" class="guest" onclick="requestMusicOption(${i})">
+ <span class="who"><b>${esc(o.title)}</b><small>${esc(o.artist||o.channel||'')}</small></span>
+ <span class="st">adicionar</span></button>`).join('')}</div></div>`;
+ return `<div id="musicResults"><div class="warn">Não achei essa música tocável no telão. Confere a escrita, tenta título + artista, escolhe da playlist de pagode ou cola um link.</div></div>`;
+}
+async function removeOwnMusic(queueId){
+ const q=musicState().queue.find(x=>x.id===queueId);
+ if(!q){ msg('Essa música já saiu da fila.','warn'); refresh(true); return; }
+ if(!await askConfirm({title:'Tirar "'+q.title+'" da fila?',
+  body:'Só sai o seu pedido. Nenhum delfin é cobrado — a fila de músicas é grátis.',
+  okLabel:'Tirar da fila',danger:true})) { msg('Nada foi feito — sua música segue na fila.','warn'); return; }
+ const r=await partAction('musicRemoveOwn',{queueId});
+ if(r) msg('Música tirada da fila.');
+}
+function musicHtml(){
+ const m=musicState(), cur=m.current, me=S.me, limit=m.limitPerPerson||3;
+ const mySongs=m.queue.map((q,i)=>({...q,pos:i+1})).filter(q=>q.personId===me.id);
+ const now=cur?`<p class="moment-big">🎵 Tocando agora no telão:<br><b>${esc(cur.title)}</b>${cur.artist?' — '+esc(cur.artist):''}</p>
+ <p class="muted">${cur.personId?'Pedido de '+esc(cur.personName)+(cur.personId===me.id?' (você)':''):'Da playlist de pagode da festa'} · a próxima entra sozinha quando acabar.</p>`
+ :'<p class="muted">Nada tocando agora. O anfitrião aperta o play na página Músicas do telão — a fila abaixo é a ordem que vai tocar.</p>';
+ const queueHtml=m.queue.length?m.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
+ ${q.personId?avatarHtml(q.personId,q.personName,44):''}
+ <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
+ <span class="muted">${q.seed?'Playlist de pagode da festa':esc(q.personName)+(q.personId===me.id?' (você)':'')}</span></span>
+ ${q.personId===me.id?`<span class="queue-actions"><button type="button" class="secondary queue-remove" onclick="removeOwnMusic('${q.id}')">Tirar da fila</button></span>`:''}</div>`).join('')
+ :'<p class="muted">Fila vazia. Adiciona a primeira música!</p>';
+ const addLabel=mySongs.length>=limit?`Fila cheia pra você (${limit} pedidos)`:'Adicionar música';
+ const addSub=mySongs.length>=limit
+  ?`Limite de ${limit} por pessoa: as suas estão em ${mySongs.map(q=>'nº '+q.pos).join(', ')}. Quando uma tocar, pode pedir outra.`
+  :`Grátis, sem custar delfins · máx. ${limit} por pessoa na fila`;
+ const addButton=`<button type="button" class="karaoke-add" id="musicAddBtn"
+ aria-expanded="${musicAddOpen?'true':'false'}" aria-controls="musicAddPanel" onclick="toggleMusicAdd()">
+ <span class="plus" aria-hidden="true">+</span>
+ <span class="add-copy"><b>${esc(addLabel)}</b><small>${esc(addSub)}</small></span></button>`;
+ let panelHtml='';
+ if(musicAddOpen){
+  panelHtml=`<div class="karaoke-add-panel" id="musicAddPanel">
+ <h3>Adicionar música à fila</h3>
+ <p class="muted">Busca pelo nome (pode errar a ortografia), escolhe da <b>playlist de pagode</b> ou cola um link do YouTube. <b>Não custa nenhum delfin.</b></p>
+ <label for="musicQuery">Nome da música</label>
+ <input id="musicQuery" placeholder="Ex.: cheia de manias, deixa acontecer…" autocomplete="off"
+ value="${esc(musicQuery)}" oninput="musicQuery=this.value"
+ onkeydown="if(event.key==='Enter'){event.preventDefault();searchMusicOptions();}">
+ <button type="button" class="big" style="justify-content:center" ${musicSearching?'disabled':''}
+ onclick="searchMusicOptions()"><span>${musicSearching?'Buscando músicas…':'Buscar música'}</span></button>
+ ${musicResultsHtml()}
+ <h3>Playlist de pagode da festa</h3>
+ <div class="catalog-list">${(m.playlist||[]).map((c,i)=>`<button type="button" class="guest" onclick="requestMusicPlaylist(${i})">
+ <span class="who"><b>${esc(c.title)}</b><small>${esc(c.artist)}</small></span>
+ <span class="st">adicionar</span></button>`).join('')}</div>
+ <h3>Tem o link?</h3>
+ <label for="musicUrl">Link do YouTube</label>
+ <input id="musicUrl" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" inputmode="url">
+ <button type="button" class="big" style="justify-content:center" onclick="requestMusicLink()"><span>Adicionar pelo link</span></button>
+ <button type="button" class="secondary karaoke-add-close" onclick="toggleMusicAdd(false)">Voltar para a fila</button></div>`;
+ }
+ return `<div class="card"><h2>🎵 Fila de músicas</h2>${now}${addButton}${panelHtml}
+ <h3>A seguir</h3>${queueHtml}</div>`;
+}
 /* ---------- anfitrião: Delfins e karaokê ---------- */
 function hostDelfinsHtml(){
  const eco=S.economy||{enabled:true,showRanking:false};
@@ -2765,7 +2874,26 @@ function hostDelfinsHtml(){
  <button onclick="addShopItemHost()">Adicionar à lojinha</button>
  <h3 class="host-sub">🔨 Leilão ao vivo</h3>${auctionHtml}
  <h3 class="host-sub">Karaokê</h3>${karaokeHtml}
+ <h3 class="host-sub">🎵 Fila de músicas (pagode)</h3>${hostMusicHtml()}
  </div>`;
+}
+function hostMusicHtml(){
+ const m=musicState(), cur=m.current;
+ return `${cur?`<p>Tocando agora: <b>${esc(cur.title)}</b>${cur.artist?' — '+esc(cur.artist):''} <span class="muted">(${cur.seed?'playlist da festa':'pedido de '+esc(cur.personName)})</span></p>`
+  :'<p class="muted">Nada tocando agora. A fila toca na página Músicas do telão.</p>'}
+ <div class="row">
+ ${m.queue.length?`<button onclick="hostAction('musicNext')">${cur?'⏭ Pular pra próxima':'▶ Tocar a próxima'}</button>`:''}
+ ${cur?'<button class="secondary" onclick="hostAction(\'musicStop\')">⏹ Parar (volta pra frente da fila)</button>':''}
+ </div>
+ <h3>A seguir (${m.queue.length})</h3>
+ ${m.queue.length?m.queue.map((q,i)=>`<div class="queue-row"><span class="pos-n">${i+1}</span>
+ <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
+ <span class="muted">${q.seed?'Playlist de pagode da festa':esc(q.personName)}</span></span>
+ <button class="secondary" onclick="hostAction('musicStart',{queueId:'${q.id}'})">▶ Tocar agora</button>
+ <button class="danger" onclick="hostAction('musicRemove',{queueId:'${q.id}'})">Remover</button></div>`).join('')
+ :'<p class="muted">Fila vazia.</p>'}
+ ${m.queue.length?'<button class="secondary" onclick="confirmHostAction(\'Limpar toda a fila de músicas?\',\'musicClearQueue\')">Limpar fila</button>':''}
+ <p class="muted">Fila de reprodução ambiente, separada do karaokê: convidado adiciona grátis pela aba Músicas (máx. ${m.limitPerPerson||3} por pessoa), sem custar delfins.</p>`;
 }
 function adjustCoinsHost(){
  const personId=($('adjustPerson')||{}).value;
@@ -3549,6 +3677,7 @@ const TABS=[
  {id:'festa',label:'Festa',icon:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.3.2 3.9 1.7 4.3 4.4"/>'},
  {id:'delfins',label:'Delfins',icon:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.2 0 3 6 1.7 6 4 0 1.3-1.3 2.2-3 2.2-1.2 0-2.3-.5-3-1.5"/>'},
  {id:'leilao',label:'Leilão',icon:'<path d="m13 3 8 8-3 3-8-8z"/><path d="m8.5 7.5-4 4L11 18l4-4"/><path d="M3 21h9"/>'},
+ {id:'musicas',label:'Músicas',icon:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'},
  {id:'karaoke',label:'Karaokê',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'},
  {id:'eu',label:'Eu',icon:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/>'},
 ];
@@ -3597,7 +3726,7 @@ function momentBannerHtml(){
  <button type="button" onclick="goTab('${am.tab}')">Ir agora</button></div>`;
 }
 function tabBadges(){
- const b={agora:0,festa:0,delfins:0,leilao:0,karaoke:0,eu:0};
+ const b={agora:0,festa:0,delfins:0,leilao:0,musicas:0,karaoke:0,eu:0};
  if(!S||!S.me) return b;
  const am=activeMoment();
  if(am) b[am.tab]=1;
@@ -3678,6 +3807,9 @@ function renderParticipant(){
  +pane('leilao',`
  ${paneHead('Leilão','Presente misterioso, lance ao vivo: quem oferta mais fica no topo.')}
  ${auctionHtml()}`)
+ +pane('musicas',`
+ ${paneHead('Músicas','A fila de reprodução da festa: adiciona grátis e vê o que vai tocar no telão.')}
+ ${musicHtml()}`)
  +pane('karaoke',`
  ${paneHead('Karaokê','Peça sua música, acompanhe a fila e vote nas performances.')}
  ${karaokeHtml()}`)
@@ -3714,6 +3846,7 @@ function renderParticipant(){
   <div class="list-row"><span class="who"><b>Festa</b><small>Placar, quem chegou e bugiganga.</small></span></div>
   <div class="list-row"><span class="who"><b>Delfins</b><small>Enviar e receber a moeda da festa e lojinha.</small></span></div>
   <div class="list-row"><span class="who"><b>Leilão</b><small>Presente misterioso com foto: lance ao vivo, quem oferta mais ganha.</small></span></div>
+  <div class="list-row"><span class="who"><b>Músicas</b><small>Fila de reprodução grátis: adiciona e vê o que vai tocar.</small></span></div>
   <div class="list-row"><span class="who"><b>Karaokê</b><small>Fila de músicas e votação das performances.</small></span></div>
  </div>`);
 
@@ -3797,7 +3930,7 @@ function syncYtStage(){
  if(!hasVideo){ holder.className=''; holder.style.visibility='hidden'; return; }
  if(ytFull){ holder.className='full on'; holder.style.cssText=''; return; }
  const ph=document.getElementById('ytPlaceholder');
- if(telaoView==='karaoke'&&ph){
+ if((telaoView==='karaoke'||telaoView==='musicas')&&ph){
   const r=ph.getBoundingClientRect();
   holder.className='on';
   holder.style.left=(r.left+window.scrollX)+'px';
@@ -3867,6 +4000,13 @@ function playApplause(){
 let ytEndedFor='';
 function onYtEnded(){
  if(ytEndedFor===ytKey) return; ytEndedFor=ytKey;
+ const mcur=musicState().current;
+ if(!directSong&&telaoView==='musicas'&&mcur&&mcur.videoId===ytKey){
+  /* música ambiente acabou: a próxima da fila entra sozinha */
+  fetch('/api/telao/music-ended',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({currentId:mcur.id})}).then(()=>refresh(true)).catch(()=>{});
+  return;
+ }
  playApplause();
  const cur=karaokeState().current;
  if(directSong){ setTimeout(()=>{ if(directSong) stopDirectSong(); },3500); return; }
@@ -3881,13 +4021,20 @@ function onYtEnded(){
 let knownQueueIds=null;
 const queueToastBacklog=[];
 let queueToastBusy=false;
+let knownMusicQueueIds=null;
 function watchQueueToasts(){
  if(view!=='telao') return;
  const q=karaokeState().queue||[];
- if(knownQueueIds===null){ knownQueueIds=new Set(q.map(x=>x.id)); return; }
+ const mq=musicState().queue||[];
+ if(knownQueueIds===null){ knownQueueIds=new Set(q.map(x=>x.id));
+  knownMusicQueueIds=new Set(mq.map(x=>x.id)); return; }
  q.forEach((item,i)=>{ if(!knownQueueIds.has(item.id))
   queueToastBacklog.push({personId:item.personId,personName:item.personName,title:item.title,pos:i+1}); });
  knownQueueIds=new Set(q.map(x=>x.id));
+ mq.forEach((item,i)=>{ if(knownMusicQueueIds&&!knownMusicQueueIds.has(item.id)&&!item.seed)
+  queueToastBacklog.push({personId:item.personId,personName:item.personName,
+   title:'🎵 '+item.title,pos:i+1}); });
+ knownMusicQueueIds=new Set(mq.map(x=>x.id));
  pumpQueueToast();
 }
 function pumpQueueToast(){
@@ -3939,7 +4086,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-24-liberar-por-pessoa';
+const APP_VERSION='2026-12-24-fila-musicas-pagode';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -3951,12 +4098,14 @@ function telaoHandleBack(){
     aberta), depois erro, depois tela cheia diminui, depois página. */
  if(confirmResolve){ closeConfirm(false); return true; }
  if(pendingQueueStart){ cancelQueueStart(); return true; }
+ if(pendingMusicClear){ pendingMusicClear=false; renderTelao();
+  setTimeout(()=>{ const b=$('musicClearBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
  if(pendingAuctionSold){ pendingAuctionSold=false; renderTelao();
   setTimeout(()=>{ const b=$('auctionSoldBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
  if(pendingAuctionCancel){ pendingAuctionCancel=false; renderTelao();
   setTimeout(()=>{ const b=$('auctionCancelBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
  if(ytErrorMsg){ ytErrorMsg=''; renderTelao(); return true; }
- if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing'))){
+ if(ytFull&&(directSong||(karaokeState().current&&karaokeState().current.status==='playing')||musicState().current)){
   setYtFull(false);
   setTimeout(()=>{ const b=$('ytSizeBtn'); if(b) b.focus({preventScroll:true}); },50); return true; }
  if(telaoView!=='main'){ telaoBack(); return true; }
@@ -3977,6 +4126,7 @@ function telaoSafeToReload(){
  const k=karaokeState().current;
  if(directSong||pendingQueueStart) return false;
  if(k&&(k.status==='playing'||k.status==='voting')) return false;
+ if(musicState().current) return false;
  if((S.polls||[]).some(x=>x.status==='open')) return false;
  if((S.rounds||[]).some(x=>x.status==='open')) return false;
  if(S.auction&&S.auction.status==='open') return false;
@@ -4015,6 +4165,19 @@ setTimeout(checkAppVersion,1500);
  botão que abriu, para o voltar pousar exatamente nele. */
 let telaoHistory=[];
 let karaokeStoppedNotice='';
+let musicStoppedNotice='';
+let musicStoppedFor=''; /* id da música parada ao trocar de página: não renasce no redesenho */
+let pendingMusicClear=false;
+/* Saiu da página Músicas com música tocando: para limpo e a música
+ volta pra frente da fila no servidor, pra retomar de onde parou. */
+function stopMusicForPageChange(){
+ const cur=musicState().current;
+ if(!cur) return;
+ musicStoppedNotice='🎵 Música parada: "'+cur.title+'" voltou pra frente da fila porque você trocou de página. Volte a Músicas pra continuar.';
+ ytCmd('pauseVideo'); ytKey=''; musicStoppedFor=String(cur.id);
+ fetch('/api/telao/music-stop',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({currentId:cur.id})}).then(()=>refresh(true)).catch(()=>{});
+}
 let karaokeStoppedFor=''; /* id da música parada ao trocar de página: não renasce no redesenho */
 /* Saiu da página do Karaokê com música tocando: para limpo, sem
  votação (corte manual do anfitrião, igual trocar de música), fila
@@ -4036,13 +4199,20 @@ function stopKaraokeForPageChange(){
 function setTelaoView(v){
  if(v===telaoView){ window.scrollTo({top:0,behavior:'instant'}); return; }
  if(telaoView==='karaoke'&&v!=='karaoke') stopKaraokeForPageChange();
+ if(telaoView==='musicas'&&v!=='musicas') stopMusicForPageChange();
  if(v==='karaoke') karaokeStoppedNotice='';
+ if(v==='musicas'){ musicStoppedNotice=''; ytFull=false; }
  const cur=document.activeElement;
  telaoHistory.push({view:telaoView,focusId:cur&&cur.id?cur.id:null});
  if(telaoHistory.length>12) telaoHistory.shift();
  telaoView=v; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); syncYtStage();
+ if(v==='musicas'&&karaokeUnlocked&&!musicState().current&&musicState().queue.length){
+  /* entrou na página com som já liberado: a playlist começa sozinha */
+  startTelaoMusic(musicState().queue[0].id,true);
+ }
  const b=v==='catalog'?document.querySelector('.karaoke-song:not(:disabled)')||$('telaoBackBtn')||$('telaoKaraokeBtn')
   :v==='karaoke'?$('ytPauseBtn')&&ytKey?$('ytPauseBtn'):document.querySelector('.queue-pick')||$('telaoCatalogBtn')||$('telaoKaraokeBtn')
+  :v==='musicas'?($('musicPlayBtn')||$('musicSkipBtn')||document.querySelector('.queue-pick')||$('telaoMusicBtn'))
   :v==='leilao'?$('auctionSoldBtn')||$('telaoAuctionBtn')
   :v==='dashboard'?$('telaoDashBtn')
   :$('telaoMainBtn');
@@ -4055,6 +4225,7 @@ function telaoBack(){
  const prev=telaoHistory.pop()||{view:'main',focusId:null};
  const target=telaoView==='catalog'?'karaoke':'main';
  if(telaoView==='karaoke'&&target!=='karaoke') stopKaraokeForPageChange();
+ if(telaoView==='musicas'&&target!=='musicas') stopMusicForPageChange();
  if(target==='karaoke') karaokeStoppedNotice='';
  if(target==='main') telaoHistory=[];
  telaoView=target; renderTelao(); window.scrollTo({top:0,behavior:'instant'}); syncYtStage();
@@ -4208,6 +4379,97 @@ function openOfficialYouTube(videoId){
  window.open('https://www.youtube.com/watch?v='+encodeURIComponent(videoId),'_blank');
  return false;
 }
+/* ---------- fila de músicas no telão ---------- */
+async function startTelaoMusic(queueId,confirmReplace){
+ unlockKaraokeAudio();
+ try{
+  const r=await fetch('/api/telao/music-start',{method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({queueId,confirmReplace:!!confirmReplace})});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===409&&d.needsConfirm){
+   if(await askConfirm({title:'Trocar a música que está tocando?',
+    body:'"'+(d.current?d.current.title:'')+'" para agora e a escolhida entra no lugar.',
+    okLabel:'Trocar a música'})) return startTelaoMusic(queueId,true);
+   return;
+  }
+  if(!r.ok) throw new Error(d.error||'Não consegui tocar essa música.');
+  musicStoppedFor=''; ytFull=false; telaoView='musicas';
+  await refresh(true);
+ }catch(e){ msg(e.message,'err'); }
+}
+function unlockMusicAudio(){ unlockKaraokeAudio(); refresh(true); }
+async function playMusicQueue(){
+ /* Botão grande de play: desbloqueia o som do telão e começa a fila. */
+ unlockKaraokeAudio();
+ const m=musicState();
+ if(m.current){ await refresh(true); return; }
+ if(m.queue.length) await startTelaoMusic(m.queue[0].id,true);
+}
+async function skipTelaoMusic(){
+ const cur=musicState().current; if(!cur) return;
+ try{
+  await fetch('/api/telao/music-ended',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({currentId:cur.id})});
+  musicStoppedFor='';
+  await refresh(true);
+ }catch(e){ msg('Não consegui pular agora.','err'); }
+}
+async function removeTelaoMusic(queueId){
+ try{
+  const r=await fetch('/api/telao/music-remove',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({queueId})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||'Não consegui remover.');
+  await refresh(true);
+ }catch(e){ msg(e.message,'err'); }
+}
+async function clearTelaoMusic(){
+ try{
+  const r=await fetch('/api/telao/music-clear',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||'Não consegui limpar a fila.');
+  pendingMusicClear=false;
+  await refresh(true);
+ }catch(e){ msg(e.message,'err'); }
+}
+function telaoMusicHtml(){
+ const m=musicState(), cur=m.current;
+ const rows=m.queue.map((q,i)=>`<div style="display:flex;gap:10px;align-items:stretch;margin:7px 0">
+ <button type="button" class="queue-row queue-pick" style="flex:1;margin:0" onclick="startTelaoMusic('${q.id}')">
+ <span class="pos-n">${i+1}</span>
+ ${q.personId?avatarHtml(q.personId,q.personName,52):''}
+ <span class="who"><b>${esc(q.title)}${q.artist?' — '+esc(q.artist):''}</b>
+ <span class="muted">${q.seed?'Playlist de pagode da festa':esc(q.personName)}</span></span>
+ <span class="play-hint">▶ tocar</span></button>
+ <button type="button" class="secondary" style="flex:none" aria-label="Remover ${esc(q.title)} da fila"
+ onclick="removeTelaoMusic('${q.id}')">✕</button></div>`).join('');
+ const clearBox=pendingMusicClear?`<div class="card" role="alertdialog" aria-label="Confirmar limpeza da fila" style="text-align:center">
+ <h2>Limpar toda a fila de músicas?</h2>
+ <p class="muted">Saem ${m.queue.length} música(s) da fila (a que está tocando continua). A playlist de pagode não volta sozinha.</p>
+ <div class="row" style="justify-content:center">
+ <button type="button" id="musicClearConfirmBtn" class="danger" onclick="clearTelaoMusic()">Limpar a fila</button>
+ <button type="button" id="musicClearCancelBtn" class="secondary" onclick="pendingMusicClear=false;renderTelao()">Voltar</button>
+ </div></div>`:'';
+ const playBtn=!cur&&m.queue.length?`<p style="text-align:center;margin:16px 0">
+ <button type="button" id="musicPlayBtn" class="big" style="font-size:26px;padding:20px 44px;justify-content:center"
+ onclick="playMusicQueue()">▶ Tocar a playlist</button></p>`:'';
+ return `<div class="card"><h2>🎵 Fila de músicas</h2>
+ ${cur?`<div class="karaoke-now"><p class="song">${esc(cur.title)}${cur.artist?' — '+esc(cur.artist):''}</p>
+ <p class="singer">${cur.seed?'Playlist de pagode da festa':'Pedido de '+esc(cur.personName)}</p></div>
+ ${karaokeUnlocked?ytStageHtml():`<p style="text-align:center;margin:16px 0">
+ <button type="button" id="musicPlayBtn" class="big" style="font-size:26px;padding:20px 44px;justify-content:center"
+ onclick="unlockMusicAudio()">▶ Ligar o som e tocar</button></p>`}
+ <p style="text-align:center"><button type="button" id="musicSkipBtn" class="secondary" onclick="skipTelaoMusic()">⏭ Pular pra próxima</button></p>`
+ :`<p class="moment-big" style="text-align:center">Playlist de pagode pronta e fila aberta: todo mundo adiciona grátis pela aba <b>Músicas</b> do celular.</p>${playBtn}`}
+ ${clearBox}
+ <h3>A seguir (${m.queue.length})</h3>
+ ${m.queue.length?rows:'<p class="muted">Fila vazia. Adiciona pelo celular, na aba Músicas — grátis, sem delfins.</p>'}
+ ${m.queue.length&&!pendingMusicClear?'<p style="text-align:right"><button type="button" id="musicClearBtn" class="secondary" onclick="pendingMusicClear=true;renderTelao();setTimeout(()=>{const b=document.getElementById(\'musicClearConfirmBtn\');if(b)b.focus({preventScroll:true});},50)">Limpar fila</button></p>':''}
+ <p class="muted" style="text-align:center">OK numa música toca ela agora · ✕ tira da fila · voltar retorna à Principal e para a música (ela volta pra frente da fila)</p>
+ </div>`;
+}
 function renderTelao(){
  const focusEl=document.activeElement&&$('telao').contains(document.activeElement)?document.activeElement:null;
  const focusId=focusEl?focusEl.id:null;
@@ -4220,7 +4482,12 @@ function renderTelao(){
  lastPlayingKey=playingKey;
  watchQueueToasts(); watchAuctionToasts();
  if(karaokeStoppedFor&&(!kcur||String(kcur.id)!==karaokeStoppedFor)) karaokeStoppedFor='';
- const newYtKey=directSong?directSong.videoId:((kcur&&kcur.status==='playing'&&kcur.videoId&&kcur.embeddable!==false&&karaokeUnlocked&&String(kcur.id)!==karaokeStoppedFor)?kcur.videoId:'');
+ if(musicStoppedFor&&(!musicState().current||String(musicState().current.id)!==musicStoppedFor)) musicStoppedFor='';
+ const mcur=musicState().current;
+ const newYtKey=directSong?directSong.videoId
+  :((kcur&&kcur.status==='playing'&&kcur.videoId&&kcur.embeddable!==false&&karaokeUnlocked&&String(kcur.id)!==karaokeStoppedFor)?kcur.videoId
+  :(effectiveViewMusicas()&&mcur&&mcur.videoId&&karaokeUnlocked&&String(mcur.id)!==musicStoppedFor)?mcur.videoId:'');
+ function effectiveViewMusicas(){ return telaoView==='musicas'; }
  const tp=(S.teams&&S.teams.points)||{vermelho:0,verde:0};
  const winnerKey=tp.vermelho===tp.verde?null:(tp.vermelho>tp.verde?'vermelho':'verde');
  const winner=winnerKey?{label:winnerKey==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde',points:tp[winnerKey]}:null;
@@ -4246,6 +4513,7 @@ function renderTelao(){
   const target=autoKey.startsWith('moment:')?'main':autoKey.startsWith('auction:')?'leilao':'karaoke';
   if(target!==telaoView){
    if(telaoView==='karaoke'&&target!=='karaoke') stopKaraokeForPageChange();
+   if(telaoView==='musicas'&&target!=='musicas') stopMusicForPageChange();
    telaoView=target;
   }
  }
@@ -4259,13 +4527,15 @@ function renderTelao(){
  ${effectiveView==='catalog'?'<button type="button" id="telaoBackBtn" class="secondary" onclick="telaoBack()">← Voltar ao karaokê</button>':''}
  ${navBtn('telaoMainBtn','main','Principal')}
  ${navBtn('telaoKaraokeBtn','karaoke','🎤 Karaokê')}
+ ${navBtn('telaoMusicBtn','musicas','🎵 Músicas'+(musicState().queue.length?' · '+musicState().queue.length:''))}
  ${navBtn('telaoAuctionBtn','leilao','🔨 Leilão'+(S.auction&&S.auction.status==='open'?' · ao vivo':''))}
  ${navBtn('telaoDashBtn','dashboard','Números')}
  ${apkUpdateUrl?'<button type="button" id="telaoUpdateBtn" class="update-pulse" onclick="updateTelaoApp()">⬆ Atualizar app</button>':''}
  ${pendingWebUpdate?'<span class="tv-state" role="status">Atualização pronta — entra assim que a música/votação acabar</span>':''}
  ${window.DelfestaNative||isStandalone()?'':`<button type="button" id="telaoFullscreenBtn" class="secondary tv-only" onclick="toggleFullscreen()">${document.fullscreenElement?'Sair da tela cheia':'Tela cheia (F)'}</button>`}
  </div></div>
- ${karaokeStoppedNotice&&effectiveView!=='karaoke'?`<div class="card" role="status" style="text-align:center;padding:14px 20px"><p style="font-size:21px;font-weight:750;margin:0">${esc(karaokeStoppedNotice)}</p></div>`:''}`;
+ ${karaokeStoppedNotice&&effectiveView!=='karaoke'?`<div class="card" role="status" style="text-align:center;padding:14px 20px"><p style="font-size:21px;font-weight:750;margin:0">${esc(karaokeStoppedNotice)}</p></div>`:''}
+ ${musicStoppedNotice&&effectiveView!=='musicas'?`<div class="card" role="status" style="text-align:center;padding:14px 20px"><p style="font-size:21px;font-weight:750;margin:0">${esc(musicStoppedNotice)}</p></div>`:''}`;
  if(!$('telaoPages')) $('telao').innerHTML='<div id="telaoPages"></div>';
  ensureYtStage();
  $('telaoPages').innerHTML=topBar+'<div class="telao-page">'+(effectiveView==='leilao'
@@ -4274,6 +4544,8 @@ function renderTelao(){
  ?(directSong?directSongHtml():telaoKaraokeHtml())
  :effectiveView==='catalog'
  ?telaoKaraokeCatalogHtml()
+ :effectiveView==='musicas'
+ ?telaoMusicHtml()
  :effectiveView==='dashboard'
  ?`<h2 style="font-size:clamp(26px,3.4vw,40px);margin:4px 0 8px">A festa em números</h2><p class="dash-note">Setas do controle rolam a página. Voltar retorna à Principal.</p>${telaoDashboardHtml()}`
  :`
@@ -4319,7 +4591,8 @@ function renderTelao(){
  ytKey=newYtKey;
  const caption=$('ytCaption');
  if(caption) caption.textContent=directSong?'🎤 '+directSong.title
-  :kcur&&kcur.status==='playing'?'🎤 '+kcur.personName+' — '+kcur.title:'';
+  :kcur&&kcur.status==='playing'?'🎤 '+kcur.personName+' — '+kcur.title
+  :mcur&&effectiveView==='musicas'?'🎵 '+mcur.title+(mcur.artist?' — '+mcur.artist:''):'';
  syncYtStage();
  /* Foco do controle remoto: polling de 1s nunca pula nem some.
     Mesmo estado: restaura o mesmo botão (ou o vizinho mais perto de onde
@@ -4328,13 +4601,16 @@ function renderTelao(){
  const stateKey=effectiveView+'|'+(directSong?'direct:'+directSong.videoId
   :kcur?kcur.status+':'+(kcur.id||'')
   :'idle')+'|'+(ytErrorMsg?'erro':'')+'|'+(pendingQueueStart?'confirm':'')
+  +'|music:'+(mcur?mcur.id:'idle')
   +'|auction:'+(S.auction?S.auction.id+':'+S.auction.status+':'+(S.auction.currentBid?'com-lance':'sem-lance'):'none')
   +'|'+(pendingAuctionSold?'soldConfirm':pendingAuctionCancel?'cancelConfirm':'');
  const stateChanged=telaoLastStateKey!==null&&stateKey!==telaoLastStateKey;
- const primaryId=pendingAuctionSold?'auctionSoldConfirmBtn':pendingAuctionCancel?'auctionCancelConfirmBtn'
+ const primaryId=pendingMusicClear?'musicClearConfirmBtn'
+  :pendingAuctionSold?'auctionSoldConfirmBtn':pendingAuctionCancel?'auctionCancelConfirmBtn'
   :pendingQueueStart?'queueConfirmBtn':ytErrorMsg?($('ytErrorBackBtn')?'ytErrorBackBtn':'ytErrorOfficialBtn')
   :directSong?'ytPauseBtn'
   :kcur&&kcur.status==='playing'&&effectiveView==='karaoke'?(kcur.embeddable===false?'openYtBtn':karaokeUnlocked?'ytPauseBtn':'unlockKaraokeBtn')
+  :effectiveView==='musicas'?(mcur?'ytPauseBtn':musicState().queue.length?'musicPlayBtn':'telaoMusicBtn')
   :effectiveView==='catalog'?null
   :effectiveView==='karaoke'?'telaoCatalogBtn'
   :effectiveView==='leilao'?(S.auction&&S.auction.status==='open'&&S.auction.currentBid?'auctionSoldBtn':'telaoMainBtn')
@@ -4479,6 +4755,7 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='d'||e.key==='D') setTelaoView('dashboard');
  else if(e.key==='k'||e.key==='K') setTelaoView('karaoke');
  else if(e.key==='l'||e.key==='L') setTelaoView('leilao');
+ else if(e.key==='m'||e.key==='M') setTelaoView('musicas');
  else if(e.key==='Escape'||e.key==='Backspace'){ telaoHandleBack(); }
  else if(e.key.startsWith('Arrow')){
   e.preventDefault();

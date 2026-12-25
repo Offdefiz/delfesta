@@ -45,6 +45,10 @@ function emptyState() {
     auctionItems: [], // { id,name,joke,photo(dataURL, só servidor),photoVersion,minPrice,status:waiting|live|sold,soldTo,soldFor }
     auction: null, // { id,itemId,item,joke,minPrice,status:open|sold|cancelled,bids:[{personId,personName,amount,at,seq}],result }
     karaoke: { queue: [], current: null, history: [], skipUsed: {} },
+    // Fila de reprodução de música ambiente (24/12/2026, pedido do Daniel):
+    // separada do karaokê, sem votação e SEM custar delfins. Nasce com a
+    // playlist inicial de pagode semeada uma única vez (seeded).
+    music: { queue: [], current: null, seeded: false },
     feed: [], // eventos públicos para o telão
     // Push: chaves VAPID + inscrições. PRIVADO — nunca sai em publicState
     // (só a contagem, e só para o anfitrião). Persiste junto do estado
@@ -273,6 +277,7 @@ function normalizeState() {
     active: i.active !== false,
   }));
   seedShopCatalog();
+  const musicSeeded = seedMusicPlaylist();
   normalizeAuction();
   state.stateVersion = Number(state.stateVersion) || 0;
   // Rodada/missão já encerrada em estado antigo já pontuou: nunca de novo.
@@ -442,7 +447,7 @@ function normalizeState() {
     state.party.codeVersion = 2;
     return true;
   }
-  return ceiaMigrated;
+  return ceiaMigrated || musicSeeded;
 }
 async function load() {
   try {
@@ -794,6 +799,64 @@ const KARAOKE_CATALOG = [
 ].map(([title, artist, genre, videoId, channel]) => ({
   title, artist, genre, videoId, channel, searchQuery: `${title} ${artist} karaoke`,
 }));
+// Playlist inicial de pagode da fila de reprodução (24/12/2026):
+// versões originais conferidas no oEmbed do YouTube na mesma data
+// (200 = incorporação permitida) — nenhum videoId inventado e nada de
+// playback de karaokê: é música ambiente de verdade tocando no telão.
+const MUSIC_PLAYLIST = [
+  ['Cheia de Manias', 'Raça Negra', 'lxNd6LRi-PQ', 'Raça Negra'],
+  ['Deixa Acontecer', 'Grupo Revelação', 'wo4pWZApd2Y', 'Deck'],
+  ['Telegrama', 'Exaltasamba', 'hBPjx0QF2xo', 'ExaltasambaVEVO'],
+  ['Tá Escrito', 'Grupo Revelação', '23XUdiSPQao', 'Deck'],
+  ['Deixa a Vida Me Levar', 'Zeca Pagodinho', 'oTREAvZbmME', 'ZecaPagodinhoVEVO'],
+  ['Vou Festejar', 'Beth Carvalho', 'KGcn2rxWJAo', 'BethCarvalhoVEVO'],
+  ['O Show Tem Que Continuar', 'Fundo de Quintal', 'O10pmTE6hwk', 'Grupo Fundo De Quintal - Topic'],
+  ['Meu Lugar', 'Arlindo Cruz', 'vNK58tL6J70', 'ArlindoCruzVEVO'],
+  ['Conselho', 'Almir Guineto', 'CTIvQ4KGtKM', 'Almir Guineto - Topic'],
+  ['Verdade', 'Zeca Pagodinho', '3pIWGTx8WFs', 'Universal Music'],
+].map(([title, artist, videoId, channel]) => ({ title, artist, videoId, channel }));
+const MUSIC_LIMIT_PER_PERSON = 3;
+function ensureMusicShapes() {
+  if (!state.music || typeof state.music !== 'object') state.music = { queue: [], current: null, seeded: false };
+  if (!Array.isArray(state.music.queue)) state.music.queue = [];
+  if (state.music.current !== null && typeof state.music.current !== 'object') state.music.current = null;
+  state.music.seeded = !!state.music.seeded;
+}
+// Semeia a playlist de pagode UMA vez: a flag seeded impede duplicar em
+// restart/deploy e impede ressuscitar se o anfitrião limpar a fila.
+// Retorna true quando semeou agora (para o load persistir a flag).
+function seedMusicPlaylist() {
+  ensureMusicShapes();
+  if (state.music.seeded) return false;
+  state.music.seeded = true;
+  const have = new Set([...state.music.queue, ...(state.music.current ? [state.music.current] : [])]
+    .map((q) => q.videoId));
+  for (const m of MUSIC_PLAYLIST) {
+    if (have.has(m.videoId)) continue;
+    state.music.queue.push({
+      id: id(), personId: null, personName: 'Playlist da festa',
+      title: m.title, artist: m.artist, videoId: m.videoId, channel: m.channel,
+      seed: true, requestedAt: Date.now(),
+    });
+  }
+  return true;
+}
+// Começa a tocar um item da fila de músicas (sai da fila, vira atual).
+function startMusicItem(item) {
+  ensureMusicShapes();
+  state.music.queue = state.music.queue.filter((q) => q.id !== item.id);
+  state.music.current = { ...item, startedAt: Date.now() };
+  feed(`🎵 Tocando agora: ${item.title}${item.artist ? ' — ' + item.artist : ''}`
+    + (item.personId ? ` (pedido de ${item.personName})` : ''), 'public', item.personId || null);
+  return state.music.current;
+}
+// Terminou/pulou: a próxima da fila entra sozinha; fila vazia, para.
+function advanceMusic() {
+  ensureMusicShapes();
+  const next = state.music.queue[0] || null;
+  state.music.current = null;
+  return next ? startMusicItem(next) : null;
+}
 function catalogVideoFor(title, artist) {
   const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const hit = KARAOKE_CATALOG.find((c) => c.videoId && norm(c.title) === norm(title)
@@ -884,11 +947,11 @@ function catalogKaraokeMatches(query) {
     ),
   })).sort((a, b) => b.score - a.score || a.catalogIndex - b.catalogIndex);
 }
-async function youtubeKaraokeCandidates(query) {
+async function youtubeCandidates(searchQuery) {
   let html = '';
   try {
     const r = await fetch('https://www.youtube.com/results?search_query='
-      + encodeURIComponent(query + ' karaoke com letra'),
+      + encodeURIComponent(searchQuery),
       { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
           'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) return [];
@@ -903,10 +966,50 @@ async function youtubeKaraokeCandidates(query) {
     let title = rawTitle, channel = rawChannel;
     try { title = JSON.parse('"' + rawTitle + '"'); } catch {}
     try { channel = JSON.parse('"' + rawChannel + '"'); } catch {}
-    if (!isKaraokeVideo(title, channel)) continue;
     candidates.push({ videoId, title, channel });
   }
   return candidates;
+}
+async function youtubeKaraokeCandidates(query) {
+  return (await youtubeCandidates(query + ' karaoke com letra'))
+    .filter((c) => isKaraokeVideo(c.title, c.channel));
+}
+// Busca da fila de músicas: música de verdade (clipe/áudio/ao vivo),
+// nunca playback de karaokê, e só o que toca incorporado no telão
+// (oEmbed conferido antes de oferecer). Playlist de pagode entra como
+// sugestão quando o nome bate.
+async function searchMusicOptions(query, limit = 6) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { options: [] };
+  const options = [];
+  const seen = new Set();
+  MUSIC_PLAYLIST.forEach((m, playlistIndex) => {
+    const score = Math.max(karaokeFuzzyScore(q, m.title),
+      karaokeFuzzyScore(q, `${m.title} ${m.artist}`) * 0.96);
+    if (score >= 0.62 && !seen.has(m.videoId)) {
+      seen.add(m.videoId);
+      options.push({ videoId: m.videoId, title: m.title, artist: m.artist,
+        channel: m.channel, playlistIndex, source: 'playlist', embeddable: true });
+    }
+  });
+  const candidates = (await youtubeCandidates(q))
+    .filter((c) => !isKaraokeVideo(c.title, c.channel))
+    .map((c) => ({ ...c, score: karaokeFuzzyScore(q, c.title) }))
+    .filter((c) => c.score >= 0.3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 12);
+  const checked = await Promise.all(candidates.map(async (c) => ({ ...c, oembed: await youtubeOembed(c.videoId) })));
+  for (const c of checked) {
+    if (options.length >= limit) break;
+    if (!c.oembed?.embeddable || seen.has(c.videoId)) continue;
+    if (isKaraokeVideo(c.oembed.title || c.title, c.oembed.author || c.channel)) continue;
+    seen.add(c.videoId);
+    options.push({ videoId: c.videoId,
+      title: String(c.oembed.title || c.title).replace(/\s+/g, ' ').trim().slice(0, 80),
+      artist: '', channel: c.oembed.author || c.channel || '',
+      playlistIndex: null, source: 'youtube', embeddable: true });
+  }
+  return { options: options.slice(0, limit) };
 }
 async function searchKaraokeOptions(query, limit = 6) {
   const q = String(query || '').trim().slice(0, 120);
@@ -1305,6 +1408,10 @@ function partyStats() {
         .slice(0, 3).map((h) => ({ personName: h.personName, title: h.title, avg: h.result.avg, votes: h.result.votes })) : [],
     },
     shop: { items: s.shop.items.filter((i) => i.active).length },
+    music: {
+      queued: (s.music?.queue || []).length,
+      playing: s.music?.current ? s.music.current.title : null,
+    },
     auction: s.auction ? (() => {
       const leader = auctionLeader(s.auction);
       return {
@@ -1596,6 +1703,26 @@ function publicState(role, personId) {
       })),
       catalog: KARAOKE_CATALOG,
     },
+    // Fila de reprodução de música: pública para participante e telão
+    // (o que vai tocar, quem pediu). Sem delfins, sem dado privado.
+    music: (() => {
+      ensureMusicShapes();
+      const view = (q) => ({
+        id: q.id, personId: q.personId || null, personName: q.personName,
+        title: q.title, artist: q.artist || '', channel: q.channel || '',
+        seed: !!q.seed,
+      });
+      return {
+        queue: s.music.queue.map(view),
+        current: s.music.current ? {
+          ...view(s.music.current),
+          videoId: s.music.current.videoId || null,
+          startedAt: s.music.current.startedAt || null,
+        } : null,
+        playlist: MUSIC_PLAYLIST,
+        limitPerPerson: MUSIC_LIMIT_PER_PERSON,
+      };
+    })(),
   };
   if (role === 'host') {
     out.missions = s.missions.map((m) => ({ ...m, personName: personById(m.personId)?.name }));
@@ -1756,7 +1883,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-24-liberar-por-pessoa';
+const APP_VERSION = '2026-12-24-fila-musicas-pagode';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2365,6 +2492,8 @@ function removePersonData(person) {
   delete state.wallets[person.id];
   if (state.auction?.bids) state.auction.bids = state.auction.bids.filter((b) => b.personId !== person.id);
   state.karaoke.queue = state.karaoke.queue.filter((q) => q.personId !== person.id);
+  ensureMusicShapes();
+  state.music.queue = state.music.queue.filter((q) => q.personId !== person.id);
   if (state.karaoke.skipUsed) delete state.karaoke.skipUsed[person.id];
   if (state.prepartyMissions) {
     delete state.prepartyMissions[onboardingKey(person)];
@@ -2389,7 +2518,7 @@ function removePersonData(person) {
 }
 // Desfazer do anfitrião: só ações com inverso seguro e imediato.
 // Qualquer outra ação do anfitrião limpa o desfazer pendente.
-const UNDOABLE = new Set(['auctionCancel', 'auctionSold', 'auctionClose', 'karaokeRemove', 'karaokeClearQueue', 'clearMoment']);
+const UNDOABLE = new Set(['auctionCancel', 'auctionSold', 'auctionClose', 'karaokeRemove', 'karaokeClearQueue', 'musicRemove', 'musicClearQueue', 'clearMoment']);
 function recordUndo(label, data) { state.hostUndo = { label, ...data, at: Date.now() }; }
 
 // ---------- ações do anfitrião ----------
@@ -3192,6 +3321,49 @@ app.post('/api/host/action', async (req, res) => {
       if (removedItems.length) recordUndo('limpeza da fila do karaokê', { kind: 'karaokeClearQueue', items: removedItems });
       return done({ removed: removedItems.length });
     }
+    // ---------- fila de músicas (anfitrião) ----------
+    case 'musicNext': {
+      // Tocar a próxima / pular a atual: sem votação, sem delfins.
+      ensureMusicShapes();
+      if (!state.music.current && !state.music.queue.length) return fail('Fila de músicas vazia.');
+      const cur = advanceMusic();
+      return done({ current: cur ? { id: cur.id, title: cur.title, artist: cur.artist || '' } : null,
+        queueLength: state.music.queue.length,
+        message: cur ? `🎵 Tocando: ${cur.title}` : 'Fila de músicas acabou.' });
+    }
+    case 'musicStart': {
+      ensureMusicShapes();
+      const item = state.music.queue.find((q) => q.id === p.queueId);
+      if (!item) return fail('Essa música não está mais na fila.');
+      const cur = startMusicItem(item);
+      return done({ current: { id: cur.id, title: cur.title, artist: cur.artist || '' },
+        queueLength: state.music.queue.length, message: `🎵 Tocando: ${cur.title}` });
+    }
+    case 'musicStop': {
+      // Parar sem perder a vez: a atual volta pra frente da fila.
+      ensureMusicShapes();
+      if (!state.music.current) return fail('Nenhuma música tocando agora.');
+      const { startedAt, ...item } = state.music.current;
+      state.music.current = null;
+      state.music.queue.unshift(item);
+      return done({ queueLength: state.music.queue.length,
+        message: `⏹ "${item.title}" parou e voltou pra frente da fila.` });
+    }
+    case 'musicRemove': {
+      ensureMusicShapes();
+      const idx = state.music.queue.findIndex((q) => q.id === p.queueId);
+      if (idx < 0) return fail('Música não encontrada na fila.');
+      const [item] = state.music.queue.splice(idx, 1);
+      recordUndo(`remoção de "${item.title}" da fila de músicas`, { kind: 'musicRemove', item, index: idx });
+      return done({ removed: item.title });
+    }
+    case 'musicClearQueue': {
+      ensureMusicShapes();
+      const removedItems = state.music.queue;
+      state.music.queue = [];
+      if (removedItems.length) recordUndo('limpeza da fila de músicas', { kind: 'musicClearQueue', items: removedItems });
+      return done({ removed: removedItems.length });
+    }
     case 'hostUndo': {
       const u = state.hostUndo;
       if (!u) return fail('Nada para desfazer agora.');
@@ -3226,6 +3398,19 @@ app.post('/api/host/action', async (req, res) => {
       if (u.kind === 'karaokeClearQueue') {
         const ids = new Set(state.karaoke.queue.map((q) => q.id));
         state.karaoke.queue = [...(u.items || []).filter((q) => !ids.has(q.id)), ...state.karaoke.queue];
+        return done({ undone: u.label });
+      }
+      if (u.kind === 'musicRemove') {
+        ensureMusicShapes();
+        if (!state.music.queue.some((q) => q.id === u.item.id)) {
+          state.music.queue.splice(Math.min(u.index, state.music.queue.length), 0, u.item);
+        }
+        return done({ undone: u.label });
+      }
+      if (u.kind === 'musicClearQueue') {
+        ensureMusicShapes();
+        const ids = new Set(state.music.queue.map((q) => q.id));
+        state.music.queue = [...(u.items || []).filter((q) => !ids.has(q.id)), ...state.music.queue];
         return done({ undone: u.label });
       }
       if (u.kind === 'clearMoment') {
@@ -3338,6 +3523,80 @@ app.post('/api/telao/auction-cancel', async (req, res) => {
   if (r.error) return res.status(400).json({ error: r.error });
   try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
   res.json({ ok: true, ...r });
+});
+
+// Fila de músicas no telão (mesmo padrão do karaokê: o controle do
+// anfitrião manda pelo id do item que está na tela).
+app.post('/api/telao/music-start', async (req, res) => {
+  ensureMusicShapes();
+  const queueId = String(req.body?.queueId || '');
+  const item = state.music.queue.find((q) => q.id === queueId);
+  if (!item) return res.status(404).json({ error: 'Essa música não está mais na fila.' });
+  const cur = state.music.current;
+  if (cur && String(cur.id) !== queueId && !req.body?.confirmReplace) {
+    return res.status(409).json({ ok: false, needsConfirm: true,
+      current: { title: cur.title, personName: cur.personName } });
+  }
+  const started = startMusicItem(item);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, current: { id: started.id, title: started.title },
+    queueLength: state.music.queue.length });
+});
+// Vídeo acabou (ou anfitrião pulou): a próxima entra sozinha.
+app.post('/api/telao/music-ended', async (req, res) => {
+  ensureMusicShapes();
+  const cur = state.music.current;
+  if (!cur || String(req.body?.currentId || '') !== String(cur.id)) {
+    return res.json({ ok: false });
+  }
+  const next = advanceMusic();
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, current: next ? { id: next.id, title: next.title } : null,
+    queueLength: state.music.queue.length });
+});
+// Trocou de página no telão: a música para e volta pra frente da fila
+// (nada tocando escondido atrás de outra função, igual ao karaokê).
+app.post('/api/telao/music-stop', async (req, res) => {
+  ensureMusicShapes();
+  const cur = state.music.current;
+  if (!cur || String(req.body?.currentId || '') !== String(cur.id)) {
+    return res.json({ ok: false });
+  }
+  const { startedAt, ...item } = cur;
+  state.music.current = null;
+  state.music.queue.unshift(item);
+  feed(`🎵 Música parada pelo anfitrião: "${item.title}" voltou pra frente da fila.`);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, queueLength: state.music.queue.length });
+});
+app.post('/api/telao/music-remove', async (req, res) => {
+  ensureMusicShapes();
+  const idx = state.music.queue.findIndex((q) => q.id === String(req.body?.queueId || ''));
+  if (idx < 0) return res.status(404).json({ error: 'Essa música não está mais na fila.' });
+  const [item] = state.music.queue.splice(idx, 1);
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, removed: item.title, queueLength: state.music.queue.length });
+});
+app.post('/api/telao/music-clear', async (req, res) => {
+  ensureMusicShapes();
+  const removed = state.music.queue.length;
+  state.music.queue = [];
+  try { await save(); } catch { return res.status(503).json({ error: 'Não consegui salvar agora.' }); }
+  res.json({ ok: true, removed });
+});
+
+// Busca da fila de músicas: opções que tocam incorporadas no telão,
+// sem gravar nada. A pessoa escolhe e aí sim entra na fila (grátis).
+app.post('/api/participant/music-search', async (req, res) => {
+  const a = requireParticipant(req, res);
+  if (!a) return;
+  if (appLockedFor(personById(a.personId))) {
+    return res.status(423).json({ error: 'O Delfesta abre no dia 24, às 22h, quando o anfitrião liberar. 🎄' });
+  }
+  const query = String(req.body?.query || '').trim().slice(0, 120);
+  if (query.length < 2) return res.status(400).json({ error: 'Escreve o nome da música para buscar.' });
+  const result = await searchMusicOptions(query, 6);
+  res.json({ ok: true, query, ...result });
 });
 
 // Busca inteligente do botão Adicionar música: não grava nada na festa,
@@ -3752,6 +4011,60 @@ app.post('/api/participant/action', async (req, res) => {
       feed(`🎤 ${me.name} tirou "${removed.title}" da fila do karaokê`, 'public', me.id);
       return done({ queueId: removed.id, title: removed.title,
         message: `"${removed.title}" saiu da fila.` });
+    }
+    // ---------- fila de músicas (participante): grátis, sem delfins ----------
+    case 'musicRequest': {
+      ensureMusicShapes();
+      const myQueued = state.music.queue.filter((q) => q.personId === me.id).length;
+      if (myQueued >= MUSIC_LIMIT_PER_PERSON) {
+        return fail(`Você já tem ${MUSIC_LIMIT_PER_PERSON} músicas na fila — esse é o limite por pessoa. `
+          + 'Quando uma tocar, pode pedir outra.');
+      }
+      let videoId = null, title = '', artist = '', channel = '';
+      const playlistItem = Number.isInteger(p.playlistIndex) ? MUSIC_PLAYLIST[p.playlistIndex] : null;
+      if (playlistItem) {
+        ({ title, artist, videoId, channel } = playlistItem);
+      } else if (p.url || p.videoId) {
+        videoId = extractVideoId(p.videoId || p.url);
+        if (!videoId) return fail('Link do YouTube inválido. Cole o link do vídeo (watch, youtu.be, shorts ou embed).');
+        const o = await youtubeOembed(videoId);
+        if (!o || !o.embeddable) {
+          return fail('Esse vídeo não toca dentro do app do telão. Escolhe outro na busca ou cola outro link.');
+        }
+        title = String(p.title || o.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        artist = String(p.artist || '').trim().slice(0, 60);
+        channel = o.author || String(p.channel || '').slice(0, 80);
+      } else if (String(p.query || '').trim()) {
+        const { options } = await searchMusicOptions(String(p.query).trim(), 1);
+        if (!options.length) {
+          return fail('Não achei essa música tocável no telão. Tenta título + artista, escolhe da playlist de pagode ou cola um link do YouTube.');
+        }
+        ({ title, artist, videoId, channel } = options[0]);
+      }
+      if (!videoId || !title) return fail('Informe a música (busca, playlist de pagode ou link do YouTube).');
+      const dup = [...state.music.queue, ...(state.music.current ? [state.music.current] : [])]
+        .some((q) => q.videoId === videoId);
+      if (dup) return fail(`"${title}" já está na fila (ou tocando agora). Pede outra!`);
+      const item = {
+        id: id(), personId: me.id, personName: me.name, title, artist, videoId, channel,
+        seed: false, requestedAt: Date.now(),
+      };
+      state.music.queue.push(item);
+      feed(`🎵 ${me.name} adicionou "${title}" na fila de músicas`, 'public', me.id);
+      return done({ position: state.music.queue.length, queueId: item.id,
+        message: `"${title}" entrou na fila de músicas, na posição ${state.music.queue.length}. Sem custo de delfins! 🎵` });
+    }
+    case 'musicRemoveOwn': {
+      ensureMusicShapes();
+      const idx = state.music.queue.findIndex((q) => q.id === p.queueId);
+      if (idx < 0) return fail('Essa música já saiu da fila.');
+      if (state.music.queue[idx].personId !== me.id) {
+        return fail('Você só pode tirar da fila uma música pedida por você.');
+      }
+      const [removed] = state.music.queue.splice(idx, 1);
+      feed(`🎵 ${me.name} tirou "${removed.title}" da fila de músicas`, 'public', me.id);
+      return done({ queueId: removed.id, title: removed.title,
+        message: `"${removed.title}" saiu da fila de músicas.` });
     }
     case 'karaokeVote': {
       ensureEconomyShapes();

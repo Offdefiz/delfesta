@@ -66,6 +66,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('migração ceia: confirmação antiga transferida pro prato novo',
       migrated.dishes.find((d) => d.dish === 'Salpicão').confirmed === true &&
       migrated.dishes.filter((d) => d.who === 'Geovana').every((d) => d.confirmed === true));
+    check('músicas: playlist de pagode semeada no estado antigo (10, grátis)',
+      migrated.music.queue.length === 10 && migrated.music.current === null &&
+      migrated.music.queue[0].title === 'Cheia de Manias' &&
+      migrated.music.queue.every((q) => q.seed && q.personId === null) &&
+      migrated.music.playlist.length === 10 && migrated.music.limitPerPerson === 3,
+      JSON.stringify(migrated.music && migrated.music.queue.map((q) => q.title)));
     console.log('Delfesta — smoke test');
 
     let r = await req('GET', '/healthz');
@@ -352,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-24-liberar-por-pessoa' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-24-fila-musicas-pagode' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -1042,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-24-liberar-por-pessoa'") &&
+      home.includes("const APP_VERSION='2026-12-24-fila-musicas-pagode'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1061,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-24-liberar-por-pessoa' &&
+      ver.version === '2026-12-24-fila-musicas-pagode' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -1782,7 +1788,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ux leilão: item de teste cadastrado', r.status === 200 && !!uxItemId, JSON.stringify(r.data));
     r = await req('POST', '/api/host/action', { action: 'auctionStart', itemId: uxItemId }, host);
     check('ux leilão: aberto', r.status === 200);
-    const dudaBalBefore = await balOf(duda);
+    const dudaMusicBalBefore = await balOf(duda);
     r = await req('POST', '/api/participant/action', { action: 'auctionBid', amount: 10 }, duda);
     const uxAuction = (await req('GET', '/api/state')).data.auction;
     check('ux leilão: lance registra de verdade (bug do confirm nativo)',
@@ -1795,7 +1801,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       /timeout=65/.test(ka.headers.get('keep-alive') || ''), ka.headers.get('keep-alive') || '');
     r = await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
     check('ux leilão: cancelar não debita ninguém',
-      r.status === 200 && (await balOf(duda)) === dudaBalBefore);
+      r.status === 200 && (await balOf(duda)) === dudaMusicBalBefore);
     r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
     check('ux desfazer: cancelar leilão reabre com lance intacto',
       r.status === 200 &&
@@ -1803,10 +1809,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       (await req('GET', '/api/state')).data.auction.currentBid === 10);
     r = await req('POST', '/api/host/action', { action: 'auctionSold' }, host);
     check('ux leilão: VENDIDO debita só o vencedor',
-      r.status === 200 && (await balOf(duda)) === dudaBalBefore - 10, JSON.stringify(r.data));
+      r.status === 200 && (await balOf(duda)) === dudaMusicBalBefore - 10, JSON.stringify(r.data));
     r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
     check('ux desfazer: VENDIDO reabre e credita o vencedor de volta',
-      r.status === 200 && (await balOf(duda)) === dudaBalBefore &&
+      r.status === 200 && (await balOf(duda)) === dudaMusicBalBefore &&
       (await req('GET', '/api/state')).data.auction.status === 'open');
     await req('POST', '/api/host/action', { action: 'auctionCancel' }, host);
     r = await req('POST', '/api/host/action', { action: 'auctionItemRemove', itemId: uxItemId }, host);
@@ -1914,13 +1920,97 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homePersonas.includes('Math.min(max,window.scrollY') &&
       homePersonas.includes('Math.min(savedScrollY,telaoMaxScroll())'));
 
+    // ---------- fila de músicas (24/12/2026): grátis, sem delfins ----------
+    const musicStateOf = async () => (await req('GET', '/api/state')).data.music;
+    let ms = await musicStateOf();
+    check('músicas: fila inicial de pagode visível no estado público',
+      ms.queue.length >= 10 && ms.queue[0].title === 'Cheia de Manias' &&
+      ms.queue.some((q) => q.title === 'Deixa Acontecer') &&
+      ms.queue.some((q) => q.title === 'Telegrama') &&
+      ms.queue.some((q) => q.title === 'Tá Escrito'));
+    const dudaBalMusic = await balOf(duda);
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRequest', playlistIndex: 1, opId: 'music-test-1' }, duda);
+    check('músicas: duplicata da playlist já na fila é recusada sem cobrar',
+      r.status === 400 && /já está na fila/.test(r.data.error || ''), JSON.stringify(r.data));
+    // limpa a semeadura pelo anfitrião para testar pedidos do zero
+    r = await req('POST', '/api/host/action', { action: 'musicClearQueue' }, host);
+    check('músicas: anfitrião limpa a fila', r.status === 200 && (await musicStateOf()).queue.length === 0);
+    r = await req('POST', '/api/host/action', { action: 'hostUndo' }, host);
+    check('músicas: desfazer restaura a fila limpa',
+      r.status === 200 && (await musicStateOf()).queue.length >= 10);
+    r = await req('POST', '/api/host/action', { action: 'musicClearQueue' }, host);
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRequest', playlistIndex: 0, opId: 'music-test-2' }, duda);
+    check('músicas: convidado adiciona da playlist sem custar delfins',
+      r.status === 200 && (await balOf(duda)) === dudaBalMusic &&
+      (await musicStateOf()).queue.some((q) => q.title === 'Cheia de Manias' && q.personName === 'Duda'),
+      JSON.stringify(r.data));
+    const dudaMusicId = (await musicStateOf()).queue.find((q) => q.personName === 'Duda').id;
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRequest', playlistIndex: 0, opId: 'music-test-2' }, duda);
+    check('músicas: opId repetido não duplica o pedido',
+      (await musicStateOf()).queue.filter((q) => q.title === 'Cheia de Manias').length === 1);
+    await req('POST', '/api/participant/action', { action: 'musicRequest', playlistIndex: 1 }, duda);
+    await req('POST', '/api/participant/action', { action: 'musicRequest', playlistIndex: 2 }, duda);
+    r = await req('POST', '/api/participant/action', { action: 'musicRequest', playlistIndex: 3 }, duda);
+    check('músicas: limite de 3 por pessoa com mensagem clara',
+      r.status === 400 && /limite por pessoa/.test(r.data.error || ''), JSON.stringify(r.data));
+    check('músicas: saldo intacto depois de 3 pedidos', (await balOf(duda)) === dudaBalMusic);
+    const mariaMusica = await joinEco('Maria', 'adulto');
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRemoveOwn', queueId: dudaMusicId }, mariaMusica);
+    check('músicas: ninguém tira pedido de outra pessoa', r.status === 400);
+    r = await req('POST', '/api/participant/action',
+      { action: 'musicRemoveOwn', queueId: dudaMusicId }, duda);
+    check('músicas: participante tira o próprio pedido',
+      r.status === 200 && !(await musicStateOf()).queue.some((q) => q.id === dudaMusicId));
+    // telão: tocar, pular (ended avança), parar devolve pra frente
+    ms = await musicStateOf();
+    const firstMusicId = ms.queue[0].id;
+    r = await req('POST', '/api/telao/music-start', { queueId: firstMusicId });
+    ms = await musicStateOf();
+    check('músicas telão: tocar tira da fila e vira atual com videoId',
+      r.status === 200 && ms.current && ms.current.id === firstMusicId && !!ms.current.videoId);
+    r = await req('POST', '/api/telao/music-start', { queueId: ms.queue[0].id });
+    check('músicas telão: trocar sem confirmação pede confirmação', r.status === 409);
+    r = await req('POST', '/api/telao/music-ended', { currentId: firstMusicId });
+    ms = await musicStateOf();
+    check('músicas telão: acabou, próxima entra sozinha',
+      r.status === 200 && ms.current && ms.current.id !== firstMusicId);
+    const musicPlayingId = ms.current.id;
+    r = await req('POST', '/api/telao/music-stop', { currentId: musicPlayingId });
+    ms = await musicStateOf();
+    check('músicas telão: parar devolve a música pra frente da fila',
+      r.status === 200 && ms.current === null && ms.queue[0].id === musicPlayingId);
+    r = await req('POST', '/api/host/action', { action: 'musicNext' }, host);
+    check('músicas: anfitrião toca a próxima pelo painel',
+      r.status === 200 && !!(await musicStateOf()).current);
+    r = await req('POST', '/api/host/action', { action: 'musicStop' }, host);
+    check('músicas: anfitrião para e a música volta pra fila',
+      r.status === 200 && (await musicStateOf()).current === null);
+    r = await req('POST', '/api/telao/music-remove', { queueId: (await musicStateOf()).queue[0].id });
+    check('músicas telão: remover item da fila', r.status === 200);
+    r = await req('POST', '/api/telao/music-clear', {});
+    check('músicas telão: limpar fila', r.status === 200 && (await musicStateOf()).queue.length === 0);
+    const homeMusic = await (await fetch(BASE + '/')).text();
+    check('músicas front: aba do participante, página do telão e sem delfins',
+      homeMusic.includes("id:'musicas',label:'Músicas'") &&
+      homeMusic.includes('function musicHtml') &&
+      homeMusic.includes('function telaoMusicHtml') &&
+      homeMusic.includes("navBtn('telaoMusicBtn','musicas'") &&
+      homeMusic.includes('Não custa nenhum delfin') &&
+      homeMusic.includes('/api/telao/music-ended') &&
+      homeMusic.includes('function stopMusicForPageChange'));
+
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);
     const afterReset = (await req('GET', '/api/state')).data;
-    check('resetParty: moedas/fila/leilão zerados, catálogo da lojinha e pratos resemeados',
+    check('resetParty: moedas/fila/leilão zerados, lojinha, pratos e playlist de pagode resemeados',
       r.status === 200 && afterReset.people.length === 0 &&
       afterReset.karaoke.queue.length === 0 && afterReset.karaoke.current === null &&
       afterReset.shop.items.length === 17 && afterReset.auction === null &&
+      afterReset.music.queue.length === 10 && afterReset.music.current === null &&
       afterReset.economy.enabled === true && afterReset.dishes.length === 12);
     const hostAfterReset = (await stateOf(host));
     check('resetParty: respostas da missão pré-festa e status sobrevivem',
