@@ -358,7 +358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       !JSON.stringify(anaState).includes(betoState.me.mission.text) || anaState.me.mission.text === betoState.me.mission.text);
     const telao = (await req('GET', '/api/state')).data;
     check('estado do telão carrega appVersion e apkTelao (detecção de atualização no polling de 1s)',
-      telao.appVersion === '2026-12-25-leilao-mais-10-20' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
+      telao.appVersion === '2026-12-25-votacao-presentes-leilao' && telao.apkTelao && telao.apkTelao.versionName === '1.4');
     check('telão NÃO vê missão nenhuma', !JSON.stringify(telao).includes(anaState.me.mission.text));
 
     // aviso de missão cumprida: só o anfitrião vê (ninguém sabe que todos têm uma)
@@ -1048,7 +1048,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('directStopBtn') && home.includes('enablejsapi=1') &&
       home.includes('não muda fila, votação nem delfins'));
     check('telão se atualiza sozinho: versão no front e checagem periódica',
-      home.includes("const APP_VERSION='2026-12-25-leilao-mais-10-20'") &&
+      home.includes("const APP_VERSION='2026-12-25-votacao-presentes-leilao'") &&
       home.includes("fetch('/api/version'") && home.includes('setInterval(checkAppVersion,60000)'));
     check('atualização rápida: versão embutida no polling de 1s e janela segura sem cortar música/votação',
       home.includes('handleVersionInfo(fresh)') && home.includes('function telaoSafeToReload()') &&
@@ -1067,7 +1067,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       home.includes('html[data-theme="dark"] body:not([data-view="telao"])') &&
       home.includes('prefers-color-scheme: dark'));
     check('endpoint de versão confere com o front',
-      ver.version === '2026-12-25-leilao-mais-10-20' &&
+      ver.version === '2026-12-25-votacao-presentes-leilao' &&
       (verRes.headers.get('cache-control') || '').includes('no-store'));
     check('atualização do APK por dentro do telão: servidor anuncia versão e front oferece botão',
       ver.apkTelao && ver.apkTelao.versionName === '1.4' && ver.apkTelao.url === '/delfesta-telao.apk' &&
@@ -2180,6 +2180,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       homeEntry.includes('function entryAlertsHostHtml') && homeEntry.includes('Últimas entradas') &&
       homeEntry.includes('body[data-view="telao"] #entryAlert') &&
       homeEntry.includes('body[data-view="host"] #entryAlert'));
+
+    // ---- votação de decisão: presentes endereçados x leilão ----
+    let dpState = (await req('GET', '/api/state')).data.decisionPoll;
+    check('votação decisão: sobe aberta com as duas opções',
+      dpState && dpState.status === 'open' && dpState.options.length === 2 &&
+      dpState.options[0].id === 'presentes' && dpState.options[1].id === 'leilao' &&
+      /presentes endereçados primeiro ou o leilão/.test(dpState.question));
+    const dpVoter = await joinEco('Votante Decisão', 'adulto');
+    const dpBalBefore = await balOf(dpVoter);
+    r = await req('POST', '/api/participant/action', { action: 'decisionVote', optionId: 'presentes' }, dpVoter);
+    dpState = (await stateOf(dpVoter)).decisionPoll;
+    check('votação decisão: votar registra, tempo real no estado, sem delfins',
+      r.status === 200 && dpState.myVote === 'presentes' &&
+      dpState.counts[0] >= 1 && dpState.totalVotes >= 1 &&
+      (await balOf(dpVoter)) === dpBalBefore);
+    const dpTotal1 = dpState.totalVotes;
+    r = await req('POST', '/api/participant/action', { action: 'decisionVote', optionId: 'leilao' }, dpVoter);
+    dpState = (await stateOf(dpVoter)).decisionPoll;
+    check('votação decisão: trocar move o voto, não duplica',
+      r.status === 200 && dpState.myVote === 'leilao' && dpState.totalVotes === dpTotal1);
+    r = await req('POST', '/api/host/action', { action: 'decisionPollControl', status: 'closed' }, host);
+    dpState = (await req('GET', '/api/state')).data.decisionPoll;
+    check('votação decisão: anfitrião encerra e resultado fica visível',
+      r.status === 200 && dpState.status === 'closed' && dpState.totalVotes === dpTotal1);
+    r = await req('POST', '/api/participant/action', { action: 'decisionVote', optionId: 'presentes' }, dpVoter);
+    check('votação decisão: encerrada recusa voto novo com mensagem clara',
+      r.status >= 400 && /encerrada/.test(r.data.error || ''));
+    r = await req('POST', '/api/host/action', { action: 'decisionPollControl', status: 'open', reset: true }, host);
+    dpState = (await req('GET', '/api/state')).data.decisionPoll;
+    check('votação decisão: anfitrião reabre zerando votos',
+      r.status === 200 && dpState.status === 'open' && dpState.totalVotes === 0);
+    const homeDp = await (await fetch(BASE + '/')).text();
+    check('votação decisão front: card na tela principal, painel e telão',
+      homeDp.includes('function decisionPollHtml') &&
+      homeDp.includes('decisionPollHtml(true)') &&
+      homeDp.includes('decisionPollHtml(false)') &&
+      homeDp.includes('Votação: presentes ou leilão primeiro?') &&
+      homeDp.includes('Encerrar votação'));
 
     // resetParty zera moedas/fila/loja/leilão, preserva roster e pratos
     r = await req('POST', '/api/host/action', { action: 'resetParty' }, host);

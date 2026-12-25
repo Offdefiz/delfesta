@@ -30,7 +30,8 @@ function emptyState() {
     pendingPoints: [], // ponto de quem não tem casa: NÃO descartado, aguarda o anfitrião
     moment: null, // { kind: 'quiz'|'poll'|'bugiganga', id } — um momento por vez
     missions: [], // { id, text, audience, personId, done }
-    polls: [], // Quem é mais provável? { id, question, options:[{id,label,personId,house}], status, votes }
+    polls: [], // Quem é mais provável?
+    decisionPoll: null, // votação de decisão da festa (presentes x leilão), fora do momento único { id, question, options:[{id,label,personId,house}], status, votes }
     rounds: [], // só quiz
     bugiganga: { gifts: [], order: { adultos: [], criancas: [] }, turn: { adultos: 0, criancas: 0 }, started: false },
     // Economia Delfins (moeda só da festa): saldo inicial 100 para todos,
@@ -250,6 +251,42 @@ function seedShopCatalog() {
   }
 }
 
+// Votação de decisão (Daniel, madrugada de 25/12/2026): "entrega de
+// presentes endereçados primeiro ou o leilão?" — sobe aberta, resultado
+// em tempo real na tela principal; fora do momento único para não
+// interromper leilão/karaokê que estiver rolando. Votar não dá delfins.
+const DECISION_POLL = {
+  question: 'Entrega de presentes endereçados primeiro ou o leilão?',
+  options: [
+    { id: 'presentes', label: '🎁 Entrega de presentes endereçados primeiro' },
+    { id: 'leilao', label: '🔨 O leilão primeiro' },
+  ],
+};
+function ensureDecisionPoll() {
+  if (!state.decisionPoll || typeof state.decisionPoll !== 'object') {
+    state.decisionPoll = { question: DECISION_POLL.question, options: DECISION_POLL.options.map((o) => ({ ...o })),
+      status: 'open', votes: {}, openedAt: Date.now(), closedAt: null };
+    return state.decisionPoll;
+  }
+  const dp = state.decisionPoll;
+  dp.question = DECISION_POLL.question;
+  dp.options = DECISION_POLL.options.map((o) => ({ ...o }));
+  dp.status = dp.status === 'closed' ? 'closed' : 'open';
+  if (!dp.votes || typeof dp.votes !== 'object') dp.votes = {};
+  for (const [pid, oid] of Object.entries(dp.votes)) {
+    if (!dp.options.some((o) => o.id === oid)) delete dp.votes[pid];
+  }
+  return dp;
+}
+function decisionPollView(me, role) {
+  const dp = ensureDecisionPoll();
+  const counts = dp.options.map((o) => Object.values(dp.votes).filter((v) => v === o.id).length);
+  return { question: dp.question, options: dp.options, status: dp.status,
+    counts, totalVotes: Object.keys(dp.votes).length,
+    myVote: me ? dp.votes[me.id] || null : null,
+    ...(role === 'host' ? { votes: dp.votes } : {}) };
+}
+
 // Migração tolerante: estado antigo (times sorteados, impostor, jogos
 // livres) entra sem quebrar. O que foi cortado some da experiência e do
 // estado; pontos antigos com pessoa identificada migram para a casa dela.
@@ -290,6 +327,7 @@ function normalizeState() {
     stock: i.stock === null || i.stock === undefined ? null : Math.max(0, Math.trunc(Number(i.stock) || 0)),
     active: i.active !== false,
   }));
+  ensureDecisionPoll();
   seedShopCatalog();
   const musicSeeded = seedMusicPlaylist();
   normalizeAuction();
@@ -1722,6 +1760,7 @@ function publicState(role, personId) {
     // telão e anfitrião mostram "(nome) entrou!"; participante comum
     // também recebe a lista (sem nada privado nela).
     entryAlerts: (s.entryAlerts || []).slice(0, 20),
+    decisionPoll: decisionPollView(me, role),
     polls: (role === 'host' ? s.polls.slice(0, 5) : s.polls.filter((x) => s.moment && s.moment.kind === 'poll' && s.moment.id === x.id)).map((poll) => ({
       id: poll.id, question: poll.question, options: poll.options, status: poll.status,
       counts: poll.options.map((o) => Object.values(poll.votes).filter((v) => v === o.id).length),
@@ -1971,7 +2010,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-25-leilao-mais-10-20';
+const APP_VERSION = '2026-12-25-votacao-presentes-leilao';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -2599,6 +2638,7 @@ function removePersonData(person) {
   ensureMusicShapes();
   state.music.queue = state.music.queue.filter((q) => q.personId !== person.id);
   if (state.karaoke.skipUsed) delete state.karaoke.skipUsed[person.id];
+  if (state.decisionPoll?.votes) delete state.decisionPoll.votes[person.id];
   if (state.prepartyMissions) {
     delete state.prepartyMissions[onboardingKey(person)];
     for (const [k, m] of Object.entries(state.prepartyMissions)) {
@@ -2985,6 +3025,14 @@ app.post('/api/host/action', async (req, res) => {
         if (points) return done(awardPoints(person, points, 'Missão secreta cumprida', 'anfitriao', { secret: true }));
       }
       return done();
+    }
+    case 'decisionPollControl': {
+      const dp = ensureDecisionPoll();
+      if (p.reset) dp.votes = {};
+      if (p.status === 'closed') { dp.status = 'closed'; dp.closedAt = Date.now(); }
+      else { dp.status = 'open'; dp.openedAt = Date.now(); dp.closedAt = null; }
+      feed(dp.status === 'open' ? '🗳️ Votação aberta: presentes endereçados ou leilão primeiro?' : '🗳️ Votação encerrada!');
+      return done({ decisionPoll: decisionPollView(null, 'host') });
     }
     case 'createPoll': {
       const question = String(p.question || '').trim().slice(0, 120);
@@ -3807,6 +3855,13 @@ app.post('/api/participant/action', async (req, res) => {
       removePersonData(me);
       feed(`${name} saiu pelo próprio aparelho (troca de pessoa).`, 'host');
       return done({ left: name, message: 'Você saiu. Agora toque no seu nome de verdade.' });
+    }
+    case 'decisionVote': {
+      const dp = ensureDecisionPoll();
+      if (dp.status !== 'open') return fail('Votação encerrada. O resultado está na tela principal.');
+      if (!dp.options.some((o) => o.id === p.optionId)) return fail('Opção inválida.');
+      dp.votes[me.id] = p.optionId; // um voto por pessoa; tocar na outra opção move o voto
+      return done({ myVote: p.optionId, earned: 0 }); // votar não dá delfins
     }
     case 'vote': {
       const poll = state.polls.find((x) => x.id === p.pollId);

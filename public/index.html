@@ -2371,6 +2371,22 @@ function momentHtml(interactive){
  }
  return '';
 }
+/* Votação de decisão (25/12/2026): presentes endereçados x leilão,
+ resultado em tempo real na tela principal (polling 1s). */
+function decisionPollHtml(interactive){
+ const dp=S.decisionPoll; if(!dp) return '';
+ const total=dp.totalVotes||0;
+ const winner=dp.status!=='open'&&total?Math.max(...dp.counts):null;
+ return `<div class="card" style="border:2px solid var(--accent,#c0392b)"><h2>🗳️ Votação da festa</h2>
+ <p class="moment-big">${esc(dp.question)}</p>
+ <p class="muted">${dp.status==='open'?(interactive?(dp.myVote?'Seu voto está marcado — toque na outra opção para trocar.':'Toque numa opção para votar.'):'Votem no celular, na tela principal!'):'Votação encerrada — resultado final.'} · ${total} voto(s)${dp.status==='open'?' · resultado ao vivo':''}</p>
+ ${dp.options.map((o,i)=>{const pct=total?Math.round(dp.counts[i]/total*100):0;
+  const bar=`<div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
+  return interactive&&dp.status==='open'
+   ?`<button class="option ${dp.myVote===o.id?'sel':''}" style="display:block" onclick="partAction('decisionVote',{optionId:'${o.id}'})"><span style="display:block">${esc(o.label)}${dp.myVote===o.id?' ✓ seu voto':''}</span><b style="display:block;margin:6px 0">${dp.counts[i]} voto(s) · ${pct}%</b>${bar}</button>`
+   :`<div style="margin:10px 0"><b>${esc(o.label)}</b>${winner!==null&&dp.counts[i]===winner?' 🏆':''} — ${dp.counts[i]} voto(s) · ${pct}%${bar}</div>`;}).join('')}
+ </div>`;
+}
 function feedHtml(){ return '<div class="feed">'+(S.feed.map(f=>
  `<div class="feed-row">${f.personId?avatarHtml(f.personId,(S.people.find(x=>x.id===f.personId)||{}).name||'',36):''}<span>${esc(f.text)}</span></div>`
  ).join('')||'<div class="muted">Nada ainda.</div>')+'</div>'; }
@@ -3657,6 +3673,14 @@ function renderHost(){
   ${openPoll?`<button onclick="hostAction('closePoll',{pollId:'${openPoll.id}',reveal:true})">Fechar e revelar</button>`:''}
   <button class="secondary" onclick="confirmHostAction('Encerrar o momento aberto?','clearMoment',{},'Encerrar momento')">Encerrar momento</button></p>`:''}
  </div>
+ <div class="card host-section span2"><h2>🗳️ Votação: presentes ou leilão primeiro?</h2>
+ ${decisionPollHtml(false)}
+ <div class="row" style="flex-wrap:wrap">
+ ${S.decisionPoll&&S.decisionPoll.status==='open'
+   ?`<button onclick="hostAction('decisionPollControl',{status:'closed'})">Encerrar votação</button>`
+   :`<button onclick="hostAction('decisionPollControl',{status:'open'})">Reabrir votação</button>`}
+ <button class="secondary" onclick="confirmHostAction('Zerar os votos e reabrir a votação?','decisionPollControl',{status:'open',reset:true},'Zerar e reabrir')">Zerar votos e reabrir</button>
+ </div></div>
  ${panelHtml}
  ${momentHtml(false)?`<div class="span2">${momentHtml(false)}</div>`:''}
  <div class="card host-section span2" id="host-pessoas"><h2>👥 Pessoas — lista oficial (${entered}/${rosterTotal} já entraram)</h2>
@@ -3951,6 +3975,7 @@ function renderParticipant(){
  pane('agora',`
  ${paneHead('Olá, '+esc(S.me.name.split(' ')[0])+'!',teamPill.replace(/<[^>]+>/g,'').trim())}
  ${instructionHtml()}
+ ${decisionPollHtml(true)}
  ${ecoOn()?`<div class="card"><div class="list-row" style="padding:0;border:0"><span class="who"><b>${balance} delfins</b><small>Seu saldo na moeda da festa</small></span><button class="secondary" onclick="goTab('delfins')">Enviar ou gastar</button></div></div>`:''}
  ${moment||''}
  ${S.auction&&S.auction.status==='open'&&!(S.karaoke&&S.karaoke.current&&S.karaoke.current.status==='voting')
@@ -4284,7 +4309,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-25-leilao-mais-10-20';
+const APP_VERSION='2026-12-25-votacao-presentes-leilao';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
@@ -4750,6 +4775,7 @@ function renderTelao(){
  ${S.party&&S.party.phase==='premiacao'&&winner?`<div class="card winner"><div class="trophy"></div>
  <div class="name">${winner.label}</div><div class="score">${winner.points} pontos — CAMPEÃ DA NOITE!</div></div>`:''}
  ${scoreDuelHtml()}
+ ${decisionPollHtml(false)}
  ${telaoStripHtml()}
  <div class="telao-grid">
  <div>
