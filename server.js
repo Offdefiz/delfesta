@@ -739,7 +739,9 @@ const TEAM_LABEL = { vermelho: 'Grupo Vermelho 🔴', verde: 'Grupo Verde 🟢' 
 // Banco de sugestões do Quiz de Conhecimento Geral (25/12/2026, pedido de
 // Daniel com a festa rolando): o anfitrião só seleciona/sorteia, a pergunta
 // aparece no telão, o pessoal vota no celular e o time (Vermelho x Verde)
-// com mais votos na resposta certa ganha +10 pontos. Gabarito só sai para
+// com mais votos na resposta certa ganha +10 pontos de placar e 50
+// delfins para cada integrante; quem acertou ganha +5 delfins
+// (regra de Daniel, 25/12/2026). Gabarito só sai para
 // o anfitrião (quizBank no estado) — telão/participante nunca veem.
 const QUIZ_BANK = [
   ['Brasil','Qual é a capital do Brasil?',['Rio de Janeiro','Brasília','São Paulo','Salvador'],1],
@@ -2061,7 +2063,7 @@ app.get('/healthz', (req, res) => res.json({ ok: true, persistence: persistenceB
 app.get('/api/status', (req, res) => res.json({ partyExists: !!state.party }));
 // Versão do front: o telão (Fire Stick) compara e recarrega sozinho quando
 // sai versão nova — sem depender de fechar/abrir o app nem de cache.
-const APP_VERSION = '2026-12-25-quiz-conhecimento-geral';
+const APP_VERSION = '2026-12-25-quiz-delfins-50-5';
 // APK do telão mais novo publicado: o app instalado compara com a própria
 // versão (User-Agent DelfestaTelao/x.y) e oferece "Atualizar app" por dentro.
 const APK_TELAO = { versionName: '1.4', versionCode: 5, url: '/delfesta-telao.apk' };
@@ -3142,7 +3144,8 @@ app.post('/api/host/action', async (req, res) => {
     }
     case 'launchQuizQuestion': {
       // Quiz de Conhecimento Geral: anfitrião seleciona do banco (ou sorteia
-      // uma ainda não usada); time com mais acertos ganha +10 na revelação.
+      // uma ainda não usada); na revelação, time com mais acertos ganha
+      // +10 de placar e 50 delfins por integrante; acerto individual +5.
       let q = QUIZ_BANK.find((x) => x.id === p.bankId);
       if (!q && p.random) {
         const fresh = QUIZ_BANK.filter((x) => !state.rounds.some((r) => r.bankId === x.id));
@@ -3179,12 +3182,33 @@ app.post('/api/host/action', async (req, res) => {
         const correct = quizTeamCorrect(round);
         const winner = correct.vermelho === correct.verde ? null
           : (correct.vermelho > correct.verde ? 'vermelho' : 'verde');
-        round.result = { vermelho: correct.vermelho, verde: correct.verde, winner, points: winner ? round.points : 0 };
+        // Regra de Daniel (25/12/2026): grupo com mais acertos ganha 50
+        // delfins para cada integrante e quem acertou ganha 5 delfins,
+        // independente do time. Exceção expressa à regra de delfins novos
+        // só por missão secreta — vale só para este quiz. O +10 de placar
+        // coletivo continua como estava. round.scored (acima) garante que
+        // revelar/encerrar de novo não credita outra vez, e pergunta já
+        // revelada antes desta regra não credita retroativo.
+        const correctPersonIds = Object.entries(round.answers || {})
+          .filter(([, optionId]) => optionId === round.correctOption)
+          .map(([personId]) => personId)
+          .filter((personId) => personById(personId));
+        for (const personId of correctPersonIds) credit(personId, 5, 'Quiz: acertou a pergunta');
+        const winnerMembers = winner
+          ? state.people.filter((x) => state.teams?.assignments?.[x.id] === winner)
+          : [];
+        for (const member of winnerMembers) credit(member.id, 50, 'Quiz: seu grupo venceu');
+        round.result = {
+          vermelho: correct.vermelho, verde: correct.verde, winner,
+          points: winner ? round.points : 0,
+          delfinsTeam: winner ? 50 : 0, delfinsCorrect: 5,
+          correctCount: correctPersonIds.length,
+        };
         if (winner) {
           awardTeamPoints(winner, round.points, 'Quiz de Conhecimento Geral', 'anfitriao');
-          feed(`🧠 Quiz: ${TEAM_LABEL[winner]} teve mais acertos (${correct[winner]} × ${correct[winner === 'vermelho' ? 'verde' : 'vermelho']}) e ganhou ${round.points} pontos!`);
+          feed(`🧠 Quiz: ${TEAM_LABEL[winner]} teve mais acertos (${correct[winner]} × ${correct[winner === 'vermelho' ? 'verde' : 'vermelho']}) — ${round.points} pontos pro grupo, 50 delfins pra cada integrante e 5 delfins pra quem acertou!`);
         } else {
-          feed(`🧠 Quiz: empate nos acertos (${correct.vermelho} × ${correct.verde}) — ninguém ganhou ponto nessa.`);
+          feed(`🧠 Quiz: empate nos acertos (${correct.vermelho} × ${correct.verde}) — ninguém ganhou os 50 delfins do grupo, mas quem acertou levou 5 delfins.`);
         }
         results.push({ teamWinner: winner, ...round.result });
       } else if (round.type === 'quiz' && round.correctOption && !round.scored) {

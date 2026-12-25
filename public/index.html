@@ -1776,7 +1776,7 @@ async function confirmHostAction(message,action,payload={},okLabel='Sim, fazer i
 const opId=()=> (crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));
 let actionBusy=false;
 const HOST_FEEDBACK={
- createRound:' Quiz aberto no celular de todo mundo!', closeRound:' Quiz encerrado: resposta revelada e ponto do time lançado.', launchQuizQuestion:' Pergunta no telão! O pessoal já pode votar no celular.',
+ createRound:' Quiz aberto no celular de todo mundo!', closeRound:' Quiz encerrado: resposta revelada, ponto do time e delfins lançados.', launchQuizQuestion:' Pergunta no telão! O pessoal já pode votar no celular.',
  createPoll:' Votação aberta! Resultado só quando você revelar.',
  closePoll:' Votação encerrada e resultado no telão.',
  addPoints:'⭐ Ponto registrado no placar.', distributeMissions:' Missões distribuídas em silêncio.',
@@ -2312,7 +2312,7 @@ function teamsScoreHtml(big=false){
 }
 function instructionHtml(){
  let text='Aguarde o anfitrião começar o próximo jogo. Fique de olho no telão ';
- if(S.moment&&S.moment.kind==='quiz') text=' Quiz aberto: toque na sua resposta. Acerto vale ponto pro seu grupo!';
+ if(S.moment&&S.moment.kind==='quiz') text=' Quiz aberto: toque na sua resposta. Acertou, ganha 5 delfins; o grupo com mais acertos ganha 50 delfins pra cada integrante!';
  else if(S.moment&&S.moment.kind==='poll') text=' Votação aberta: toque em um nome. Sem pensar demais!';
  else if(S.moment&&S.moment.kind==='bugiganga') text=' Bugiganga rolando: olhe o telão e espere sua vez.';
  else if(S.missionWave&&S.missionWave.active) text=' Alguém aqui tem uma missão secreta… ou é você? Toque no cartão abaixo, longe de olhos curiosos.';
@@ -2365,11 +2365,12 @@ function momentHtml(interactive){
  const max=Math.max(1,...r.counts);
  const letters=['A','B','C','D','E','F'];
  const res=r.result;
- const resultHtml=r.status==='closed'&&res?`<p class="moment-big">${res.winner?(res.winner==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde')+' ganhou +'+res.points+' pontos! 🏆':'Empate nos acertos — ninguém ganhou ponto nessa.'}</p>
+ const prizeHtml=res&&res.delfinsCorrect!=null?(res.winner?' Cada integrante do grupo vencedor ganhou <b>+50 delfins</b> 🪙 e quem acertou ganhou <b>+5 delfins</b>.':' Ninguém ganhou os 50 delfins do grupo, mas quem acertou ganhou <b>+5 delfins</b> 🪙.'):'';
+ const resultHtml=r.status==='closed'&&res?`<p class="moment-big">${res.winner?(res.winner==='vermelho'?'🔴 Grupo Vermelho':'🟢 Grupo Verde')+' ganhou +'+res.points+' pontos! 🏆':'Empate nos acertos — ninguém ganhou ponto nessa.'}</p>${prizeHtml?`<p class="moment-big" style="font-size:clamp(18px,2.4vw,28px)">${prizeHtml}</p>`:''}
  <p class="muted">Acertos: 🔴 Vermelho ${res.vermelho} × 🟢 Verde ${res.verde}${interactive&&r.myAnswer?(r.myAnswer===r.correctOption?' · Você acertou! 🎉':' · Você errou dessa vez.') :''}</p>`:'';
  return `<div class="card"><h2>🧠 ${esc(r.title||'Quiz da Família')}</h2>
  <p class="moment-big">${esc(r.question||r.title)}</p>
- <p class="muted">${r.status==='open'?(interactive?'Toque na sua resposta — pode trocar até fechar. O time com mais acertos ganha +10 pontos!':'Votem no celular! O time com mais acertos ganha +10 pontos.'):'Resultado'} · ${r.totalAnswers} voto(s)</p>
+ <p class="muted">${r.status==='open'?(interactive?'Toque na sua resposta — pode trocar até fechar. Acertou, +5 delfins 🪙; o grupo com mais acertos ganha +10 pontos e 50 delfins pra cada integrante!':'Votem no celular! Quem acertar ganha +5 delfins 🪙 e o grupo com mais acertos ganha 50 delfins pra cada integrante.'):'Resultado'} · ${r.totalAnswers} voto(s)</p>
  ${resultHtml}
  ${r.options.map((o,i)=> interactive&&r.status==='open'
  ?`<button class="option ${r.myAnswer===o.id?'sel':''}" onclick="partAction('answerRound',{roundId:'${r.id}',optionId:'${o.id}'})"><b>${letters[i]})</b> ${esc(o.label)} <span class="muted">· ${r.counts[i]} voto(s)</span></button>`
@@ -3562,7 +3563,7 @@ function renderHost(){
   <input id="dishHouse" type="number" min="1" max="99" placeholder="Casa" aria-label="Casa"></div>
   <button onclick="addDishHost()">Adicionar prato</button></div>`
  : hostPanel==='quiz' ? `<div class="card host-section span2" id="host-panel"><h2>🧠 Quiz de Conhecimento Geral</h2>
-  <p class="muted">Escolhe uma pergunta pronta (ou sorteia): ela aparece no telão, o pessoal vota no celular e o time com mais acertos ganha <b>+10 pontos</b>. Empate, ninguém ganha. Sem delfins.</p>
+  <p class="muted">Escolhe uma pergunta pronta (ou sorteia): ela aparece no telão, o pessoal vota no celular e o grupo com mais acertos ganha <b>+10 pontos</b> e <b>50 delfins pra cada integrante</b>; quem acertar ganha <b>+5 delfins</b>. Empate: ninguém ganha os 50, mas o acerto individual segue valendo.</p>
   ${!(S.teams&&S.teams.drawnAt)?'<p class="warn">⚠️ Os grupos Vermelho × Verde ainda não foram sorteados — sorteia os grupos antes, senão ninguém pontua.</p>':''}
   <button class="big" style="justify-content:center" onclick="hostAction('launchQuizQuestion',{random:true})"><span>🎲 Sortear uma pergunta</span></button>
   ${(S.quizBank||[]).map(q=>`<div class="quiz-bank-row ${q.used?'used':''}"><span><small class="muted">${esc(q.category)}${q.used?' · já usada':''}</small><br><b>${esc(q.question)}</b><br><small>✅ ${esc(q.correctLabel)}</small></span><button onclick="hostAction('launchQuizQuestion',{bankId:'${q.id}'})">Lançar</button></div>`).join('')}
@@ -4324,7 +4325,7 @@ function directSongHtml(){
  ${ytStageHtml()}
  <p class="muted" style="text-align:center">${k.queue.length?'Fila guardada: '+k.queue.length+' pedido(s) tocam depois, na ordem.':'Sem fila agora — acabou, escolha outra na lista.'} Voltar no controle diminui a tela; voltar de novo sai do karaokê e volta à tela principal, parando a música.</p></div>`;
 }
-const APP_VERSION='2026-12-25-quiz-conhecimento-geral';
+const APP_VERSION='2026-12-25-quiz-delfins-50-5';
 window.delfestaTelaoView=()=>telaoView;
 /* Hierarquia do voltar (Daniel, 23/12/2026): tela cheia diminui; qualquer
  página interna volta (karaokê/leilão/números -> Principal, catálogo ->
